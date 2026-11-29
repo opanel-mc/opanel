@@ -55,6 +55,31 @@ function writeBulletinStorage(state: BulletinStorageState) {
   }
 }
 
+function pruneDismissedKeys(dismissedKeys: string[], cachedPayload?: BulletinPayload): string[] {
+  const activeKeys = new Set(
+    Array.isArray(cachedPayload?.bulletins)
+      ? cachedPayload.bulletins.map((item) => getBulletinReadKey(item))
+      : []
+  );
+
+  const pinnedKeys: string[] = [];
+  const historicalKeys: string[] = [];
+
+  for(const key of dismissedKeys) {
+    if(activeKeys.has(key)) {
+      pinnedKeys.push(key);
+    } else {
+      historicalKeys.push(key);
+    }
+  }
+
+  const trimmedHistorical = historicalKeys.length > maxDismissedKeys
+    ? historicalKeys.slice(historicalKeys.length - maxDismissedKeys)
+    : historicalKeys;
+
+  return [...pinnedKeys, ...trimmedHistorical];
+}
+
 export function isBulletinDismissed(readKey: string): boolean {
   return getBulletinStorage().dismissedKeys.includes(readKey);
 }
@@ -63,12 +88,9 @@ export function markBulletinDismissed(readKey: string) {
   const state = getBulletinStorage();
   const nextKeys = state.dismissedKeys.filter((key) => key !== readKey);
   nextKeys.push(readKey);
-  if(nextKeys.length > maxDismissedKeys) {
-    nextKeys.splice(0, nextKeys.length - maxDismissedKeys);
-  }
   writeBulletinStorage({
     ...state,
-    dismissedKeys: nextKeys,
+    dismissedKeys: pruneDismissedKeys(nextKeys, state.cachedPayload),
   });
 }
 
@@ -79,6 +101,7 @@ export function saveBulletinCache(baseUrl: string, payload: BulletinPayload, now
     baseUrl,
     lastCheckedAt: now,
     pollIntervalSec: payload.pollIntervalSec,
+    dismissedKeys: pruneDismissedKeys(state.dismissedKeys, payload),
     cachedPayload: payload,
   });
 }

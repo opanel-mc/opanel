@@ -515,4 +515,57 @@ describe("lib/bulletin", () => {
     expect(afterDismiss.map((b) => b.id)).toEqual(["mid-toast", "low-modal"]);
     expect(getSpy).toHaveBeenCalledTimes(3);
   });
+
+  it("retains dismissed keys for active long-lived once bulletins when pruning historical keys", async () => {
+    const longLived = createBulletinItem({
+      id: "long-lived-once",
+      revision: 1,
+      policy: "once",
+    });
+    const { rawBytes, signature, publicKeyBase64, keyId } = createSignedFixture([longLived]);
+    const now = Date.parse("2026-11-27T12:00:00+08:00");
+    vi.spyOn(axios, "get").mockResolvedValue({
+      data: rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": signature,
+        "x-bulletin-key-id": keyId,
+      },
+    } as any);
+
+    // Fetch & cache payload containing the long-lived bulletin, then dismiss it
+    const initial = await checkBulletins({
+      now,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: publicKeyBase64,
+      expectedKeyId: keyId,
+    });
+    expect(initial.map((b) => b.id)).toEqual(["long-lived-once"]);
+
+    const longLivedKey = getBulletinReadKey(longLived);
+    markBulletinDismissed(longLivedKey);
+
+    // Dismiss 55 other retired bulletin revisions beyond the 50-key historical cap
+    for(let i = 1; i <= 55; i++) {
+      markBulletinDismissed(`retired-${i}:1`);
+    }
+
+    // Active long-lived bulletin key must remain dismissed, while oldest retired keys are pruned
+    expect(isBulletinDismissed(longLivedKey)).toBe(true);
+    expect(isBulletinDismissed("retired-1:1")).toBe(false);
+    expect(isBulletinDismissed("retired-5:1")).toBe(false);
+    expect(isBulletinDismissed("retired-6:1")).toBe(true);
+    expect(isBulletinDismissed("retired-55:1")).toBe(true);
+
+    // Re-checking bulletins must not re-display the dismissed long-lived once bulletin
+    const nextCheck = await checkBulletins({
+      force: true,
+      now: now + 60_000,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: publicKeyBase64,
+      expectedKeyId: keyId,
+    });
+    expect(nextCheck).toEqual([]);
+  });
 });
