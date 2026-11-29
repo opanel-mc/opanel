@@ -1,5 +1,5 @@
 import axios from "axios";
-import { coerce, satisfies, valid, validRange } from "semver";
+import { coerce, satisfies, valid } from "semver";
 import { version as opanelVersion } from "../global";
 import { getSettings } from "../settings";
 import {
@@ -87,13 +87,10 @@ export function isBulletinActive(
   }
 
   if(bulletin.target?.versions) {
-    const range = validRange(bulletin.target.versions);
-    if(range === null) return false;
-
     const currentVersion = normalizeOPanelVersion(options?.currentVersion ?? opanelVersion ?? "");
     if(!currentVersion) return false;
 
-    if(!satisfies(currentVersion, range, { includePrerelease: true })) {
+    if(!satisfies(currentVersion, bulletin.target.versions, { includePrerelease: true })) {
       return false;
     }
   }

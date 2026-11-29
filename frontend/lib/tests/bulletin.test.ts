@@ -262,9 +262,29 @@ describe("lib/bulletin", () => {
     const afterMs = Date.parse("2026-11-20T00:00:01+08:00");
 
     expect(isBulletinActive(bulletin, { now: insideMs, currentVersion: "1.5.0" })).toBe(true);
+    expect(isBulletinActive(bulletin, { now: insideMs, currentVersion: "1.5.0rc1" })).toBe(true);
+    expect(isBulletinActive(bulletin, { now: insideMs, currentVersion: "1.5.0-rc1" })).toBe(true);
     expect(isBulletinActive(bulletin, { now: beforeMs, currentVersion: "1.5.0" })).toBe(false);
     expect(isBulletinActive(bulletin, { now: afterMs, currentVersion: "1.5.0" })).toBe(false);
     expect(isBulletinActive(bulletin, { now: insideMs, currentVersion: "2.2.5" })).toBe(false);
+
+    // Prerelease versions must match x-ranges under includePrerelease: true
+    const xRangeBulletin = createBulletinItem({
+      startAt: undefined,
+      endAt: undefined,
+      target: { versions: "2.2.x" },
+    });
+    expect(isBulletinActive(xRangeBulletin, { now: insideMs, currentVersion: "2.2.0-rc1" })).toBe(true);
+    expect(isBulletinActive(xRangeBulletin, { now: insideMs, currentVersion: "2.2.0rc1" })).toBe(true);
+    expect(isBulletinActive(xRangeBulletin, { now: insideMs, currentVersion: "2.3.0-rc1" })).toBe(false);
+
+    // Invalid SemVer ranges return false safely
+    const invalidRangeBulletin = createBulletinItem({
+      startAt: undefined,
+      endAt: undefined,
+      target: { versions: "not-a-valid-range" },
+    });
+    expect(isBulletinActive(invalidRangeBulletin, { now: insideMs, currentVersion: "2.2.0" })).toBe(false);
   });
 
   it("fetches and verifies payload from X-Bulletin-Signature header", async () => {
