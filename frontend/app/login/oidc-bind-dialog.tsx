@@ -13,7 +13,6 @@ import { PasswordInput } from "@/components/password-input";
 import { Spinner } from "@/components/ui/spinner";
 import { sendPostRequest } from "@/lib/api";
 import { $ } from "@/lib/i18n";
-import { doAutoUpdateCheck, resetUpdateCheckInfo } from "@/lib/update";
 
 export function OidcBindDialog({
   open,
@@ -39,8 +38,6 @@ export function OidcBindDialog({
 
     try {
       await sendPostRequest("/api/auth/oidc/bind-user", { accessKey });
-      resetUpdateCheckInfo();
-      doAutoUpdateCheck();
       onOpenChange(false);
       onSuccess();
     } catch (e: any) {
