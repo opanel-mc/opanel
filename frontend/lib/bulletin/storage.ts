@@ -56,11 +56,14 @@ function writeBulletinStorage(state: BulletinStorageState) {
 }
 
 function pruneDismissedKeys(dismissedKeys: string[], cachedPayload?: BulletinPayload): string[] {
-  const activeKeys = new Set(
-    Array.isArray(cachedPayload?.bulletins)
-      ? cachedPayload.bulletins.map((item) => getBulletinReadKey(item))
-      : []
-  );
+  const activeKeys = new Set<string>();
+  if(Array.isArray(cachedPayload?.bulletins)) {
+    for(const item of cachedPayload.bulletins) {
+      if(item && typeof item === "object" && typeof item.id === "string" && typeof item.revision === "number") {
+        activeKeys.add(getBulletinReadKey(item));
+      }
+    }
+  }
 
   const historicalKeys = dismissedKeys.filter((key) => !activeKeys.has(key));
   const excessCount = historicalKeys.length - maxDismissedKeys;

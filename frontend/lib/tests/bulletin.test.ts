@@ -781,4 +781,16 @@ describe("lib/bulletin", () => {
     expect(cachedAfterRollback).toEqual([]);
     expect(getSpy).toHaveBeenCalledTimes(2);
   });
+
+  it("does not throw when marking a bulletin dismissed while cachedPayload.bulletins is corrupted", () => {
+    window.localStorage.setItem("opanel.bulletin", JSON.stringify({
+      dismissedKeys: [],
+      cachedPayload: {
+        bulletins: [null, {}, { id: "valid-item", revision: 2 }],
+      },
+    }));
+
+    expect(() => markBulletinDismissed("notice:1")).not.toThrow();
+    expect(isBulletinDismissed("notice:1")).toBe(true);
+  });
 });
