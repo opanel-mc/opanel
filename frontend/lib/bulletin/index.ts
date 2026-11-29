@@ -4,8 +4,8 @@ import { version as opanelVersion } from "../global";
 import { getSettings } from "../settings";
 import {
   getBulletinReadKey,
+  getBulletinStorage,
   getValidCachedPayload,
-  isBulletinDismissed,
   markBulletinDismissed,
   resetBulletinCheckState,
   saveBulletinCache,
@@ -127,7 +127,8 @@ export function resolveBulletinContent(
 
 export function shouldDisplayBulletin(
   bulletin: Pick<BulletinItem, "id" | "revision" | "policy">,
-  fetchedFresh: boolean
+  fetchedFresh: boolean,
+  dismissedKeys: ReadonlySet<string>
 ): boolean {
   switch(bulletin.policy) {
     // Display every time the panel is opened, regardless of read state or cache
@@ -135,7 +136,7 @@ export function shouldDisplayBulletin(
       return true;
     // Display only once per `${id}:${revision}` until dismissed by the user
     case "once":
-      return !isBulletinDismissed(getBulletinReadKey(bulletin));
+      return !dismissedKeys.has(getBulletinReadKey(bulletin));
     // Display only when the client cache is refreshed with a fresh server fetch
     case "fetched":
       return fetchedFresh === true;
@@ -245,12 +246,16 @@ export async function checkBulletins(options?: {
   // No bulletin to show
   if(payload.bulletins.length === 0) return [];
 
+  const dismissedKeys = new Set(getBulletinStorage().dismissedKeys);
   const filtered = payload.bulletins.filter((item) => (
     isBulletinActive(item, { now, currentVersion: options?.currentVersion })
-    && shouldDisplayBulletin(item, fetchedFresh)
+    && shouldDisplayBulletin(item, fetchedFresh, dismissedKeys)
   ));
 
-  return sortBulletinsByPriority(filtered).map((item) => resolveBulletinContent(item, options?.locale));
+  if(filtered.length === 0) return [];
+
+  const locale = options?.locale ?? getSettings("system.language");
+  return sortBulletinsByPriority(filtered).map((item) => resolveBulletinContent(item, locale));
 }
 
 export {
@@ -258,7 +263,6 @@ export {
   BULLETIN_KEY_ID,
   BULLETIN_PUBLIC_KEY_PEM,
   getBulletinReadKey,
-  isBulletinDismissed,
   markBulletinDismissed,
   parseEd25519PublicKey,
   resetBulletinCheckState,

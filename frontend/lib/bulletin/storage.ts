@@ -75,10 +75,6 @@ function pruneDismissedKeys(dismissedKeys: string[], cachedPayload?: BulletinPay
   return dismissedKeys.filter((key) => !keysToDrop.has(key));
 }
 
-export function isBulletinDismissed(readKey: string): boolean {
-  return getBulletinStorage().dismissedKeys.includes(readKey);
-}
-
 export function markBulletinDismissed(readKey: string) {
   const state = getBulletinStorage();
   const nextKeys = state.dismissedKeys.filter((key) => key !== readKey);

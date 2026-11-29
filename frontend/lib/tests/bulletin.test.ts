@@ -10,7 +10,6 @@ import {
   getBulletinBaseUrl,
   getBulletinReadKey,
   isBulletinActive,
-  isBulletinDismissed,
   isSafeBulletinUrl,
   markBulletinDismissed,
   normalizeOPanelVersion,
@@ -21,8 +20,13 @@ import {
   sortBulletinsByPriority,
   verifyBulletinSignature,
 } from "../bulletin";
+import { getBulletinStorage } from "../bulletin/storage";
 
 const NaclUint8Array = nacl.randomBytes(0).constructor as Uint8ArrayConstructor;
+
+function isBulletinDismissed(readKey: string): boolean {
+  return getBulletinStorage().dismissedKeys.includes(readKey);
+}
 
 function bytesToBase64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("base64");
@@ -792,5 +796,48 @@ describe("lib/bulletin", () => {
 
     expect(() => markBulletinDismissed("notice:1")).not.toThrow();
     expect(isBulletinDismissed("notice:1")).toBe(true);
+  });
+
+  it("reads dismissed keys and locale once per check instead of per bulletin item", async () => {
+    const manyOnceBulletins = Array.from({ length: 20 }, (_, idx) => createBulletinItem({
+      id: `once-${idx}`,
+      priority: 20 - idx,
+      policy: "once",
+    }));
+    const fixture = createSignedFixture(manyOnceBulletins);
+    const now = Date.parse("2026-11-27T12:00:00+08:00");
+
+    vi.spyOn(axios, "get").mockResolvedValue({
+      data: fixture.rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": fixture.signature,
+        "x-bulletin-key-id": fixture.keyId,
+      },
+    } as any);
+
+    // Seed cache first
+    await checkBulletins({
+      now,
+      currentVersion: "2.2.5",
+      publicKey: fixture.publicKeyBase64,
+      expectedKeyId: fixture.keyId,
+    });
+
+    const getItemSpy = vi.spyOn(Storage.prototype, "getItem");
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+
+    const cachedResult = await checkBulletins({
+      now: now + 60_000,
+      currentVersion: "2.2.5",
+      publicKey: fixture.publicKeyBase64,
+      expectedKeyId: fixture.keyId,
+    });
+
+    expect(cachedResult).toHaveLength(20);
+    // Constant number of storage reads/writes regardless of the 20 bulletin items
+    const bulletinReads = getItemSpy.mock.calls.filter(([key]) => key === "opanel.bulletin").length;
+    const settingsWrites = setItemSpy.mock.calls.filter(([key]) => key === "opanel.settings").length;
+    expect(bulletinReads).toBeLessThanOrEqual(2);
+    expect(settingsWrites).toBeLessThanOrEqual(1);
   });
 });
