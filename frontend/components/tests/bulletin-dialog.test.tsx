@@ -70,13 +70,15 @@ describe("BulletinDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("closes the dialog when clicking an internal markdown link in the body", () => {
+  it("closes the dialog on current-tab internal link navigation, but keeps it open on Ctrl/Cmd-click", () => {
     const onOpenChange = vi.fn();
     const onDismiss = vi.fn();
     const bulletinWithInlineLink: ResolvedBulletin = {
       ...sampleBulletin,
       content: "Go to [Settings Page](/panel/settings) or [Docs](https://opanel.cn/docs).",
-      actions: [],
+      actions: [
+        { label: "Open Logs", url: "/panel/logs" },
+      ],
     };
 
     render(
@@ -91,9 +93,20 @@ describe("BulletinDialog", () => {
     fireEvent.click(screen.getByRole("link", { name: "Docs" }));
     expect(onOpenChange).not.toHaveBeenCalled();
 
-    // Clicking internal markdown link dismisses and closes the dialog
     const settingsLink = screen.getByRole("link", { name: "Settings Page" });
+    const logsLink = screen.getByRole("link", { name: "Open Logs" });
     expect(settingsLink).toHaveAttribute("href", "/panel/settings");
+    expect(logsLink).toHaveAttribute("href", "/panel/logs");
+
+    // Opening internal links in a new tab (Ctrl/Cmd + click) must not dismiss or close the dialog
+    fireEvent.click(settingsLink, { ctrlKey: true });
+    fireEvent.click(settingsLink, { metaKey: true });
+    fireEvent.click(logsLink, { ctrlKey: true });
+    fireEvent.click(logsLink, { metaKey: true });
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    // Plain click triggers current-tab navigation and closes the dialog
     fireEvent.click(settingsLink);
     expect(onDismiss).toHaveBeenCalledWith(bulletinWithInlineLink);
     expect(onOpenChange).toHaveBeenCalledWith(false);

@@ -43,7 +43,7 @@ function BulletinMarkdownLink({
 
   if(href.startsWith("/")) {
     return (
-      <Link href={href} onClick={onNavigateInternal}>
+      <Link href={href} onNavigate={onNavigateInternal}>
         {children}
       </Link>
     );
@@ -152,7 +152,7 @@ export function BulletinDialog({
                 ) : (
                   <Link
                     href={action.url}
-                    onClick={() => handleOpenChange(false)}>
+                    onNavigate={() => handleOpenChange(false)}>
                     {action.label}
                   </Link>
                 )}

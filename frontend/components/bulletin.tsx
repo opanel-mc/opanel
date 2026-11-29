@@ -57,7 +57,7 @@ function showBulletinToast(bulletin: ResolvedBulletin) {
                   key={`${action.url}-${index}`}
                   href={action.url}
                   className={linkClass}
-                  onClick={dismissToast}>
+                  onNavigate={dismissToast}>
                   {action.label}
                 </Link>
               );
