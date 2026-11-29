@@ -647,14 +647,20 @@ describe("lib/bulletin", () => {
     expect(republished).toEqual([]);
   });
 
-  it("does not let an earlier out-of-order fetch overwrite a newer cached response", async () => {
-    const staleFixture = createSignedFixture([
-      createBulletinItem({
-        id: "withdrawn-bulletin",
-        policy: "always",
-      }),
-    ]);
-    const newerEmptyFixture = createSignedFixture([]);
+  it("does not display or cache an older out-of-order response after a newer payload is saved", async () => {
+    const staleFixture = createSignedFixture(
+      [
+        createBulletinItem({
+          id: "withdrawn-bulletin",
+          policy: "always",
+        }),
+      ],
+      { updatedAt: "2026-11-27T04:00:00.000Z" }
+    );
+    const newerEmptyFixture = createSignedFixture(
+      [],
+      { updatedAt: "2026-11-27T04:05:00.000Z" }
+    );
     const tEarly = Date.parse("2026-11-27T12:00:00+08:00");
     const tLate = tEarly + 500;
 
@@ -674,7 +680,7 @@ describe("lib/bulletin", () => {
         },
       } as any);
 
-    // Tab A starts first (tEarly), Tab B starts later (tLate) and resolves first with empty list
+    // Tab A starts first (stale updatedAt), Tab B resolves first with newer empty list
     const earlyCheck = checkBulletins({
       now: tEarly,
       currentVersion: "2.2.5",
@@ -691,7 +697,7 @@ describe("lib/bulletin", () => {
     });
     expect(lateResult).toEqual([]);
 
-    // Now Tab A's stale response arrives late
+    // Tab A's stale response arrives late and must neither overwrite cache nor return the withdrawn bulletin
     resolveEarly({
       data: staleFixture.rawBytes.buffer,
       headers: {
@@ -699,9 +705,10 @@ describe("lib/bulletin", () => {
         "x-bulletin-key-id": staleFixture.keyId,
       },
     });
-    await earlyCheck;
+    const earlyResult = await earlyCheck;
+    expect(earlyResult).toEqual([]);
 
-    // Subsequent cache hit must keep Tab B's newer empty payload, not Tab A's stale bulletin
+    // Subsequent cache hit must keep Tab B's newer empty payload
     const cachedResult = await checkBulletins({
       now: tLate + 10_000,
       currentVersion: "2.2.5",
@@ -710,6 +717,68 @@ describe("lib/bulletin", () => {
       expectedKeyId: newerEmptyFixture.keyId,
     });
     expect(cachedResult).toEqual([]);
+    expect(getSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("refreshes and persists cache normally after a local system clock rollback", async () => {
+    const oldFixture = createSignedFixture(
+      [createBulletinItem({ id: "old-bulletin", policy: "always" })],
+      { updatedAt: "2026-11-27T04:00:00.000Z" }
+    );
+    const withdrawnFixture = createSignedFixture(
+      [],
+      { updatedAt: "2026-11-27T04:05:00.000Z" }
+    );
+
+    const tInitial = Date.parse("2026-11-27T12:00:00+08:00");
+    const tRolledBack = Date.parse("2026-11-27T11:30:00+08:00");
+
+    const getSpy = vi.spyOn(axios, "get");
+    getSpy
+      .mockResolvedValueOnce({
+        data: oldFixture.rawBytes.buffer,
+        headers: {
+          "x-bulletin-signature": oldFixture.signature,
+          "x-bulletin-key-id": oldFixture.keyId,
+        },
+      } as any)
+      .mockResolvedValueOnce({
+        data: withdrawnFixture.rawBytes.buffer,
+        headers: {
+          "x-bulletin-signature": withdrawnFixture.signature,
+          "x-bulletin-key-id": withdrawnFixture.keyId,
+        },
+      } as any);
+
+    const first = await checkBulletins({
+      now: tInitial,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: oldFixture.publicKeyBase64,
+      expectedKeyId: oldFixture.keyId,
+    });
+    expect(first.map((b) => b.id)).toEqual(["old-bulletin"]);
+
+    // Local clock rolls back 30 minutes: cache invalidates and saves the newer payload at rolled-back time
+    const afterRollback = await checkBulletins({
+      now: tRolledBack,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: withdrawnFixture.publicKeyBase64,
+      expectedKeyId: withdrawnFixture.keyId,
+    });
+    expect(afterRollback).toEqual([]);
+    expect(getSpy).toHaveBeenCalledTimes(2);
+
+    // Subsequent check shortly after rollback hits the refreshed cache without re-fetching
+    const cachedAfterRollback = await checkBulletins({
+      now: tRolledBack + 60_000,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: withdrawnFixture.publicKeyBase64,
+      expectedKeyId: withdrawnFixture.keyId,
+    });
+    expect(cachedAfterRollback).toEqual([]);
     expect(getSpy).toHaveBeenCalledTimes(2);
   });
 });

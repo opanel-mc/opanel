@@ -236,9 +236,10 @@ export async function checkBulletins(options?: {
       expectedKeyId: options?.expectedKeyId,
     });
     if(!payload) return [];
-    
-    saveBulletinCache(baseUrl, payload, now);
-    fetchedFresh = true;
+
+    const saved = saveBulletinCache(baseUrl, payload, now);
+    payload = saved.payload;
+    fetchedFresh = saved.accepted;
   }
 
   // No bulletin to show
