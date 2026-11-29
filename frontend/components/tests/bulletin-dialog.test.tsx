@@ -240,4 +240,50 @@ describe("Bulletin", () => {
       })
     );
   });
+
+  it("defers toast bulletins until all modal bulletins have been dismissed", async () => {
+    const modalBulletin: ResolvedBulletin = {
+      ...sampleBulletin,
+      id: "modal-first",
+      priority: 100,
+      policy: "once",
+      readKey: "modal-first:1",
+      display: "modal",
+      title: "Modal First",
+    };
+    const toastBulletin: ResolvedBulletin = {
+      ...sampleBulletin,
+      id: "toast-after",
+      priority: 200,
+      policy: "once",
+      readKey: "toast-after:1",
+      level: "info",
+      display: "toast",
+      title: "Toast After Modal",
+    };
+
+    vi.spyOn(bulletinLib, "checkBulletins").mockResolvedValue([toastBulletin, modalBulletin]);
+    vi.spyOn(bulletinLib, "markBulletinDismissed").mockImplementation(() => {});
+    const infoMock = vi.mocked(toast.info);
+    infoMock.mockClear();
+
+    render(<Bulletin enabled={true}/>);
+
+    // While modal is open, toast must not appear yet
+    await waitFor(() => {
+      expect(screen.getByText("Modal First")).toBeInTheDocument();
+    });
+    expect(infoMock).not.toHaveBeenCalled();
+
+    // After dismissing the modal, deferred toast appears
+    fireEvent.click(screen.getByRole("button", { name: /\[bulletin\.dismiss\]|我知道了/ }));
+    await waitFor(() => {
+      expect(infoMock).toHaveBeenCalledWith(
+        "Toast After Modal",
+        expect.objectContaining({
+          id: "bulletin:toast-after:1",
+        })
+      );
+    });
+  });
 });

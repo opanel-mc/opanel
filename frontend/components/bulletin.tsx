@@ -70,10 +70,19 @@ function showBulletinToast(bulletin: ResolvedBulletin) {
   });
 }
 
+function showBulletinToasts(toastBulletins: ResolvedBulletin[]) {
+  // Sonner prepends each newly added toast to index 0 (top/front for top-right),
+  // so enqueue from lowest priority to highest priority so higher-priority toasts appear first.
+  for(let i = toastBulletins.length - 1; i >= 0; i--) {
+    showBulletinToast(toastBulletins[i]);
+  }
+}
+
 export function Bulletin({ enabled }: {
   enabled: boolean
 }) {
   const [modalQueue, setModalQueue] = useState<ResolvedBulletin[]>([]);
+  const [pendingToasts, setPendingToasts] = useState<ResolvedBulletin[]>([]);
 
   const fetchBulletins = useCallback(async (isCancelled: () => boolean) => {
     try {
@@ -84,19 +93,25 @@ export function Bulletin({ enabled }: {
       const toastBulletins = ordered.filter((item) => item.display === "toast");
       const modalBulletins = ordered.filter((item) => item.display === "modal");
 
-      // Sonner prepends each newly added toast to index 0 (top/front for top-right),
-      // so enqueue from lowest priority to highest priority so higher-priority toasts appear first.
-      for(let i = toastBulletins.length - 1; i >= 0; i--) {
-        showBulletinToast(toastBulletins[i]);
-      }
-
       if(modalBulletins.length > 0) {
+        // Defer toast bulletins until all modals are closed so clicking a toast never
+        // triggers Radix Dialog outside-click dismissal on an open modal.
         setModalQueue(modalBulletins);
+        setPendingToasts(toastBulletins);
+      } else if(toastBulletins.length > 0) {
+        showBulletinToasts(toastBulletins);
       }
     } catch {
       // Cloud bulletin check must always fail silently
     }
   }, []);
+
+  useEffect(() => {
+    if(modalQueue.length > 0 || pendingToasts.length === 0) return;
+
+    showBulletinToasts(pendingToasts);
+    setPendingToasts([]);
+  }, [modalQueue.length, pendingToasts]);
 
   useEffect(() => {
     if(!enabled) return;
