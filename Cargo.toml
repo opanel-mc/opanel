@@ -6,7 +6,7 @@ description = "A Minecraft server management panel"
 authors = ["NriotHrreion"]
 
 [workspace.package]
-version = "2.2.10"
+version = "2.3.0-pre1"
 
 [lib]
 path = "pumpkin/lib.rs"
