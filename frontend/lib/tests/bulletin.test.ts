@@ -131,7 +131,7 @@ describe("lib/bulletin", () => {
   });
 
   it("resolves base URL, locale fallback, version normalization, and safe URLs", () => {
-    expect(getBulletinBaseUrl()).toBe("https://bulletin.opanel.cn/v1");
+    expect(getBulletinBaseUrl()).toBe("https://data.opanel.cn/v1");
 
     expect(resolveBulletinLocale("zh-cn")).toBe("zh-cn");
     expect(resolveBulletinLocale("zh-tw")).toBe("zh-cn");
@@ -310,7 +310,7 @@ describe("lib/bulletin", () => {
 
     expect(result).toEqual(payload);
     expect(getSpy).toHaveBeenCalledTimes(1);
-    expect(getSpy.mock.calls[0]?.[0]).toBe("https://bulletin.opanel.cn/v1/bulletin.json");
+    expect(getSpy.mock.calls[0]?.[0]).toBe("https://data.opanel.cn/v1/bulletin.json");
   });
 
   it("falls back to /v1/bulletin.json.sig when signature header is stripped", async () => {
@@ -339,7 +339,7 @@ describe("lib/bulletin", () => {
 
     expect(result).toEqual(payload);
     expect(getSpy).toHaveBeenCalledTimes(2);
-    expect(getSpy.mock.calls[1]?.[0]).toBe("https://bulletin.opanel.cn/v1/bulletin.json.sig");
+    expect(getSpy.mock.calls[1]?.[0]).toBe("https://data.opanel.cn/v1/bulletin.json.sig");
   });
 
   it("silently returns null when signature or keyId fails verification", async () => {

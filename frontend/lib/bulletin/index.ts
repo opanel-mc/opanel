@@ -1,6 +1,6 @@
 import axios from "axios";
 import { coerce, satisfies, valid } from "semver";
-import { version as opanelVersion } from "../global";
+import { defaultBulletinBaseUrl, version as opanelVersion } from "../global";
 import { getSettings } from "../settings";
 import {
   getBulletinReadKey,
@@ -27,12 +27,11 @@ import {
   verifyBulletinSignature,
 } from "./verify";
 
-export const DEFAULT_BULLETIN_BASE_URL = "https://bulletin.opanel.cn/v1";
 export const BULLETIN_FETCH_TIMEOUT_MS = 5000;
 
 export function getBulletinBaseUrl(): string {
   const raw = (import.meta.env.VITE_BULLETIN_BASE_URL ?? "").trim();
-  return (raw || DEFAULT_BULLETIN_BASE_URL).replace(/\/+$/, "");
+  return (raw || defaultBulletinBaseUrl).replace(/\/+$/, "");
 }
 
 export function isSafeBulletinUrl(url: string): boolean {
