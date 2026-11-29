@@ -46,13 +46,33 @@ function DialogOverlay({
   )
 }
 
+/**
+ * Mounted inside Radix DialogContent so its cleanup fires at the exact moment
+ * Radix Presence unmounts the dialog after the CSS close animation finishes.
+ */
+function DialogExitObserver({ onExited }: { onExited?: () => void }) {
+  const onExitedRef = React.useRef(onExited)
+
+  React.useEffect(() => {
+    onExitedRef.current = onExited
+  })
+
+  React.useEffect(() => () => {
+    onExitedRef.current?.()
+  }, [])
+
+  return null
+}
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onExited,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  onExited?: () => void
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
@@ -65,6 +85,7 @@ function DialogContent({
         )}
         {...props}
       >
+        {onExited && <DialogExitObserver onExited={onExited} />}
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
@@ -134,6 +155,7 @@ export {
   DialogClose,
   DialogContent,
   DialogDescription,
+  DialogExitObserver,
   DialogFooter,
   DialogHeader,
   DialogOverlay,

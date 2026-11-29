@@ -2,7 +2,7 @@
 
 import type { ResolvedBulletin } from "@/lib/bulletin";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SquareArrowOutUpRight } from "lucide-react";
 import { checkBulletins, isExternalBulletinUrl, markBulletinDismissed, sortBulletinsByPriority } from "@/lib/bulletin";
@@ -81,8 +81,12 @@ function showBulletinToasts(toastBulletins: ResolvedBulletin[]) {
 export function Bulletin({ enabled }: {
   enabled: boolean
 }) {
-  const [modalQueue, setModalQueue] = useState<ResolvedBulletin[]>([]);
+  const [modalState, setModalState] = useState<{
+    queue: ResolvedBulletin[]
+    open: boolean
+  }>({ queue: [], open: false });
   const [pendingToasts, setPendingToasts] = useState<ResolvedBulletin[]>([]);
+  const closingReadKeyRef = useRef<string | null>(null);
 
   const fetchBulletins = useCallback(async (isCancelled: () => boolean) => {
     try {
@@ -96,7 +100,8 @@ export function Bulletin({ enabled }: {
       if(modalBulletins.length > 0) {
         // Defer toast bulletins until all modals are closed so clicking a toast never
         // triggers Radix Dialog outside-click dismissal on an open modal.
-        setModalQueue(modalBulletins);
+        closingReadKeyRef.current = null;
+        setModalState({ queue: modalBulletins, open: true });
         setPendingToasts(toastBulletins);
       } else if(toastBulletins.length > 0) {
         showBulletinToasts(toastBulletins);
@@ -107,11 +112,11 @@ export function Bulletin({ enabled }: {
   }, []);
 
   useEffect(() => {
-    if(modalQueue.length > 0 || pendingToasts.length === 0) return;
+    if(modalState.queue.length > 0 || pendingToasts.length === 0) return;
 
     showBulletinToasts(pendingToasts);
     setPendingToasts([]);
-  }, [modalQueue.length, pendingToasts]);
+  }, [modalState.queue.length, pendingToasts]);
 
   useEffect(() => {
     if(!enabled) return;
@@ -121,27 +126,46 @@ export function Bulletin({ enabled }: {
 
     return () => {
       cancelled = true;
+      closingReadKeyRef.current = null;
     };
   }, [enabled, fetchBulletins]);
 
-  const currentModal = modalQueue[0] ?? null;
+  const currentModal = modalState.queue[0] ?? null;
 
   const handleDismissModal = (bulletin: ResolvedBulletin) => {
+    if(!modalState.open) return;
+
     if(bulletin.policy === "once") {
       markBulletinDismissed(bulletin.readKey);
     }
-    setModalQueue((prev) => prev.filter((item) => item.readKey !== bulletin.readKey));
+
+    closingReadKeyRef.current = bulletin.readKey;
+    setModalState((prev) => ({ ...prev, open: false }));
+  };
+
+  const handleModalExited = () => {
+    const closingKey = closingReadKeyRef.current;
+    if(!closingKey) return;
+    closingReadKeyRef.current = null;
+
+    setModalState((prev) => {
+      const nextQueue = prev.queue.filter((item) => item.readKey !== closingKey);
+      return {
+        queue: nextQueue,
+        open: nextQueue.length > 0,
+      };
+    });
   };
 
   return (
     <BulletinDialog
-      key={currentModal?.readKey ?? "empty"}
       bulletin={currentModal}
-      open={currentModal !== null}
+      open={modalState.open}
       onOpenChange={(nextOpen) => {
         if(!nextOpen && currentModal) {
           handleDismissModal(currentModal);
         }
-      }}/>
+      }}
+      onExited={handleModalExited}/>
   );
 }
