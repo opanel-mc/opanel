@@ -646,4 +646,70 @@ describe("lib/bulletin", () => {
     });
     expect(republished).toEqual([]);
   });
+
+  it("does not let an earlier out-of-order fetch overwrite a newer cached response", async () => {
+    const staleFixture = createSignedFixture([
+      createBulletinItem({
+        id: "withdrawn-bulletin",
+        policy: "always",
+      }),
+    ]);
+    const newerEmptyFixture = createSignedFixture([]);
+    const tEarly = Date.parse("2026-11-27T12:00:00+08:00");
+    const tLate = tEarly + 500;
+
+    let resolveEarly!: (value: any) => void;
+    const earlyPromise = new Promise((resolve) => {
+      resolveEarly = resolve;
+    });
+
+    const getSpy = vi.spyOn(axios, "get");
+    getSpy
+      .mockImplementationOnce(() => earlyPromise as any)
+      .mockResolvedValueOnce({
+        data: newerEmptyFixture.rawBytes.buffer,
+        headers: {
+          "x-bulletin-signature": newerEmptyFixture.signature,
+          "x-bulletin-key-id": newerEmptyFixture.keyId,
+        },
+      } as any);
+
+    // Tab A starts first (tEarly), Tab B starts later (tLate) and resolves first with empty list
+    const earlyCheck = checkBulletins({
+      now: tEarly,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: staleFixture.publicKeyBase64,
+      expectedKeyId: staleFixture.keyId,
+    });
+    const lateResult = await checkBulletins({
+      now: tLate,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: newerEmptyFixture.publicKeyBase64,
+      expectedKeyId: newerEmptyFixture.keyId,
+    });
+    expect(lateResult).toEqual([]);
+
+    // Now Tab A's stale response arrives late
+    resolveEarly({
+      data: staleFixture.rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": staleFixture.signature,
+        "x-bulletin-key-id": staleFixture.keyId,
+      },
+    });
+    await earlyCheck;
+
+    // Subsequent cache hit must keep Tab B's newer empty payload, not Tab A's stale bulletin
+    const cachedResult = await checkBulletins({
+      now: tLate + 10_000,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: newerEmptyFixture.publicKeyBase64,
+      expectedKeyId: newerEmptyFixture.keyId,
+    });
+    expect(cachedResult).toEqual([]);
+    expect(getSpy).toHaveBeenCalledTimes(2);
+  });
 });

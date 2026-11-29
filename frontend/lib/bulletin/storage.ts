@@ -88,6 +88,13 @@ export function markBulletinDismissed(readKey: string) {
 
 export function saveBulletinCache(baseUrl: string, payload: BulletinPayload, now: number = Date.now()) {
   const state = getBulletinStorage();
+
+  // Prevent an older out-of-order request from overwriting a newer cached response
+  // (A wierd edge case proposed by GPT-6.2-sol, but the fix is simple, so there it is!)
+  if(state.baseUrl === baseUrl && state.lastCheckedAt !== undefined && state.lastCheckedAt > now) {
+    return;
+  }
+
   writeBulletinStorage({
     ...state,
     baseUrl,
