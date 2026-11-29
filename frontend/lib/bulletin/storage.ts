@@ -62,22 +62,14 @@ function pruneDismissedKeys(dismissedKeys: string[], cachedPayload?: BulletinPay
       : []
   );
 
-  const pinnedKeys: string[] = [];
-  const historicalKeys: string[] = [];
-
-  for(const key of dismissedKeys) {
-    if(activeKeys.has(key)) {
-      pinnedKeys.push(key);
-    } else {
-      historicalKeys.push(key);
-    }
+  const historicalKeys = dismissedKeys.filter((key) => !activeKeys.has(key));
+  const excessCount = historicalKeys.length - maxDismissedKeys;
+  if(excessCount <= 0) {
+    return dismissedKeys;
   }
 
-  const trimmedHistorical = historicalKeys.length > maxDismissedKeys
-    ? historicalKeys.slice(historicalKeys.length - maxDismissedKeys)
-    : historicalKeys;
-
-  return [...pinnedKeys, ...trimmedHistorical];
+  const keysToDrop = new Set(historicalKeys.slice(0, excessCount));
+  return dismissedKeys.filter((key) => !keysToDrop.has(key));
 }
 
 export function isBulletinDismissed(readKey: string): boolean {

@@ -568,4 +568,82 @@ describe("lib/bulletin", () => {
     });
     expect(nextCheck).toEqual([]);
   });
+
+  it("preserves dismissal order so a recently dismissed once bulletin is not evicted before older history", async () => {
+    // Seed 50 older historical keys first
+    for(let i = 1; i <= 50; i++) {
+      markBulletinDismissed(`old-${i}:1`);
+    }
+
+    const recentOnce = createBulletinItem({
+      id: "recent-once",
+      revision: 1,
+      policy: "once",
+    });
+    const activeFixture = createSignedFixture([recentOnce]);
+    const withdrawnFixture = createSignedFixture([]);
+    const now = Date.parse("2026-11-27T12:00:00+08:00");
+
+    const getSpy = vi.spyOn(axios, "get");
+    getSpy.mockResolvedValueOnce({
+      data: activeFixture.rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": activeFixture.signature,
+        "x-bulletin-key-id": activeFixture.keyId,
+      },
+    } as any);
+
+    await checkBulletins({
+      now,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: activeFixture.publicKeyBase64,
+      expectedKeyId: activeFixture.keyId,
+    });
+
+    const recentKey = getBulletinReadKey(recentOnce);
+    markBulletinDismissed(recentKey);
+
+    // Server temporarily withdraws the bulletin; pruning must drop old-1:1, NOT recent-once:1
+    getSpy.mockResolvedValueOnce({
+      data: withdrawnFixture.rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": withdrawnFixture.signature,
+        "x-bulletin-key-id": withdrawnFixture.keyId,
+      },
+    } as any);
+
+    await checkBulletins({
+      force: true,
+      now: now + 60_000,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: withdrawnFixture.publicKeyBase64,
+      expectedKeyId: withdrawnFixture.keyId,
+    });
+
+    expect(isBulletinDismissed(recentKey)).toBe(true);
+    expect(isBulletinDismissed("old-1:1")).toBe(false);
+    expect(isBulletinDismissed("old-2:1")).toBe(true);
+    expect(isBulletinDismissed("old-50:1")).toBe(true);
+
+    // Server republishes the same revision; user must not see it again
+    getSpy.mockResolvedValueOnce({
+      data: activeFixture.rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": activeFixture.signature,
+        "x-bulletin-key-id": activeFixture.keyId,
+      },
+    } as any);
+
+    const republished = await checkBulletins({
+      force: true,
+      now: now + 120_000,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: activeFixture.publicKeyBase64,
+      expectedKeyId: activeFixture.keyId,
+    });
+    expect(republished).toEqual([]);
+  });
 });
