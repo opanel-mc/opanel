@@ -164,7 +164,7 @@ export function BulletinDialog({
               <Button
                 variant={bulletin.actions.length > 0 ? "outline" : "default"}
                 size="sm"
-                className="ml-auto cursor-pointer">
+                className="min-sm:ml-auto cursor-pointer">
                 {$("bulletin.dismiss")}
               </Button>
             </DialogClose>
