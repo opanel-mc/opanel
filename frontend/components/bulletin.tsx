@@ -22,13 +22,21 @@ function showBulletinToast(bulletin: ResolvedBulletin) {
     }
   };
 
+  const dismissToast = () => {
+    dismissAndRecord();
+    toast.dismiss?.(toastId);
+  };
+
   toastFn(bulletin.title, {
     id: toastId,
     duration: Infinity,
     closeButton: true,
     description: (
       <div className="mt-1 space-y-2">
-        <BulletinMarkdown content={bulletin.content} className="text-xs"/>
+        <BulletinMarkdown
+          content={bulletin.content}
+          className="text-xs"
+          onNavigateInternal={dismissToast}/>
         {bulletin.actions.length > 0 && (
           <div className="flex flex-wrap gap-2 pt-0.5">
             {bulletin.actions.map((action, index) => {
@@ -49,10 +57,7 @@ function showBulletinToast(bulletin: ResolvedBulletin) {
                   key={`${action.url}-${index}`}
                   href={action.url}
                   className={linkClass}
-                  onClick={() => {
-                    dismissAndRecord();
-                    toast.dismiss?.(toastId);
-                  }}>
+                  onClick={dismissToast}>
                   {action.label}
                 </Link>
               );

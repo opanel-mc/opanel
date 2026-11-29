@@ -69,6 +69,35 @@ describe("BulletinDialog", () => {
     expect(onDismiss).toHaveBeenCalledWith(sampleBulletin);
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("closes the dialog when clicking an internal markdown link in the body", () => {
+    const onOpenChange = vi.fn();
+    const onDismiss = vi.fn();
+    const bulletinWithInlineLink: ResolvedBulletin = {
+      ...sampleBulletin,
+      content: "Go to [Settings Page](/panel/settings) or [Docs](https://opanel.cn/docs).",
+      actions: [],
+    };
+
+    render(
+      <BulletinDialog
+        bulletin={bulletinWithInlineLink}
+        open={true}
+        onOpenChange={onOpenChange}
+        onDismiss={onDismiss}/>
+    );
+
+    // Clicking external markdown link does not close the dialog
+    fireEvent.click(screen.getByRole("link", { name: "Docs" }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    // Clicking internal markdown link dismisses and closes the dialog
+    const settingsLink = screen.getByRole("link", { name: "Settings Page" });
+    expect(settingsLink).toHaveAttribute("href", "/panel/settings");
+    fireEvent.click(settingsLink);
+    expect(onDismiss).toHaveBeenCalledWith(bulletinWithInlineLink);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
 });
 
 describe("Bulletin", () => {

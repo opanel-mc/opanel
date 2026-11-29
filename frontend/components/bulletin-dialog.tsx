@@ -31,9 +31,11 @@ function LevelIcon({ level }: { level: BulletinLevel }) {
 function BulletinMarkdownLink({
   href,
   children,
+  onNavigateInternal,
 }: {
   href?: string
   children?: React.ReactNode
+  onNavigateInternal?: () => void
 }) {
   if(!href || !isSafeBulletinUrl(href)) {
     return <span>{children}</span>;
@@ -41,7 +43,7 @@ function BulletinMarkdownLink({
 
   if(href.startsWith("/")) {
     return (
-      <Link href={href}>
+      <Link href={href} onClick={onNavigateInternal}>
         {children}
       </Link>
     );
@@ -60,9 +62,11 @@ function BulletinMarkdownLink({
 export function BulletinMarkdown({
   content,
   className,
+  onNavigateInternal,
 }: {
   content: string
   className?: string
+  onNavigateInternal?: () => void
 }) {
   return (
     <MarkdownJSX.default
@@ -80,7 +84,10 @@ export function BulletinMarkdown({
           return value;
         },
         overrides: {
-          a: { component: BulletinMarkdownLink },
+          a: {
+            component: BulletinMarkdownLink,
+            props: { onNavigateInternal },
+          },
           img: { component: () => null },
         },
       }}
@@ -120,7 +127,9 @@ export function BulletinDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="max-h-72 overflow-y-auto pr-1 text-foreground o-scrollbar">
-          <BulletinMarkdown content={bulletin.content}/>
+          <BulletinMarkdown
+            content={bulletin.content}
+            onNavigateInternal={() => handleOpenChange(false)}/>
         </div>
         <DialogFooter className="flex-wrap gap-2">
           {bulletin.actions.map((action, index) => {
