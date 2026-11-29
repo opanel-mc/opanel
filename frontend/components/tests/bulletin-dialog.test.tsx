@@ -75,9 +75,10 @@ describe("BulletinDialog", () => {
     const onDismiss = vi.fn();
     const bulletinWithInlineLink: ResolvedBulletin = {
       ...sampleBulletin,
-      content: "Go to [Settings Page](/panel/settings) or [Docs](https://opanel.cn/docs).",
+      content: "Go to [Settings Page](/panel/settings) or [Docs](HTTPS://opanel.cn/docs).",
       actions: [
         { label: "Open Logs", url: "/panel/logs" },
+        { label: "Uppercase Guide", url: "HTTPS://opanel.cn/guide" },
       ],
     };
 
@@ -89,8 +90,18 @@ describe("BulletinDialog", () => {
         onDismiss={onDismiss}/>
     );
 
-    // Clicking external markdown link does not close the dialog
-    fireEvent.click(screen.getByRole("link", { name: "Docs" }));
+    // Uppercase HTTPS links must still be treated as external links opening in a new tab
+    const docsLink = screen.getByRole("link", { name: "Docs" });
+    expect(docsLink).toHaveAttribute("target", "_blank");
+    expect(docsLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    const guideLink = screen.getByRole("link", { name: /Uppercase Guide/ });
+    expect(guideLink).toHaveAttribute("target", "_blank");
+    expect(guideLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    // Clicking external markdown/action links does not close the dialog
+    fireEvent.click(docsLink);
+    fireEvent.click(guideLink);
     expect(onOpenChange).not.toHaveBeenCalled();
 
     const settingsLink = screen.getByRole("link", { name: "Settings Page" });

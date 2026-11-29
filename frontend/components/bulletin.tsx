@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { SquareArrowOutUpRight } from "lucide-react";
-import { checkBulletins, markBulletinDismissed, sortBulletinsByPriority } from "@/lib/bulletin";
+import { checkBulletins, isExternalBulletinUrl, markBulletinDismissed, sortBulletinsByPriority } from "@/lib/bulletin";
 import { BulletinDialog, BulletinMarkdown } from "./bulletin-dialog";
 
 function showBulletinToast(bulletin: ResolvedBulletin) {
@@ -40,7 +40,7 @@ function showBulletinToast(bulletin: ResolvedBulletin) {
         {bulletin.actions.length > 0 && (
           <div className="flex flex-wrap gap-2 pt-0.5">
             {bulletin.actions.map((action, index) => {
-              const isExternal = action.url.startsWith("https://");
+              const isExternal = isExternalBulletinUrl(action.url);
               const linkClass = "inline-flex items-center gap-1 text-xs font-medium underline underline-offset-2 hover:opacity-80";
               return isExternal ? (
                 <a

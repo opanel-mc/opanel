@@ -49,6 +49,17 @@ export function isSafeBulletinUrl(url: string): boolean {
   }
 }
 
+export function isExternalBulletinUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if(trimmed.startsWith("/")) return false;
+  
+  try {
+    return new URL(trimmed).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function normalizeOPanelVersion(rawVersion: string): string | null {
   const cleaned = rawVersion.trim().replace(/^v/i, "").replace(/(?<!-)rc/g, "-rc");
   if(!cleaned) return null;

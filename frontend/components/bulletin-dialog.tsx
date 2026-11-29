@@ -13,7 +13,7 @@ import {
   DialogTitle
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { isSafeBulletinUrl } from "@/lib/bulletin";
+import { isExternalBulletinUrl, isSafeBulletinUrl } from "@/lib/bulletin";
 import { $ } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +41,7 @@ function BulletinMarkdownLink({
     return <span>{children}</span>;
   }
 
-  if(href.startsWith("/")) {
+  if(!isExternalBulletinUrl(href)) {
     return (
       <Link href={href} onNavigate={onNavigateInternal}>
         {children}
@@ -133,7 +133,7 @@ export function BulletinDialog({
         </div>
         <DialogFooter className="flex-wrap gap-2">
           {bulletin.actions.map((action, index) => {
-            const isExternal = action.url.startsWith("https://");
+            const isExternal = isExternalBulletinUrl(action.url);
             return (
               <Button
                 key={`${action.url}-${index}`}
