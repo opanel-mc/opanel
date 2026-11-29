@@ -1,11 +1,11 @@
 import axios from "axios";
-import { coerce, satisfies, valid, validRange } from "semver";
-import { version as opanelVersion } from "../global";
+import { coerce, satisfies, valid } from "semver";
+import { defaultBulletinBaseUrl, version as opanelVersion } from "../global";
 import { getSettings } from "../settings";
 import {
   getBulletinReadKey,
+  getBulletinStorage,
   getValidCachedPayload,
-  isBulletinDismissed,
   markBulletinDismissed,
   resetBulletinCheckState,
   saveBulletinCache,
@@ -27,12 +27,11 @@ import {
   verifyBulletinSignature,
 } from "./verify";
 
-export const DEFAULT_BULLETIN_BASE_URL = "https://bulletin.opanel.cn/v1";
 export const BULLETIN_FETCH_TIMEOUT_MS = 5000;
 
 export function getBulletinBaseUrl(): string {
   const raw = (import.meta.env.VITE_BULLETIN_BASE_URL ?? "").trim();
-  return (raw || DEFAULT_BULLETIN_BASE_URL).replace(/\/+$/, "");
+  return (raw || defaultBulletinBaseUrl).replace(/\/+$/, "");
 }
 
 export function isSafeBulletinUrl(url: string): boolean {
@@ -44,6 +43,17 @@ export function isSafeBulletinUrl(url: string): boolean {
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function isExternalBulletinUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if(trimmed.startsWith("/")) return false;
+  
+  try {
+    return new URL(trimmed).protocol === "https:";
   } catch {
     return false;
   }
@@ -87,13 +97,10 @@ export function isBulletinActive(
   }
 
   if(bulletin.target?.versions) {
-    const range = validRange(bulletin.target.versions);
-    if(range === null) return false;
-
     const currentVersion = normalizeOPanelVersion(options?.currentVersion ?? opanelVersion ?? "");
     if(!currentVersion) return false;
 
-    if(!satisfies(currentVersion, range, { includePrerelease: true })) {
+    if(!satisfies(currentVersion, bulletin.target.versions, { includePrerelease: true })) {
       return false;
     }
   }
@@ -130,7 +137,8 @@ export function resolveBulletinContent(
 
 export function shouldDisplayBulletin(
   bulletin: Pick<BulletinItem, "id" | "revision" | "policy">,
-  fetchedFresh: boolean
+  fetchedFresh: boolean,
+  dismissedKeys: ReadonlySet<string>
 ): boolean {
   switch(bulletin.policy) {
     // Display every time the panel is opened, regardless of read state or cache
@@ -138,7 +146,7 @@ export function shouldDisplayBulletin(
       return true;
     // Display only once per `${id}:${revision}` until dismissed by the user
     case "once":
-      return !isBulletinDismissed(getBulletinReadKey(bulletin));
+      return !dismissedKeys.has(getBulletinReadKey(bulletin));
     // Display only when the client cache is refreshed with a fresh server fetch
     case "fetched":
       return fetchedFresh === true;
@@ -239,20 +247,25 @@ export async function checkBulletins(options?: {
       expectedKeyId: options?.expectedKeyId,
     });
     if(!payload) return [];
-    
-    saveBulletinCache(baseUrl, payload, now);
-    fetchedFresh = true;
+
+    const saved = saveBulletinCache(baseUrl, payload, now);
+    payload = saved.payload;
+    fetchedFresh = saved.accepted;
   }
 
   // No bulletin to show
   if(payload.bulletins.length === 0) return [];
 
+  const dismissedKeys = new Set(getBulletinStorage().dismissedKeys);
   const filtered = payload.bulletins.filter((item) => (
     isBulletinActive(item, { now, currentVersion: options?.currentVersion })
-    && shouldDisplayBulletin(item, fetchedFresh)
+    && shouldDisplayBulletin(item, fetchedFresh, dismissedKeys)
   ));
 
-  return sortBulletinsByPriority(filtered).map((item) => resolveBulletinContent(item, options?.locale));
+  if(filtered.length === 0) return [];
+
+  const locale = options?.locale ?? getSettings("system.language");
+  return sortBulletinsByPriority(filtered).map((item) => resolveBulletinContent(item, locale));
 }
 
 export {
@@ -260,7 +273,6 @@ export {
   BULLETIN_KEY_ID,
   BULLETIN_PUBLIC_KEY_PEM,
   getBulletinReadKey,
-  isBulletinDismissed,
   markBulletinDismissed,
   parseEd25519PublicKey,
   resetBulletinCheckState,

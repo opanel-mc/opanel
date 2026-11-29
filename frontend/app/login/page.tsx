@@ -77,6 +77,13 @@ function LoginForm() {
     }
   };
 
+  const handlePostLogin = () => {
+    resetUpdateCheckInfo();
+    resetBulletinCheckState();
+    doAutoUpdateCheck();
+    push("/panel/dashboard");
+  };
+
   const handleLogin = async () => {
     const accessKey = form.getValues("accessKey");
     if(accessKey.length === 0) {
@@ -88,10 +95,7 @@ function LoginForm() {
 
     try {
       await sendPostRequest("/api/auth", { accessKey });
-      resetUpdateCheckInfo();
-      resetBulletinCheckState();
-      doAutoUpdateCheck();
-      push("/panel/dashboard");
+      handlePostLogin();
     } catch (e: any) {
       setLoading(false);
       switch(e.status) {
@@ -111,6 +115,7 @@ function LoginForm() {
   };
 
   const handleOidcLogin = () => {
+    resetBulletinCheckState();
     window.location.href = apiUrl + "/api/auth/oidc/login";
   };
 
@@ -253,7 +258,7 @@ function LoginForm() {
       <OidcBindDialog
         open={oidcBindOpen}
         onOpenChange={setOidcBindOpen}
-        onSuccess={() => push("/panel/dashboard")} />
+        onSuccess={handlePostLogin}/>
     </div>
   );
 }

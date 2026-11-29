@@ -10,7 +10,6 @@ import {
   getBulletinBaseUrl,
   getBulletinReadKey,
   isBulletinActive,
-  isBulletinDismissed,
   isSafeBulletinUrl,
   markBulletinDismissed,
   normalizeOPanelVersion,
@@ -21,8 +20,13 @@ import {
   sortBulletinsByPriority,
   verifyBulletinSignature,
 } from "../bulletin";
+import { getBulletinStorage } from "../bulletin/storage";
 
 const NaclUint8Array = nacl.randomBytes(0).constructor as Uint8ArrayConstructor;
+
+function isBulletinDismissed(readKey: string): boolean {
+  return getBulletinStorage().dismissedKeys.includes(readKey);
+}
 
 function bytesToBase64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("base64");
@@ -127,7 +131,7 @@ describe("lib/bulletin", () => {
   });
 
   it("resolves base URL, locale fallback, version normalization, and safe URLs", () => {
-    expect(getBulletinBaseUrl()).toBe("https://bulletin.opanel.cn/v1");
+    expect(getBulletinBaseUrl()).toBe("https://data.opanel.cn/v1");
 
     expect(resolveBulletinLocale("zh-cn")).toBe("zh-cn");
     expect(resolveBulletinLocale("zh-tw")).toBe("zh-cn");
@@ -262,9 +266,29 @@ describe("lib/bulletin", () => {
     const afterMs = Date.parse("2026-11-20T00:00:01+08:00");
 
     expect(isBulletinActive(bulletin, { now: insideMs, currentVersion: "1.5.0" })).toBe(true);
+    expect(isBulletinActive(bulletin, { now: insideMs, currentVersion: "1.5.0rc1" })).toBe(true);
+    expect(isBulletinActive(bulletin, { now: insideMs, currentVersion: "1.5.0-rc1" })).toBe(true);
     expect(isBulletinActive(bulletin, { now: beforeMs, currentVersion: "1.5.0" })).toBe(false);
     expect(isBulletinActive(bulletin, { now: afterMs, currentVersion: "1.5.0" })).toBe(false);
     expect(isBulletinActive(bulletin, { now: insideMs, currentVersion: "2.2.5" })).toBe(false);
+
+    // Prerelease versions must match x-ranges under includePrerelease: true
+    const xRangeBulletin = createBulletinItem({
+      startAt: undefined,
+      endAt: undefined,
+      target: { versions: "2.2.x" },
+    });
+    expect(isBulletinActive(xRangeBulletin, { now: insideMs, currentVersion: "2.2.0-rc1" })).toBe(true);
+    expect(isBulletinActive(xRangeBulletin, { now: insideMs, currentVersion: "2.2.0rc1" })).toBe(true);
+    expect(isBulletinActive(xRangeBulletin, { now: insideMs, currentVersion: "2.3.0-rc1" })).toBe(false);
+
+    // Invalid SemVer ranges return false safely
+    const invalidRangeBulletin = createBulletinItem({
+      startAt: undefined,
+      endAt: undefined,
+      target: { versions: "not-a-valid-range" },
+    });
+    expect(isBulletinActive(invalidRangeBulletin, { now: insideMs, currentVersion: "2.2.0" })).toBe(false);
   });
 
   it("fetches and verifies payload from X-Bulletin-Signature header", async () => {
@@ -286,7 +310,7 @@ describe("lib/bulletin", () => {
 
     expect(result).toEqual(payload);
     expect(getSpy).toHaveBeenCalledTimes(1);
-    expect(getSpy.mock.calls[0]?.[0]).toBe("https://bulletin.opanel.cn/v1/bulletin.json");
+    expect(getSpy.mock.calls[0]?.[0]).toBe("https://data.opanel.cn/v1/bulletin.json");
   });
 
   it("falls back to /v1/bulletin.json.sig when signature header is stripped", async () => {
@@ -315,7 +339,7 @@ describe("lib/bulletin", () => {
 
     expect(result).toEqual(payload);
     expect(getSpy).toHaveBeenCalledTimes(2);
-    expect(getSpy.mock.calls[1]?.[0]).toBe("https://bulletin.opanel.cn/v1/bulletin.json.sig");
+    expect(getSpy.mock.calls[1]?.[0]).toBe("https://data.opanel.cn/v1/bulletin.json.sig");
   });
 
   it("silently returns null when signature or keyId fails verification", async () => {
@@ -494,5 +518,326 @@ describe("lib/bulletin", () => {
     });
     expect(afterDismiss.map((b) => b.id)).toEqual(["mid-toast", "low-modal"]);
     expect(getSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it("retains dismissed keys for active long-lived once bulletins when pruning historical keys", async () => {
+    const longLived = createBulletinItem({
+      id: "long-lived-once",
+      revision: 1,
+      policy: "once",
+    });
+    const { rawBytes, signature, publicKeyBase64, keyId } = createSignedFixture([longLived]);
+    const now = Date.parse("2026-11-27T12:00:00+08:00");
+    vi.spyOn(axios, "get").mockResolvedValue({
+      data: rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": signature,
+        "x-bulletin-key-id": keyId,
+      },
+    } as any);
+
+    // Fetch & cache payload containing the long-lived bulletin, then dismiss it
+    const initial = await checkBulletins({
+      now,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: publicKeyBase64,
+      expectedKeyId: keyId,
+    });
+    expect(initial.map((b) => b.id)).toEqual(["long-lived-once"]);
+
+    const longLivedKey = getBulletinReadKey(longLived);
+    markBulletinDismissed(longLivedKey);
+
+    // Dismiss 55 other retired bulletin revisions beyond the 50-key historical cap
+    for(let i = 1; i <= 55; i++) {
+      markBulletinDismissed(`retired-${i}:1`);
+    }
+
+    // Active long-lived bulletin key must remain dismissed, while oldest retired keys are pruned
+    expect(isBulletinDismissed(longLivedKey)).toBe(true);
+    expect(isBulletinDismissed("retired-1:1")).toBe(false);
+    expect(isBulletinDismissed("retired-5:1")).toBe(false);
+    expect(isBulletinDismissed("retired-6:1")).toBe(true);
+    expect(isBulletinDismissed("retired-55:1")).toBe(true);
+
+    // Re-checking bulletins must not re-display the dismissed long-lived once bulletin
+    const nextCheck = await checkBulletins({
+      force: true,
+      now: now + 60_000,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: publicKeyBase64,
+      expectedKeyId: keyId,
+    });
+    expect(nextCheck).toEqual([]);
+  });
+
+  it("preserves dismissal order so a recently dismissed once bulletin is not evicted before older history", async () => {
+    // Seed 50 older historical keys first
+    for(let i = 1; i <= 50; i++) {
+      markBulletinDismissed(`old-${i}:1`);
+    }
+
+    const recentOnce = createBulletinItem({
+      id: "recent-once",
+      revision: 1,
+      policy: "once",
+    });
+    const activeFixture = createSignedFixture([recentOnce]);
+    const withdrawnFixture = createSignedFixture([]);
+    const now = Date.parse("2026-11-27T12:00:00+08:00");
+
+    const getSpy = vi.spyOn(axios, "get");
+    getSpy.mockResolvedValueOnce({
+      data: activeFixture.rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": activeFixture.signature,
+        "x-bulletin-key-id": activeFixture.keyId,
+      },
+    } as any);
+
+    await checkBulletins({
+      now,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: activeFixture.publicKeyBase64,
+      expectedKeyId: activeFixture.keyId,
+    });
+
+    const recentKey = getBulletinReadKey(recentOnce);
+    markBulletinDismissed(recentKey);
+
+    // Server temporarily withdraws the bulletin; pruning must drop old-1:1, NOT recent-once:1
+    getSpy.mockResolvedValueOnce({
+      data: withdrawnFixture.rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": withdrawnFixture.signature,
+        "x-bulletin-key-id": withdrawnFixture.keyId,
+      },
+    } as any);
+
+    await checkBulletins({
+      force: true,
+      now: now + 60_000,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: withdrawnFixture.publicKeyBase64,
+      expectedKeyId: withdrawnFixture.keyId,
+    });
+
+    expect(isBulletinDismissed(recentKey)).toBe(true);
+    expect(isBulletinDismissed("old-1:1")).toBe(false);
+    expect(isBulletinDismissed("old-2:1")).toBe(true);
+    expect(isBulletinDismissed("old-50:1")).toBe(true);
+
+    // Server republishes the same revision; user must not see it again
+    getSpy.mockResolvedValueOnce({
+      data: activeFixture.rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": activeFixture.signature,
+        "x-bulletin-key-id": activeFixture.keyId,
+      },
+    } as any);
+
+    const republished = await checkBulletins({
+      force: true,
+      now: now + 120_000,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: activeFixture.publicKeyBase64,
+      expectedKeyId: activeFixture.keyId,
+    });
+    expect(republished).toEqual([]);
+  });
+
+  it("does not display or cache an older out-of-order response after a newer payload is saved", async () => {
+    const staleFixture = createSignedFixture(
+      [
+        createBulletinItem({
+          id: "withdrawn-bulletin",
+          policy: "always",
+        }),
+      ],
+      { updatedAt: "2026-11-27T04:00:00.000Z" }
+    );
+    const newerEmptyFixture = createSignedFixture(
+      [],
+      { updatedAt: "2026-11-27T04:05:00.000Z" }
+    );
+    const tEarly = Date.parse("2026-11-27T12:00:00+08:00");
+    const tLate = tEarly + 500;
+
+    let resolveEarly!: (value: any) => void;
+    const earlyPromise = new Promise((resolve) => {
+      resolveEarly = resolve;
+    });
+
+    const getSpy = vi.spyOn(axios, "get");
+    getSpy
+      .mockImplementationOnce(() => earlyPromise as any)
+      .mockResolvedValueOnce({
+        data: newerEmptyFixture.rawBytes.buffer,
+        headers: {
+          "x-bulletin-signature": newerEmptyFixture.signature,
+          "x-bulletin-key-id": newerEmptyFixture.keyId,
+        },
+      } as any);
+
+    // Tab A starts first (stale updatedAt), Tab B resolves first with newer empty list
+    const earlyCheck = checkBulletins({
+      now: tEarly,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: staleFixture.publicKeyBase64,
+      expectedKeyId: staleFixture.keyId,
+    });
+    const lateResult = await checkBulletins({
+      now: tLate,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: newerEmptyFixture.publicKeyBase64,
+      expectedKeyId: newerEmptyFixture.keyId,
+    });
+    expect(lateResult).toEqual([]);
+
+    // Tab A's stale response arrives late and must neither overwrite cache nor return the withdrawn bulletin
+    resolveEarly({
+      data: staleFixture.rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": staleFixture.signature,
+        "x-bulletin-key-id": staleFixture.keyId,
+      },
+    });
+    const earlyResult = await earlyCheck;
+    expect(earlyResult).toEqual([]);
+
+    // Subsequent cache hit must keep Tab B's newer empty payload
+    const cachedResult = await checkBulletins({
+      now: tLate + 10_000,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: newerEmptyFixture.publicKeyBase64,
+      expectedKeyId: newerEmptyFixture.keyId,
+    });
+    expect(cachedResult).toEqual([]);
+    expect(getSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("refreshes and persists cache normally after a local system clock rollback", async () => {
+    const oldFixture = createSignedFixture(
+      [createBulletinItem({ id: "old-bulletin", policy: "always" })],
+      { updatedAt: "2026-11-27T04:00:00.000Z" }
+    );
+    const withdrawnFixture = createSignedFixture(
+      [],
+      { updatedAt: "2026-11-27T04:05:00.000Z" }
+    );
+
+    const tInitial = Date.parse("2026-11-27T12:00:00+08:00");
+    const tRolledBack = Date.parse("2026-11-27T11:30:00+08:00");
+
+    const getSpy = vi.spyOn(axios, "get");
+    getSpy
+      .mockResolvedValueOnce({
+        data: oldFixture.rawBytes.buffer,
+        headers: {
+          "x-bulletin-signature": oldFixture.signature,
+          "x-bulletin-key-id": oldFixture.keyId,
+        },
+      } as any)
+      .mockResolvedValueOnce({
+        data: withdrawnFixture.rawBytes.buffer,
+        headers: {
+          "x-bulletin-signature": withdrawnFixture.signature,
+          "x-bulletin-key-id": withdrawnFixture.keyId,
+        },
+      } as any);
+
+    const first = await checkBulletins({
+      now: tInitial,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: oldFixture.publicKeyBase64,
+      expectedKeyId: oldFixture.keyId,
+    });
+    expect(first.map((b) => b.id)).toEqual(["old-bulletin"]);
+
+    // Local clock rolls back 30 minutes: cache invalidates and saves the newer payload at rolled-back time
+    const afterRollback = await checkBulletins({
+      now: tRolledBack,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: withdrawnFixture.publicKeyBase64,
+      expectedKeyId: withdrawnFixture.keyId,
+    });
+    expect(afterRollback).toEqual([]);
+    expect(getSpy).toHaveBeenCalledTimes(2);
+
+    // Subsequent check shortly after rollback hits the refreshed cache without re-fetching
+    const cachedAfterRollback = await checkBulletins({
+      now: tRolledBack + 60_000,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      publicKey: withdrawnFixture.publicKeyBase64,
+      expectedKeyId: withdrawnFixture.keyId,
+    });
+    expect(cachedAfterRollback).toEqual([]);
+    expect(getSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not throw when marking a bulletin dismissed while cachedPayload.bulletins is corrupted", () => {
+    window.localStorage.setItem("opanel.bulletin", JSON.stringify({
+      dismissedKeys: [],
+      cachedPayload: {
+        bulletins: [null, {}, { id: "valid-item", revision: 2 }],
+      },
+    }));
+
+    expect(() => markBulletinDismissed("notice:1")).not.toThrow();
+    expect(isBulletinDismissed("notice:1")).toBe(true);
+  });
+
+  it("reads dismissed keys and locale once per check instead of per bulletin item", async () => {
+    const manyOnceBulletins = Array.from({ length: 20 }, (_, idx) => createBulletinItem({
+      id: `once-${idx}`,
+      priority: 20 - idx,
+      policy: "once",
+    }));
+    const fixture = createSignedFixture(manyOnceBulletins);
+    const now = Date.parse("2026-11-27T12:00:00+08:00");
+
+    vi.spyOn(axios, "get").mockResolvedValue({
+      data: fixture.rawBytes.buffer,
+      headers: {
+        "x-bulletin-signature": fixture.signature,
+        "x-bulletin-key-id": fixture.keyId,
+      },
+    } as any);
+
+    // Seed cache first
+    await checkBulletins({
+      now,
+      currentVersion: "2.2.5",
+      publicKey: fixture.publicKeyBase64,
+      expectedKeyId: fixture.keyId,
+    });
+
+    const getItemSpy = vi.spyOn(Storage.prototype, "getItem");
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+
+    const cachedResult = await checkBulletins({
+      now: now + 60_000,
+      currentVersion: "2.2.5",
+      publicKey: fixture.publicKeyBase64,
+      expectedKeyId: fixture.keyId,
+    });
+
+    expect(cachedResult).toHaveLength(20);
+    // Constant number of storage reads/writes regardless of the 20 bulletin items
+    const bulletinReads = getItemSpy.mock.calls.filter(([key]) => key === "opanel.bulletin").length;
+    const settingsWrites = setItemSpy.mock.calls.filter(([key]) => key === "opanel.settings").length;
+    expect(bulletinReads).toBeLessThanOrEqual(2);
+    expect(settingsWrites).toBeLessThanOrEqual(1);
   });
 });

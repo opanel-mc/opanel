@@ -14,3 +14,7 @@ export const copyrightInfo = "Copyright © OPanel Project 2026";
 export const serverType = platformIdToServerType(
   import.meta.env.VITE_OPANEL_TARGET.split("-")[0]
 );
+/**
+ * Default base URL of OPanel bulletin service
+ */
+export const defaultBulletinBaseUrl = "https://data.opanel.cn/v1";

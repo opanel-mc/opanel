@@ -69,6 +69,59 @@ describe("BulletinDialog", () => {
     expect(onDismiss).toHaveBeenCalledWith(sampleBulletin);
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("closes the dialog on current-tab internal link navigation, but keeps it open on Ctrl/Cmd-click", () => {
+    const onOpenChange = vi.fn();
+    const onDismiss = vi.fn();
+    const bulletinWithInlineLink: ResolvedBulletin = {
+      ...sampleBulletin,
+      content: "Go to [Settings Page](/panel/settings) or [Docs](HTTPS://opanel.cn/docs).",
+      actions: [
+        { label: "Open Logs", url: "/panel/logs" },
+        { label: "Uppercase Guide", url: "HTTPS://opanel.cn/guide" },
+      ],
+    };
+
+    render(
+      <BulletinDialog
+        bulletin={bulletinWithInlineLink}
+        open={true}
+        onOpenChange={onOpenChange}
+        onDismiss={onDismiss}/>
+    );
+
+    // Uppercase HTTPS links must still be treated as external links opening in a new tab
+    const docsLink = screen.getByRole("link", { name: "Docs" });
+    expect(docsLink).toHaveAttribute("target", "_blank");
+    expect(docsLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    const guideLink = screen.getByRole("link", { name: /Uppercase Guide/ });
+    expect(guideLink).toHaveAttribute("target", "_blank");
+    expect(guideLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    // Clicking external markdown/action links does not close the dialog
+    fireEvent.click(docsLink);
+    fireEvent.click(guideLink);
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    const settingsLink = screen.getByRole("link", { name: "Settings Page" });
+    const logsLink = screen.getByRole("link", { name: "Open Logs" });
+    expect(settingsLink).toHaveAttribute("href", "/panel/settings");
+    expect(logsLink).toHaveAttribute("href", "/panel/logs");
+
+    // Opening internal links in a new tab (Ctrl/Cmd + click) must not dismiss or close the dialog
+    fireEvent.click(settingsLink, { ctrlKey: true });
+    fireEvent.click(settingsLink, { metaKey: true });
+    fireEvent.click(logsLink, { ctrlKey: true });
+    fireEvent.click(logsLink, { metaKey: true });
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    // Plain click triggers current-tab navigation and closes the dialog
+    fireEvent.click(settingsLink);
+    expect(onDismiss).toHaveBeenCalledWith(bulletinWithInlineLink);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
 });
 
 describe("Bulletin", () => {
@@ -186,5 +239,51 @@ describe("Bulletin", () => {
         closeButton: true,
       })
     );
+  });
+
+  it("defers toast bulletins until all modal bulletins have been dismissed", async () => {
+    const modalBulletin: ResolvedBulletin = {
+      ...sampleBulletin,
+      id: "modal-first",
+      priority: 100,
+      policy: "once",
+      readKey: "modal-first:1",
+      display: "modal",
+      title: "Modal First",
+    };
+    const toastBulletin: ResolvedBulletin = {
+      ...sampleBulletin,
+      id: "toast-after",
+      priority: 200,
+      policy: "once",
+      readKey: "toast-after:1",
+      level: "info",
+      display: "toast",
+      title: "Toast After Modal",
+    };
+
+    vi.spyOn(bulletinLib, "checkBulletins").mockResolvedValue([toastBulletin, modalBulletin]);
+    vi.spyOn(bulletinLib, "markBulletinDismissed").mockImplementation(() => {});
+    const infoMock = vi.mocked(toast.info);
+    infoMock.mockClear();
+
+    render(<Bulletin enabled={true}/>);
+
+    // While modal is open, toast must not appear yet
+    await waitFor(() => {
+      expect(screen.getByText("Modal First")).toBeInTheDocument();
+    });
+    expect(infoMock).not.toHaveBeenCalled();
+
+    // After dismissing the modal, deferred toast appears
+    fireEvent.click(screen.getByRole("button", { name: /\[bulletin\.dismiss\]|我知道了/ }));
+    await waitFor(() => {
+      expect(infoMock).toHaveBeenCalledWith(
+        "Toast After Modal",
+        expect.objectContaining({
+          id: "bulletin:toast-after:1",
+        })
+      );
+    });
   });
 });

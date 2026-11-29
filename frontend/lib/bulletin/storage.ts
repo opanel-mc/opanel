@@ -55,32 +55,75 @@ function writeBulletinStorage(state: BulletinStorageState) {
   }
 }
 
-export function isBulletinDismissed(readKey: string): boolean {
-  return getBulletinStorage().dismissedKeys.includes(readKey);
+function pruneDismissedKeys(dismissedKeys: string[], cachedPayload?: BulletinPayload): string[] {
+  const activeKeys = new Set<string>();
+  if(Array.isArray(cachedPayload?.bulletins)) {
+    for(const item of cachedPayload.bulletins) {
+      if(item && typeof item === "object" && typeof item.id === "string" && typeof item.revision === "number") {
+        activeKeys.add(getBulletinReadKey(item));
+      }
+    }
+  }
+
+  const historicalKeys = dismissedKeys.filter((key) => !activeKeys.has(key));
+  const excessCount = historicalKeys.length - maxDismissedKeys;
+  if(excessCount <= 0) {
+    return dismissedKeys;
+  }
+
+  const keysToDrop = new Set(historicalKeys.slice(0, excessCount));
+  return dismissedKeys.filter((key) => !keysToDrop.has(key));
 }
 
 export function markBulletinDismissed(readKey: string) {
   const state = getBulletinStorage();
   const nextKeys = state.dismissedKeys.filter((key) => key !== readKey);
   nextKeys.push(readKey);
-  if(nextKeys.length > maxDismissedKeys) {
-    nextKeys.splice(0, nextKeys.length - maxDismissedKeys);
-  }
   writeBulletinStorage({
     ...state,
-    dismissedKeys: nextKeys,
+    dismissedKeys: pruneDismissedKeys(nextKeys, state.cachedPayload),
   });
 }
 
-export function saveBulletinCache(baseUrl: string, payload: BulletinPayload, now: number = Date.now()) {
+export function saveBulletinCache(
+  baseUrl: string,
+  payload: BulletinPayload,
+  now: number = Date.now()
+): {
+  payload: BulletinPayload
+  accepted: boolean
+} {
   const state = getBulletinStorage();
+  const existingPayload = state.baseUrl === baseUrl
+    ? bulletinPayloadSchema.safeParse(state.cachedPayload)
+    : null;
+
+  // Compare server-signed `updatedAt` so local clock rollbacks cannot block cache refreshes
+  // and stale out-of-order/mirror responses cannot overwrite a newer published payload.
+  if(existingPayload?.success) {
+    const existingUpdatedMs = Date.parse(existingPayload.data.updatedAt);
+    const incomingUpdatedMs = Date.parse(payload.updatedAt);
+    if(!Number.isNaN(existingUpdatedMs) && !Number.isNaN(incomingUpdatedMs) && existingUpdatedMs > incomingUpdatedMs) {
+      return {
+        payload: existingPayload.data,
+        accepted: false,
+      };
+    }
+  }
+
   writeBulletinStorage({
     ...state,
     baseUrl,
     lastCheckedAt: now,
     pollIntervalSec: payload.pollIntervalSec,
+    dismissedKeys: pruneDismissedKeys(state.dismissedKeys, payload),
     cachedPayload: payload,
   });
+
+  return {
+    payload,
+    accepted: true,
+  };
 }
 
 export function getValidCachedPayload(baseUrl: string, now: number = Date.now()): BulletinPayload | null {
