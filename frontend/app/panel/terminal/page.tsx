@@ -38,6 +38,8 @@ import {
   InputGroupButton,
   InputGroupInput
 } from "@/components/ui/input-group";
+import { serverType } from "@/lib/global";
+import { isPumpkin } from "@/lib/server-type";
 import { useKeydown } from "@/hooks/use-keydown";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -214,6 +216,10 @@ export default function Terminal() {
   }, [shortcuts]);
 
   useEffect(() => {
+    if(!isPumpkin(serverType)) changeSettings("terminal.log-types", logTypes);
+  }, [logTypes]);
+
+  useEffect(() => {
     changeSettings("terminal.log-levels", getLogLevels(showInfoLevel, showWarnLevel, showErrorLevel));
   }, [showInfoLevel, showWarnLevel, showErrorLevel]);
 
@@ -253,7 +259,7 @@ export default function Terminal() {
         ref={terminalContainerRef}>
         <TerminalViewer
           client={client}
-          logTypes={logTypes}
+          logTypes={isPumpkin(serverType) ? undefined : logTypes}
           levels={getLogLevels(showInfoLevel, showWarnLevel, showErrorLevel)}
           filter={searchRegexMode ? parseRegex(searchString) : searchString}
           filterCaseSensitive={searchCaseSensitive}
@@ -382,15 +388,13 @@ export default function Terminal() {
                 onSelect={(event) => event.preventDefault()}>
                 ERROR
               </DropdownMenuCheckboxItem>
-              {consoleLogTypes.map((type) => (
+              {!isPumpkin(serverType) && consoleLogTypes.map((type) => (
                 <DropdownMenuCheckboxItem
                   key={type}
                   checked={logTypes.includes(type)}
                   onSelect={(event) => event.preventDefault()}
                   onCheckedChange={(checked) => {
-                    const next = checked ? [...logTypes, type] : logTypes.filter((value) => value !== type);
-                    setLogTypes(next);
-                    changeSettings("terminal.log-types", next);
+                    setLogTypes((current) => checked ? [...current, type] : current.filter((value) => value !== type));
                   }}>
                   {type}
                 </DropdownMenuCheckboxItem>

@@ -83,6 +83,33 @@ describe("test terminal page", () => {
     settingsRef.current = createTerminalSettingsState();
   });
 
+  it.each([
+    { levels: ["INFO", "WARN", "ERROR"], types: null, expected: true },
+    { levels: ["WARN", "ERROR"], types: null, expected: false },
+    { levels: ["INFO", "WARN", "ERROR"], types: [], expected: false }
+  ])("preserves chat and command settings after changing INFO and reopening", async ({ levels, types, expected }) => {
+    Object.assign(settingsRef.current!, {
+      "terminal.log-levels": levels,
+      "terminal.log-types": types
+    });
+
+    const openFilters = () => {
+      const trigger = document.querySelector('[data-slot="dropdown-menu-trigger"]')!;
+      fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    };
+
+    const { unmount } = render(<Terminal />);
+    expect(changeSettingsSpy).toHaveBeenCalledWith("terminal.log-types", expected ? ["CHAT", "COMMAND"] : []);
+    openFilters();
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "INFO" }));
+    unmount();
+
+    render(<Terminal />);
+    openFilters();
+    expect(await screen.findByRole("menuitemcheckbox", { name: "CHAT" })).toHaveAttribute("aria-checked", String(expected));
+    expect(screen.getByRole("menuitemcheckbox", { name: "COMMAND" })).toHaveAttribute("aria-checked", String(expected));
+  });
+
   it("keeps filters open when toggled and closes on an outside click", async () => {
     render(<Terminal />);
 
