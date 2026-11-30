@@ -20,7 +20,7 @@ import { SubPage } from "../sub-page";
 import { changeSettings, getSettings } from "@/lib/settings";
 import { googleSansCode } from "@/lib/fonts";
 import { $ } from "@/lib/i18n";
-import { consoleLogTypes, type ConsoleLogType, getLogLevels, TerminalClient } from "@/lib/ws/terminal";
+import { type ConsoleLogType, getLogLevels, getSupportedConsoleLogTypes, TerminalClient } from "@/lib/ws/terminal";
 import { Toggle } from "@/components/ui/toggle";
 import { CreateShortcutDialog } from "./create-shortcut-dialog";
 import { HistorySheet } from "./history-sheet";
@@ -39,7 +39,6 @@ import {
   InputGroupInput
 } from "@/components/ui/input-group";
 import { serverType } from "@/lib/global";
-import { isPumpkin } from "@/lib/server-type";
 import { useKeydown } from "@/hooks/use-keydown";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -67,10 +66,11 @@ export default function Terminal() {
   const [autocompleteList, setAutocompleteList] = useState<string[]>([]);
   const [historyList, setHistoryList] = useState<string[]>(getSettings("state.terminal.history"));
   const historyIndexRef = useRef(historyList.length);
+  const supportedLogTypes = getSupportedConsoleLogTypes(serverType);
   const [logTypes, setLogTypes] = useState<ConsoleLogType[]>(() => {
     const enabledTypes = getSettings("terminal.log-types");
     if(enabledTypes) return enabledTypes;
-    return getSettings("terminal.log-levels").includes("INFO") ? [...consoleLogTypes] : [];
+    return getSettings("terminal.log-levels").includes("INFO") ? [...supportedLogTypes] : [];
   });
   const [showInfoLevel, setShowInfoLevel] = useState(getSettings("terminal.log-levels").includes("INFO"));
   const [showWarnLevel, setShowWarnLevel] = useState(getSettings("terminal.log-levels").includes("WARN"));
@@ -216,7 +216,7 @@ export default function Terminal() {
   }, [shortcuts]);
 
   useEffect(() => {
-    if(!isPumpkin(serverType)) changeSettings("terminal.log-types", logTypes);
+    if(getSupportedConsoleLogTypes(serverType).length) changeSettings("terminal.log-types", logTypes);
   }, [logTypes]);
 
   useEffect(() => {
@@ -259,7 +259,8 @@ export default function Terminal() {
         ref={terminalContainerRef}>
         <TerminalViewer
           client={client}
-          logTypes={isPumpkin(serverType) ? undefined : logTypes}
+          logTypes={logTypes}
+          supportedLogTypes={supportedLogTypes}
           levels={getLogLevels(showInfoLevel, showWarnLevel, showErrorLevel)}
           filter={searchRegexMode ? parseRegex(searchString) : searchString}
           filterCaseSensitive={searchCaseSensitive}
@@ -388,7 +389,7 @@ export default function Terminal() {
                 onSelect={(event) => event.preventDefault()}>
                 ERROR
               </DropdownMenuCheckboxItem>
-              {!isPumpkin(serverType) && consoleLogTypes.map((type) => (
+              {supportedLogTypes.map((type) => (
                 <DropdownMenuCheckboxItem
                   key={type}
                   checked={logTypes.includes(type)}

@@ -114,7 +114,8 @@ export function TerminalViewer({
   client,
   simple,
   levels = ["INFO", "WARN", "ERROR"],
-  logTypes,
+  logTypes = [],
+  supportedLogTypes = [],
   filter,
   filterCaseSensitive = false,
   className
@@ -123,6 +124,7 @@ export function TerminalViewer({
   simple?: boolean
   levels?: ConsoleLogLevel[]
   logTypes?: ConsoleLogType[]
+  supportedLogTypes?: readonly ConsoleLogType[]
   filter?: RegExp | string
   filterCaseSensitive?: boolean
   className?: string
@@ -244,9 +246,9 @@ export function TerminalViewer({
   }, [client]);
   
   const isLogVisible = (log: ConsoleLog) => {
-    const type = logTypes === undefined ? log.level : getConsoleLogType(log);
+    const type = getConsoleLogType(log, supportedLogTypes);
     return type === "CHAT" || type === "COMMAND"
-      ? logTypes?.includes(type) === true
+      ? logTypes.includes(type)
       : levels.includes(type);
   };
 

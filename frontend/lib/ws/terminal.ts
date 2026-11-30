@@ -1,6 +1,8 @@
+import type { ServerType } from "../types";
 import { toast } from "sonner";
 import { WebSocketClient } from ".";
 import { $ } from "../i18n";
+import { isPaperSeries, isPumpkin } from "../server-type";
 
 export type ConsoleLogLevel = "INFO" | "WARN" | "ERROR";
 
@@ -16,12 +18,17 @@ export function getLogLevels(info = true, warn = true, error = true): ConsoleLog
 export const consoleLogTypes = ["CHAT", "COMMAND"] as const;
 export type ConsoleLogType = (typeof consoleLogTypes)[number];
 
-export function getConsoleLogType(log: ConsoleLog): ConsoleLogLevel | ConsoleLogType {
+export function getSupportedConsoleLogTypes(serverType: ServerType): readonly ConsoleLogType[] {
+  if(isPumpkin(serverType)) return [];
+  return isPaperSeries(serverType) ? consoleLogTypes : ["CHAT"];
+}
+
+export function getConsoleLogType(log: ConsoleLog, supportedTypes: readonly ConsoleLogType[]): ConsoleLogLevel | ConsoleLogType {
   if(log.level !== "INFO" || log.mcdr) return log.level;
 
   const source = log.source.split(".").at(-1);
-  if(source === "MinecraftServer" && /^(?:\[Not Secure\] )?<\w{1,16}> /.test(log.line)) return "CHAT";
-  if(source === "ServerGamePacketListenerImpl" && /^\w{1,16} issued server command: \/\S/.test(log.line)) return "COMMAND";
+  if(supportedTypes.includes("CHAT") && source === "MinecraftServer" && /^(?:\[Not Secure\] )?<\w{1,16}> /.test(log.line)) return "CHAT";
+  if(supportedTypes.includes("COMMAND") && source === "ServerGamePacketListenerImpl" && /^\w{1,16} issued server command: \/\S/.test(log.line)) return "COMMAND";
   return log.level;
 }
 
