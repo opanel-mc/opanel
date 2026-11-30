@@ -23,12 +23,21 @@ export function getSupportedConsoleLogTypes(serverType: ServerType): readonly Co
   return isPaperSeries(serverType) ? consoleLogTypes : ["CHAT"];
 }
 
+export function resolveConsoleLogTypes(
+  savedTypes: ConsoleLogType[] | null,
+  levels: ConsoleLogLevel[],
+  supportedTypes: readonly ConsoleLogType[]
+): ConsoleLogType[] {
+  return savedTypes ?? (levels.includes("INFO") ? [...supportedTypes] : []);
+}
+
 export function getConsoleLogType(log: ConsoleLog, supportedTypes: readonly ConsoleLogType[]): ConsoleLogLevel | ConsoleLogType {
   if(log.level !== "INFO" || log.mcdr) return log.level;
 
   const source = log.source.split(".").at(-1);
   if(supportedTypes.includes("CHAT") && source === "MinecraftServer" && /^(?:\[Not Secure\] )?<\w{1,16}> /.test(log.line)) return "CHAT";
-  if(supportedTypes.includes("COMMAND") && source === "ServerGamePacketListenerImpl" && /^\w{1,16} issued server command: \/\S/.test(log.line)) return "COMMAND";
+  const isCommandLogger = source === "ServerGamePacketListenerImpl" || source === "PlayerConnection";
+  if(supportedTypes.includes("COMMAND") && isCommandLogger && /^\w{1,16} issued server command: \/\S/.test(log.line)) return "COMMAND";
   return log.level;
 }
 

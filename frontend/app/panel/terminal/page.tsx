@@ -20,7 +20,7 @@ import { SubPage } from "../sub-page";
 import { changeSettings, getSettings } from "@/lib/settings";
 import { googleSansCode } from "@/lib/fonts";
 import { $ } from "@/lib/i18n";
-import { type ConsoleLogType, getLogLevels, getSupportedConsoleLogTypes, TerminalClient } from "@/lib/ws/terminal";
+import { type ConsoleLogType, getLogLevels, getSupportedConsoleLogTypes, resolveConsoleLogTypes, TerminalClient } from "@/lib/ws/terminal";
 import { Toggle } from "@/components/ui/toggle";
 import { CreateShortcutDialog } from "./create-shortcut-dialog";
 import { HistorySheet } from "./history-sheet";
@@ -67,11 +67,9 @@ export default function Terminal() {
   const [historyList, setHistoryList] = useState<string[]>(getSettings("state.terminal.history"));
   const historyIndexRef = useRef(historyList.length);
   const supportedLogTypes = getSupportedConsoleLogTypes(serverType);
-  const [logTypes, setLogTypes] = useState<ConsoleLogType[]>(() => {
-    const enabledTypes = getSettings("terminal.log-types");
-    if(enabledTypes) return enabledTypes;
-    return getSettings("terminal.log-levels").includes("INFO") ? [...supportedLogTypes] : [];
-  });
+  const [logTypes, setLogTypes] = useState<ConsoleLogType[]>(() => resolveConsoleLogTypes(
+    getSettings("terminal.log-types"), getSettings("terminal.log-levels"), supportedLogTypes
+  ));
   const [showInfoLevel, setShowInfoLevel] = useState(getSettings("terminal.log-levels").includes("INFO"));
   const [showWarnLevel, setShowWarnLevel] = useState(getSettings("terminal.log-levels").includes("WARN"));
   const [showErrorLevel, setShowErrorLevel] = useState(getSettings("terminal.log-levels").includes("ERROR"));
