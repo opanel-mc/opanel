@@ -20,7 +20,7 @@ import { SubPage } from "../sub-page";
 import { changeSettings, getSettings } from "@/lib/settings";
 import { googleSansCode } from "@/lib/fonts";
 import { $ } from "@/lib/i18n";
-import { getLogLevels, TerminalClient } from "@/lib/ws/terminal";
+import { consoleLogTypes, type ConsoleLogType, getLogLevels, TerminalClient } from "@/lib/ws/terminal";
 import { Toggle } from "@/components/ui/toggle";
 import { CreateShortcutDialog } from "./create-shortcut-dialog";
 import { HistorySheet } from "./history-sheet";
@@ -65,6 +65,11 @@ export default function Terminal() {
   const [autocompleteList, setAutocompleteList] = useState<string[]>([]);
   const [historyList, setHistoryList] = useState<string[]>(getSettings("state.terminal.history"));
   const historyIndexRef = useRef(historyList.length);
+  const [logTypes, setLogTypes] = useState<ConsoleLogType[]>(() => {
+    const enabledTypes = getSettings("terminal.log-types");
+    if(enabledTypes) return enabledTypes;
+    return getSettings("terminal.log-levels").includes("INFO") ? [...consoleLogTypes] : [];
+  });
   const [showInfoLevel, setShowInfoLevel] = useState(getSettings("terminal.log-levels").includes("INFO"));
   const [showWarnLevel, setShowWarnLevel] = useState(getSettings("terminal.log-levels").includes("WARN"));
   const [showErrorLevel, setShowErrorLevel] = useState(getSettings("terminal.log-levels").includes("ERROR"));
@@ -248,6 +253,7 @@ export default function Terminal() {
         ref={terminalContainerRef}>
         <TerminalViewer
           client={client}
+          logTypes={logTypes}
           levels={getLogLevels(showInfoLevel, showWarnLevel, showErrorLevel)}
           filter={searchRegexMode ? parseRegex(searchString) : searchString}
           filterCaseSensitive={searchCaseSensitive}
@@ -358,15 +364,37 @@ export default function Terminal() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className={googleSansCode.className}>
-              <DropdownMenuCheckboxItem checked={showInfoLevel} onCheckedChange={setShowInfoLevel}>
+              <DropdownMenuCheckboxItem
+                checked={showInfoLevel}
+                onCheckedChange={setShowInfoLevel}
+                onSelect={(event) => event.preventDefault()}>
                 INFO
               </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem checked={showWarnLevel} onCheckedChange={setShowWarnLevel}>
+              <DropdownMenuCheckboxItem
+                checked={showWarnLevel}
+                onCheckedChange={setShowWarnLevel}
+                onSelect={(event) => event.preventDefault()}>
                 WARN
               </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem checked={showErrorLevel} onCheckedChange={setShowErrorLevel}>
+              <DropdownMenuCheckboxItem
+                checked={showErrorLevel}
+                onCheckedChange={setShowErrorLevel}
+                onSelect={(event) => event.preventDefault()}>
                 ERROR
               </DropdownMenuCheckboxItem>
+              {consoleLogTypes.map((type) => (
+                <DropdownMenuCheckboxItem
+                  key={type}
+                  checked={logTypes.includes(type)}
+                  onSelect={(event) => event.preventDefault()}
+                  onCheckedChange={(checked) => {
+                    const next = checked ? [...logTypes, type] : logTypes.filter((value) => value !== type);
+                    setLogTypes(next);
+                    changeSettings("terminal.log-types", next);
+                  }}>
+                  {type}
+                </DropdownMenuCheckboxItem>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
           <AutocompleteInput

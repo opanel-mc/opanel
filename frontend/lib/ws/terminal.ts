@@ -13,6 +13,18 @@ export function getLogLevels(info = true, warn = true, error = true): ConsoleLog
   return levels;
 }
 
+export const consoleLogTypes = ["CHAT", "COMMAND"] as const;
+export type ConsoleLogType = (typeof consoleLogTypes)[number];
+
+export function getConsoleLogType(log: ConsoleLog): ConsoleLogLevel | ConsoleLogType {
+  if(log.level !== "INFO" || log.mcdr) return log.level;
+
+  const source = log.source.split(".").at(-1);
+  if(source === "MinecraftServer" && /^(?:\[Not Secure\] )?<\w{1,16}> /.test(log.line)) return "CHAT";
+  if(source === "ServerGamePacketListenerImpl" && /^\w{1,16} issued server command: \/\S/.test(log.line)) return "COMMAND";
+  return log.level;
+}
+
 export interface ConsoleLog {
   time: number
   level: ConsoleLogLevel

@@ -64,6 +64,26 @@ describe("test terminal viewer", () => {
     });
   });
 
+  it("filters player chat and commands independently from INFO", async () => {
+    const { client, emit } = createMockTerminalClient();
+    const { rerender } = render(<TerminalViewer client={client as any} levels={[]} logTypes={["CHAT"]}/>);
+    const chat = "[Not Secure] <Aoozzz> hello";
+    const command = "Aoozzz issued server command: /help";
+    const feedback = "[Aoozzz: Gave 1 item]";
+    emit("init", [
+      createLog(1, { source: "net.minecraft.server.MinecraftServer", line: chat }),
+      createLog(2, { source: "net.minecraft.server.network.ServerGamePacketListenerImpl", line: command }),
+      createLog(3, { source: "net.minecraft.server.MinecraftServer", line: feedback })
+    ]);
+
+    expect(await screen.findByText(chat)).toBeVisible();
+    expect(screen.getByText(command).closest("[data-slot=terminal-log]")).toHaveClass("hidden");
+    rerender(<TerminalViewer client={client as any} levels={["INFO"]} logTypes={["COMMAND"]}/>);
+    expect(screen.getByText(chat).closest("[data-slot=terminal-log]")).toHaveClass("hidden");
+    expect(screen.getByText(command).closest("[data-slot=terminal-log]")).not.toHaveClass("hidden");
+    expect(screen.getByText(feedback)).toBeVisible();
+  });
+
   it.each(["init", "log", "mcdr-log"])("renders OSC 8 and ordinary links from %s packets without double escaping", async (packet) => {
     settingsRef.current["terminal.rich-style"] = true;
     const { client, emit } = createMockTerminalClient();

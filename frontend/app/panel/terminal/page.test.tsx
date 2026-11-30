@@ -83,6 +83,26 @@ describe("test terminal page", () => {
     settingsRef.current = createTerminalSettingsState();
   });
 
+  it("keeps filters open when toggled and closes on an outside click", async () => {
+    render(<Terminal />);
+
+    const trigger = document.querySelector('[data-slot="dropdown-menu-trigger"]')!;
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+
+    const chat = await screen.findByRole("menuitemcheckbox", { name: "CHAT" });
+    const command = screen.getByRole("menuitemcheckbox", { name: "COMMAND" });
+    fireEvent.click(chat);
+    expect(chat).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(command);
+    expect(command).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(chat);
+    expect(chat).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  });
+
   it("should subscribe terminal websocket and send autocomplete request", async () => {
     render(<Terminal />);
 

@@ -1,5 +1,5 @@
 import type { LanguageCode } from "@/lang";
-import type { ConsoleLogLevel } from "./ws/terminal";
+import type { ConsoleLogLevel, ConsoleLogType } from "./ws/terminal";
 import type { ConfigFile } from "@/app/panel/paper-config/page";
 import type { RenderSettings } from "./map/tile-worker-protocol";
 import {
@@ -24,6 +24,7 @@ export type SettingsStorageType = {
   "terminal.font-size": number
   "terminal.max-log-lines": number
   "terminal.log-levels": ConsoleLogLevel[]
+  "terminal.log-types": ConsoleLogType[] | null
   "terminal.log-time": boolean
   "terminal.thread-name": boolean
   "terminal.source-name": boolean
@@ -65,6 +66,7 @@ const defaultSettings: SettingsStorageType = {
   "terminal.font-size": 12, // px
   "terminal.max-log-lines": 1000,
   "terminal.log-levels": ["INFO", "WARN", "ERROR"],
+  "terminal.log-types": null,
   "terminal.log-time": true,
   "terminal.thread-name": true,
   "terminal.source-name": true,
