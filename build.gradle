@@ -34,6 +34,24 @@ allprojects {
 }
 
 subprojects {
+    if (projectDir.parentFile == rootProject.file('paper')) {
+        // PaperMC also hosts transitive dependencies. Keep its general repository
+        // available, but resolve paper-api exclusively from the dedicated one.
+        repositories {
+            exclusiveContent {
+                forRepository {
+                    maven {
+                        name = 'PaperAPI'
+                        url = 'https://repo.papermc.io/repository/maven-public/'
+                    }
+                }
+                filter {
+                    includeModule 'io.papermc.paper', 'paper-api'
+                }
+            }
+        }
+    }
+
     pluginManager.withPlugin('com.gradleup.shadow') {
         tasks.named('shadowJar') {
             relocate 'org.h2', 'net.opanel.deps.h2'
