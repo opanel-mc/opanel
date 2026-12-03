@@ -37,7 +37,6 @@ pluginManagement {
         mavenCentral {
             content {
                 excludeGroupByRegex 'gradle\\.plugin\\..*'
-                excludeModuleByRegex '.*', '.*\\.gradle\\.plugin'
             }
         }
         gradlePluginPortal()
