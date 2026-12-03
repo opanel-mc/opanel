@@ -34,6 +34,26 @@ allprojects {
 }
 
 subprojects {
+    if (projectDir.parentFile == rootProject.file('paper')) {
+        // The general PaperMC repository also supplies transitive dependencies.
+        // Use the dedicated repository for the Paper and Folia APIs.
+        repositories {
+            exclusiveContent {
+                forRepository {
+                    maven {
+                        name = 'PaperAPI'
+                        url = 'https://repo.papermc.io/repository/maven-public/'
+                    }
+                }
+                filter {
+                    includeModule 'io.papermc.paper', 'paper-api'
+                    includeModule 'com.destroystokyo.paper', 'paper-api'
+                    includeModule 'dev.folia', 'folia-api'
+                }
+            }
+        }
+    }
+
     pluginManager.withPlugin('com.gradleup.shadow') {
         tasks.named('shadowJar') {
             relocate 'org.h2', 'net.opanel.deps.h2'

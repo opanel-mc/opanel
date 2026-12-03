@@ -19,9 +19,11 @@ const detectionFiles = new Set([
   ".github/workflows/ci.yml",
   ".github/scripts/detect-builds.mjs",
 ]);
-const matrixFiles = new Set([
+const javaBuildScripts = new Set([
   ".github/scripts/build-matrix.mjs",
   ".github/scripts/build-matrix.test.mjs",
+  ".github/scripts/ci_build.py",
+  ".github/scripts/test_ci_build.py",
 ]);
 
 function isIgnored(file) {
@@ -75,7 +77,7 @@ export function selectBuilds(catalog, {
       } else if(file.startsWith("api/") || file.startsWith("core/")) {
         allJava();
         reasons.add("Shared Java code changed.");
-      } else if(file.startsWith("gradle/") || matrixFiles.has(file) ||
+      } else if(file.startsWith("gradle/") || javaBuildScripts.has(file) ||
         ["build.gradle", "settings.gradle", "frontend.gradle", "platform-modules.json", "gradle.properties", "gradlew", "gradlew.bat"].includes(file)) {
         allJava();
         if(file === "frontend.gradle") frontendChecks = true;
