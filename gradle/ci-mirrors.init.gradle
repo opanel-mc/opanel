@@ -1,0 +1,32 @@
+import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.artifacts.repositories.ArtifactRepository
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+// CI-only Gradle init script: redirect Maven Central to Google's Maven Central
+// mirror so GitHub Actions runners do not hit repo.maven.apache.org 429 limits
+// (including on 404 fallthroughs for artifacts hosted on other repositories).
+def mirrorUrl = URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
+
+def redirectMavenCentral = { RepositoryHandler repos ->
+    repos.all { ArtifactRepository repo ->
+        if(repo instanceof MavenArtifactRepository && repo.url != null) {
+            def url = repo.url.toString()
+            if(
+                url.startsWith('https://repo.maven.apache.org/maven2')
+                || url.startsWith('https://repo1.maven.org/maven2')
+            ) {
+                repo.url = mirrorUrl
+            }
+        }
+    }
+}
+
+gradle.beforeSettings { settings ->
+    redirectMavenCentral(settings.pluginManagement.repositories)
+    redirectMavenCentral(settings.dependencyResolutionManagement.repositories)
+}
+
+gradle.beforeProject { project ->
+    redirectMavenCentral(project.buildscript.repositories)
+    redirectMavenCentral(project.repositories)
+}

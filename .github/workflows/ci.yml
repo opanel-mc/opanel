@@ -161,7 +161,10 @@ jobs:
           17
           14
         distribution: "zulu"
-        cache: "gradle"
+    - name: Use Gradle
+      uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-read-only: ${{ github.ref != 'refs/heads/main' }}
     - name: Change wrapper permissions
       run: chmod +x ./gradlew
 
@@ -175,7 +178,16 @@ jobs:
       env:
         OPANEL_FRONTEND_PREPARED: "1"
         BUILD_TARGET: ${{ matrix.target }}
-      run: JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew -PbuildTarget="$BUILD_TARGET" ":$BUILD_TARGET:build" --stacktrace
+      run: |
+        JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew \
+          --init-script gradle/ci-mirrors.init.gradle \
+          -Dorg.gradle.internal.repository.max.retries=6 \
+          -Dorg.gradle.internal.repository.initial.backoff=1000 \
+          -Dorg.gradle.internal.http.connectionTimeout=60000 \
+          -Dorg.gradle.internal.http.socketTimeout=60000 \
+          -PbuildTarget="$BUILD_TARGET" \
+          ":$BUILD_TARGET:build" \
+          --stacktrace
 
     - name: Upload target jar
       uses: actions/upload-artifact@v7
