@@ -10,7 +10,6 @@ import net.opanel.forge_helper.utils.ForgeUtils;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -45,33 +44,18 @@ public class ForgeOfflineInventory extends BaseForgeOfflineInventory {
 
     @Override
     public List<OPanelItemStack> getItems(OPanelInventoryType inventoryType) {
-        List<OPanelItemStack> items = new ArrayList<>();
-        ListTag nbtList = getNbtList(inventoryType);
-
-        int nextSlot = 0;
-        for(int i = 0; i < nbtList.size(); i++) {
-            CompoundTag itemNbt = nbtList.getCompound(i);
-            int slot = itemNbt.getByte("Slot");
-            if(slot > nextSlot) {
-                for(int j = nextSlot; j < slot; j++) {
-                    items.add(new OPanelItemStack(j, "minecraft:air", 0, null));
-                }
-            }
+        List<OPanelItemStack> items = OPanelInventory.createEmptyItems(inventoryType);
+        for(Tag entry : getNbtList(inventoryType)) {
+            if(!(entry instanceof CompoundTag itemNbt)) continue;
+            int slot = inventoryType.fromSavedSlot(itemNbt.getByte("Slot"));
+            if(slot < 0) continue;
 
             String id = itemNbt.getString("id");
             int count = itemNbt.getByte(KEY_OF_COUNT);
             CompoundTag nbt = itemNbt.getCompound(KEY_OF_NBT);
-            items.add(new OPanelItemStack(slot, id, count, nbt.isEmpty() ? null : nbt.toString()));
-            nextSlot = slot + 1;
+            items.set(slot, new OPanelItemStack(slot, id, count, nbt.isEmpty() ? null : nbt.toString()));
         }
-
-        if(nextSlot <= 35) {
-            for(int i = nextSlot; i < 36; i++) {
-                items.add(new OPanelItemStack(i, "minecraft:air", 0, null));
-            }
-        }
-
-        return OPanelInventory.normalizeSavedItems(inventoryType, items);
+        return items;
     }
 
     @Override

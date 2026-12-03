@@ -9,7 +9,6 @@ import net.opanel.neoforge_helper.utils.NeoUtils;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -47,33 +46,18 @@ public class NeoOfflineInventory extends BaseNeoOfflineInventory implements OPan
     public List<OPanelItemStack> getItems(OPanelInventoryType inventoryType) {
         if(inventoryType == OPanelInventoryType.EQUIPMENTS) return getEquipmentItems();
 
-        List<OPanelItemStack> items = new ArrayList<>();
-        ListTag nbtList = getNbtList(inventoryType);
-
-        int nextSlot = 0;
-        for(int i = 0; i < nbtList.size(); i++) {
-            CompoundTag itemNbt = nbtList.getCompoundOrEmpty(i);
-            int slot = itemNbt.getByteOr("Slot", (byte) 0);
-            if(slot > nextSlot) {
-                for(int j = nextSlot; j < slot; j++) {
-                    items.add(new OPanelItemStack(j, "minecraft:air", 0, null));
-                }
-            }
+        List<OPanelItemStack> items = OPanelInventory.createEmptyItems(inventoryType);
+        for(Tag entry : getNbtList(inventoryType)) {
+            if(!(entry instanceof CompoundTag itemNbt)) continue;
+            int slot = inventoryType.fromSavedSlot(itemNbt.getByteOr("Slot", (byte) 0));
+            if(slot < 0) continue;
 
             String id = itemNbt.getStringOr("id", "minecraft:air");
             int count = itemNbt.getByteOr(KEY_OF_COUNT, (byte) 0);
             Optional<CompoundTag> nbt = itemNbt.getCompound(KEY_OF_NBT);
-            items.add(new OPanelItemStack(slot, id, count, nbt.map(CompoundTag::toString).orElse(null)));
-            nextSlot = slot + 1;
+            items.set(slot, new OPanelItemStack(slot, id, count, nbt.map(CompoundTag::toString).orElse(null)));
         }
-
-        if(nextSlot <= 35) {
-            for(int i = nextSlot; i < 36; i++) {
-                items.add(new OPanelItemStack(i, "minecraft:air", 0, null));
-            }
-        }
-
-        return OPanelInventory.normalizeSavedItems(inventoryType, items);
+        return items;
     }
 
     @Override

@@ -67,28 +67,21 @@ public interface OPanelInventory {
         return items;
     }
 
-    static List<OPanelItemStack> normalizeSavedItems(
-        OPanelInventoryType inventoryType,
-        List<OPanelItemStack> savedItems
-    ) {
-        List<OPanelItemStack> items = createEmptyItems(inventoryType);
-        for(OPanelItemStack savedItem : savedItems) {
-            if(savedItem == null || savedItem.isEmpty()) continue;
-            int logicalSlot = inventoryType.fromSavedSlot(savedItem.slot());
-            if(logicalSlot < 0) continue;
-            items.set(logicalSlot, new OPanelItemStack(
-                logicalSlot,
-                savedItem.id(),
-                savedItem.count(),
-                savedItem.snbt()
-            ));
-        }
-        return items;
-    }
-
     record OPanelItemStack(int slot, String id, int count, String snbt) {
+        public OPanelItemStack {
+            if(isEmpty(id, count)) {
+                id = "minecraft:air";
+                count = 0;
+                snbt = null;
+            }
+        }
+
         public boolean isEmpty() {
-            return count <= 0 || id == null || id.equals("minecraft:air");
+            return isEmpty(id, count);
+        }
+
+        public static boolean isEmpty(String id, int count) {
+            return count <= 0 || id == null || id.isEmpty() || id.equals("minecraft:air");
         }
     }
 }
