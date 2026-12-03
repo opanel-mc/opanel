@@ -35,8 +35,8 @@ allprojects {
 
 subprojects {
     if (projectDir.parentFile == rootProject.file('paper')) {
-        // PaperMC also hosts transitive dependencies. Keep its general repository
-        // available, but resolve paper-api exclusively from the dedicated one.
+        // The general PaperMC repository also supplies transitive dependencies.
+        // Use the dedicated repository for the Paper and Folia APIs.
         repositories {
             exclusiveContent {
                 forRepository {
@@ -47,6 +47,8 @@ subprojects {
                 }
                 filter {
                     includeModule 'io.papermc.paper', 'paper-api'
+                    includeModule 'com.destroystokyo.paper', 'paper-api'
+                    includeModule 'dev.folia', 'folia-api'
                 }
             }
         }
