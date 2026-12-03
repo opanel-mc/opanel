@@ -1,19 +1,46 @@
 pluginManagement {
     repositories {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'Fabric'
+                    url = 'https://maven.fabricmc.net/'
+                }
+            }
+            filter {
+                includeGroupAndSubgroups 'net.fabricmc'
+                includeGroup 'fabric-loom'
+            }
+        }
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'NeoForge'
+                    url = 'https://maven.neoforged.net/releases'
+                }
+            }
+            filter {
+                includeGroupAndSubgroups 'net.neoforged'
+            }
+        }
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'MinecraftForge'
+                    url = 'https://maven.minecraftforge.net/'
+                }
+            }
+            filter {
+                includeGroupAndSubgroups 'net.minecraftforge'
+            }
+        }
+        mavenCentral {
+            content {
+                excludeGroupByRegex 'gradle\\.plugin\\..*'
+                excludeModuleByRegex '.*', '.*\\.gradle\\.plugin'
+            }
+        }
         gradlePluginPortal()
-        maven {
-            name = 'Fabric'
-            url = 'https://maven.fabricmc.net/'
-        }
-        maven {
-            name = 'NeoForge'
-            url = 'https://maven.neoforged.net/releases'
-        }
-        maven {
-            name = 'MinecraftForge'
-            url = 'https://maven.minecraftforge.net/'
-        }
-        mavenCentral()
     }
 }
 
