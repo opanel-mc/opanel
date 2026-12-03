@@ -139,6 +139,7 @@ jobs:
 
     strategy:
       fail-fast: false
+      max-parallel: 10
       matrix: ${{ fromJSON(needs.changes.outputs.java_matrix) }}
 
     steps:
@@ -161,7 +162,10 @@ jobs:
           17
           14
         distribution: "zulu"
-        cache: "gradle"
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-read-only: ${{ github.ref != 'refs/heads/main' }}
     - name: Change wrapper permissions
       run: chmod +x ./gradlew
 
@@ -175,7 +179,7 @@ jobs:
       env:
         OPANEL_FRONTEND_PREPARED: "1"
         BUILD_TARGET: ${{ matrix.target }}
-      run: JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew -PbuildTarget="$BUILD_TARGET" ":$BUILD_TARGET:build" --stacktrace
+      run: JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew --init-script gradle/ci-mirrors.init.gradle -PbuildTarget="$BUILD_TARGET" ":$BUILD_TARGET:build" --stacktrace
 
     - name: Upload target jar
       uses: actions/upload-artifact@v7
