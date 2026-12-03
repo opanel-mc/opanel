@@ -111,6 +111,32 @@ public class FabricOfflineInventory extends BaseFabricOfflineInventory {
     }
 
     @Override
+    protected boolean updateListSlot(NbtList items, int savedSlot, NbtCompound replacement) {
+        boolean changed = false;
+        for(int i = items.size() - 1; i >= 0; i--) {
+            if(!(items.get(i) instanceof NbtCompound current)) continue;
+            if(current.getByte("Slot", (byte) 0) != savedSlot) continue;
+            if(replacement == null) {
+                items.remove(i);
+                changed = true;
+                continue;
+            }
+
+            if(Objects.equals(current.get("id"), replacement.get("id"))) {
+                changed = updateItemData(current, replacement);
+            } else {
+                items.set(i, replacement);
+                changed = true;
+            }
+            // The last entry wins on load. Remove any older entries for the same slot.
+            replacement = null;
+        }
+        if(replacement == null) return changed;
+        items.add(replacement);
+        return true;
+    }
+
+    @Override
     protected NbtCompound toNbt(OPanelInventoryType inventoryType, OPanelItemStack item) throws CommandSyntaxException {
         NbtCompound itemNbt = new NbtCompound();
         if(inventoryType != OPanelInventoryType.EQUIPMENTS) {

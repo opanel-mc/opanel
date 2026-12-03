@@ -104,8 +104,7 @@ public class ForgeOfflineInventory extends BaseForgeOfflineInventory {
         boolean changed = false;
         for(int i = items.size() - 1; i >= 0; i--) {
             if(!(items.get(i) instanceof CompoundTag current)) continue;
-            NumericTag slot = (NumericTag) current.get("Slot");
-            if(slot.getAsByte() != savedSlot) continue;
+            if(current.getByte("Slot") != savedSlot) continue;
             if(replacement == null) {
                 items.remove(i);
                 changed = true;

@@ -30,6 +30,7 @@ public abstract class BaseFabricOfflineInventory implements OPanelInventory {
     protected abstract String keyOfNBT();
 
     protected abstract void saveNbt() throws IOException;
+    protected abstract boolean updateListSlot(NbtList items, int savedSlot, NbtCompound replacement);
     protected abstract NbtCompound toNbt(OPanelInventoryType inventoryType, OPanelItemStack item) throws CommandSyntaxException;
 
     protected final NbtList getNbtList(OPanelInventoryType inventoryType) {
@@ -60,32 +61,6 @@ public abstract class BaseFabricOfflineInventory implements OPanelInventory {
         saveNbt();
     }
 
-    private boolean updateListSlot(NbtList items, int savedSlot, NbtCompound replacement) {
-        boolean changed = false;
-        for(int i = items.size() - 1; i >= 0; i--) {
-            if(!(items.get(i) instanceof NbtCompound current)) continue;
-            AbstractNbtNumber slot = (AbstractNbtNumber) current.get("Slot");
-            if(slot.byteValue() != savedSlot) continue;
-            if(replacement == null) {
-                items.remove(i);
-                changed = true;
-                continue;
-            }
-
-            if(Objects.equals(current.get("id"), replacement.get("id"))) {
-                changed = updateItemData(current, replacement);
-            } else {
-                items.set(i, replacement);
-                changed = true;
-            }
-            // The last entry wins on load. Remove any older entries for the same slot.
-            replacement = null;
-        }
-        if(replacement == null) return changed;
-        items.add(replacement);
-        return true;
-    }
-
     private boolean updateEquipmentSlot(String slotName, NbtCompound replacement) {
         NbtElement saved = equipmentNbt.get(slotName);
         if(replacement == null) {
@@ -99,7 +74,7 @@ public abstract class BaseFabricOfflineInventory implements OPanelInventory {
         return true;
     }
 
-    private boolean updateItemData(NbtCompound current, NbtCompound replacement) {
+    protected final boolean updateItemData(NbtCompound current, NbtCompound replacement) {
         AbstractNbtNumber count = (AbstractNbtNumber) replacement.get(KEY_OF_COUNT);
         boolean countChanged = !(current.get(KEY_OF_COUNT) instanceof AbstractNbtNumber savedCount) || savedCount.intValue() != count.intValue();
         if(countChanged) current.put(KEY_OF_COUNT, count);
