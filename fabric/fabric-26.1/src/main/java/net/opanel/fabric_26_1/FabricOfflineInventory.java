@@ -13,11 +13,6 @@ import java.nio.file.Path;
 import java.util.*;
 
 public class FabricOfflineInventory extends BaseFabricOfflineInventory {
-    private CompoundTag nbt;
-    private ListTag nbtList;
-    private ListTag enderNbtList;
-    private CompoundTag equipmentNbt;
-
     public FabricOfflineInventory(Path playerDataPath) {
         super(playerDataPath);
 
@@ -32,10 +27,17 @@ public class FabricOfflineInventory extends BaseFabricOfflineInventory {
     }
 
     @Override
+    protected String keyOfCount() {
+        return "count";
+    }
+
+    @Override
+    protected String keyOfNBT() {
+        return "components";
+    }
+
+    @Override
     protected void saveNbt() throws IOException {
-        nbt.put("Inventory", nbtList);
-        nbt.put("EnderItems", enderNbtList);
-        nbt.put("equipment", equipmentNbt);
         NbtIo.writeCompressed(nbt, playerDataPath);
     }
 
@@ -57,8 +59,8 @@ public class FabricOfflineInventory extends BaseFabricOfflineInventory {
             }
 
             String id = itemNbt.getStringOr("id", "minecraft:air");
-            int count = itemNbt.getByteOr("count", (byte) 0);
-            Optional<CompoundTag> nbt = itemNbt.getCompound("components");
+            int count = itemNbt.getByteOr(KEY_OF_COUNT, (byte) 0);
+            Optional<CompoundTag> nbt = itemNbt.getCompound(KEY_OF_NBT);
             items.add(new OPanelItemStack(slot, id, count, nbt.map(CompoundTag::toString).orElse(null)));
             nextSlot = slot + 1;
         }
@@ -83,7 +85,7 @@ public class FabricOfflineInventory extends BaseFabricOfflineInventory {
                     if(item == null || item.isEmpty() || item.slot() < 0 || item.slot() >= inventoryType.getSize()) continue;
                     equipmentNbt.put(OPanelInventoryType.getEquipmentSlotName(item.slot()), toNbt(inventoryType, item));
                 }
-                saveNbt();
+                saveSection(inventoryType);
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -102,17 +104,10 @@ public class FabricOfflineInventory extends BaseFabricOfflineInventory {
                 if(item == null || item.isEmpty() || item.slot() < 0 || item.slot() >= inventoryType.getSize()) continue;
                 nbtList.add(toNbt(inventoryType, item));
             }
-            saveNbt();
+            saveSection(inventoryType);
         } catch (IOException e) {
             e.printStackTrace();
         }
-    }
-
-    @Override
-    public void setItem(OPanelInventoryType inventoryType, OPanelItemStack item) throws CommandSyntaxException {
-        List<OPanelItemStack> items = getItems(inventoryType);
-        items.set(item.slot(), item);
-        setItems(inventoryType, items);
     }
 
     @Override
@@ -122,15 +117,11 @@ public class FabricOfflineInventory extends BaseFabricOfflineInventory {
             itemNbt.putByte("Slot", (byte) inventoryType.toSavedSlot(item.slot()));
         }
         itemNbt.putString("id", item.id());
-        itemNbt.putByte("count", (byte) item.count());
+        itemNbt.putByte(KEY_OF_COUNT, (byte) item.count());
         if(item.snbt() != null) {
-            itemNbt.put("components", TagParser.parseCompoundFully(item.snbt()));
+            itemNbt.put(KEY_OF_NBT, TagParser.parseCompoundFully(item.snbt()));
         }
         return itemNbt;
-    }
-    
-    private ListTag getNbtList(OPanelInventoryType inventoryType) {
-        return inventoryType == OPanelInventoryType.ENDER_CHEST ? enderNbtList : nbtList;
     }
 
     private List<OPanelItemStack> getEquipmentItems() {
@@ -139,11 +130,11 @@ public class FabricOfflineInventory extends BaseFabricOfflineInventory {
             Optional<CompoundTag> itemNbt = equipmentNbt.getCompound(OPanelInventoryType.getEquipmentSlotName(slot));
             if(itemNbt.isEmpty()) continue;
             CompoundTag value = itemNbt.get();
-            Optional<CompoundTag> components = value.getCompound("components");
+            Optional<CompoundTag> components = value.getCompound(KEY_OF_NBT);
             items.set(slot, new OPanelItemStack(
                 slot,
                 value.getStringOr("id", "minecraft:air"),
-                value.getByteOr("count", (byte) 0),
+                value.getByteOr(KEY_OF_COUNT, (byte) 0),
                 components.map(CompoundTag::toString).orElse(null)
             ));
         }

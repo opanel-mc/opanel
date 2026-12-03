@@ -14,6 +14,12 @@ public interface OPanelInventory {
 
     List<OPanelItemStack> getItems(OPanelInventoryType inventoryType);
     void setItems(OPanelInventoryType inventoryType, List<OPanelItemStack> items) throws Exception;
+
+    /**
+     * Updates one logical slot or clears it when the supplied stack is empty.
+     * Offline implementations preserve other slots and, when editing the same item ID,
+     * any saved root fields outside the stack's quantity and editable NBT.
+     */
     void setItem(OPanelInventoryType inventoryType, OPanelItemStack item) throws Exception;
 
     default OPanelItemStack getItem(OPanelInventoryType inventoryType, int slot) {
