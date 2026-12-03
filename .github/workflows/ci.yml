@@ -162,7 +162,7 @@ jobs:
           17
           14
         distribution: "zulu"
-    - name: Setup Gradle
+    - name: Use Gradle
       uses: gradle/actions/setup-gradle@v6
       with:
         cache-read-only: ${{ github.ref != 'refs/heads/main' }}
