@@ -5,14 +5,13 @@ import de.tr7zw.changeme.nbtapi.NbtApiException;
 import de.tr7zw.changeme.nbtapi.handler.NBTHandlers;
 import de.tr7zw.changeme.nbtapi.iface.ReadWriteNBT;
 import de.tr7zw.changeme.nbtapi.iface.ReadWriteNBTCompoundList;
-import net.opanel.paper_helper.utils.PaperUtils;
 import net.opanel.common.OPanelInventory;
 import net.opanel.common.OPanelInventoryType;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public abstract class BasePaperOfflineInventory implements OPanelInventory {
     protected final Path playerDataPath;
@@ -103,10 +102,75 @@ public abstract class BasePaperOfflineInventory implements OPanelInventory {
     }
 
     @Override
-    public void setItem(OPanelInventoryType inventoryType, OPanelItemStack item) throws NbtApiException {
-        List<OPanelItemStack> items = getItems(inventoryType);
-        items.set(item.slot(), item);
-        setItems(inventoryType, items);
+    public final void setItem(OPanelInventoryType inventoryType, OPanelItemStack item) throws IOException {
+        Objects.checkIndex(item.slot(), inventoryType.getSize());
+        ReadWriteNBT replacement = item.isEmpty() ? null : toNbt(inventoryType, item);
+        boolean changed;
+        if(inventoryType == OPanelInventoryType.EQUIPMENTS && usesEquipmentTag()) {
+            changed = updateEquipmentSlot(OPanelInventoryType.getEquipmentSlotName(item.slot()), replacement);
+        } else {
+            changed = updateListSlot(getNbtList(inventoryType), inventoryType.toSavedSlot(item.slot()), replacement);
+        }
+        if(changed) saveNbt();
+    }
+
+    private boolean updateListSlot(ReadWriteNBTCompoundList items, int savedSlot, ReadWriteNBT replacement) {
+        boolean changed = false;
+        for(int i = items.size() - 1; i >= 0; i--) {
+            ReadWriteNBT current = items.get(i);
+            if(current.getByte("Slot") != savedSlot) continue;
+            if(replacement == null) {
+                items.remove(i);
+                changed = true;
+                continue;
+            }
+
+            if(Objects.equals(current.getString("id"), replacement.getString("id"))) {
+                changed = updateItemData(current, replacement);
+            } else {
+                current.clearNBT();
+                current.mergeCompound(replacement);
+                changed = true;
+            }
+            // The last entry wins on load. Remove any older entries for the same slot.
+            replacement = null;
+        }
+        if(replacement == null) return changed;
+        items.addCompound(replacement);
+        return true;
+    }
+
+    private boolean updateEquipmentSlot(String slotName, ReadWriteNBT replacement) {
+        ReadWriteNBT equipment = nbt.getCompound("equipment");
+        if(replacement == null) {
+            if(equipment == null || !equipment.hasTag(slotName)) return false;
+            equipment.removeKey(slotName);
+            if(equipment.getKeys().isEmpty()) nbt.removeKey("equipment");
+        } else {
+            if(equipment == null) equipment = nbt.getOrCreateCompound("equipment");
+            ReadWriteNBT current = equipment.getCompound(slotName);
+            if(current != null && Objects.equals(current.getString("id"), replacement.getString("id"))) {
+                return updateItemData(current, replacement);
+            }
+            equipment.set(slotName, replacement, NBTHandlers.STORE_READWRITE_TAG);
+        }
+        return true;
+    }
+
+    private boolean updateItemData(ReadWriteNBT current, ReadWriteNBT replacement) {
+        byte count = replacement.getByte(KEY_OF_COUNT);
+        boolean countChanged = current.getInteger(KEY_OF_COUNT) != count;
+        if(countChanged) current.setByte(KEY_OF_COUNT, count);
+
+        ReadWriteNBT data = replacement.getCompound(KEY_OF_NBT);
+        if(data == null) {
+            if(!current.hasTag(KEY_OF_NBT)) return countChanged;
+            current.removeKey(KEY_OF_NBT);
+        } else {
+            if(data.equals(current.getCompound(KEY_OF_NBT))) return countChanged;
+            current.set(KEY_OF_NBT, data, NBTHandlers.STORE_READWRITE_TAG);
+        }
+        return true;
     }
 
     protected ReadWriteNBT toNbt(OPanelInventoryType inventoryType, OPanelItemStack item) throws NbtApiException {

@@ -14,6 +14,12 @@ public interface OPanelInventory {
 
     List<OPanelItemStack> getItems(OPanelInventoryType inventoryType);
     void setItems(OPanelInventoryType inventoryType, List<OPanelItemStack> items) throws Exception;
+
+    /**
+     * Updates one logical slot or clears it when the supplied stack is empty.
+     * Offline implementations preserve other slots and, when editing the same item ID,
+     * any saved root fields outside the stack's quantity and editable NBT.
+     */
     void setItem(OPanelInventoryType inventoryType, OPanelItemStack item) throws Exception;
 
     default OPanelItemStack getItem(OPanelInventoryType inventoryType, int slot) {
@@ -61,28 +67,21 @@ public interface OPanelInventory {
         return items;
     }
 
-    static List<OPanelItemStack> normalizeSavedItems(
-        OPanelInventoryType inventoryType,
-        List<OPanelItemStack> savedItems
-    ) {
-        List<OPanelItemStack> items = createEmptyItems(inventoryType);
-        for(OPanelItemStack savedItem : savedItems) {
-            if(savedItem == null || savedItem.isEmpty()) continue;
-            int logicalSlot = inventoryType.fromSavedSlot(savedItem.slot());
-            if(logicalSlot < 0) continue;
-            items.set(logicalSlot, new OPanelItemStack(
-                logicalSlot,
-                savedItem.id(),
-                savedItem.count(),
-                savedItem.snbt()
-            ));
-        }
-        return items;
-    }
-
     record OPanelItemStack(int slot, String id, int count, String snbt) {
+        public OPanelItemStack {
+            if(isEmpty(id, count)) {
+                id = "minecraft:air";
+                count = 0;
+                snbt = null;
+            }
+        }
+
         public boolean isEmpty() {
-            return count <= 0 || id == null || id.equals("minecraft:air");
+            return isEmpty(id, count);
+        }
+
+        public static boolean isEmpty(String id, int count) {
+            return count <= 0 || id == null || id.isEmpty() || id.equals("minecraft:air");
         }
     }
 }

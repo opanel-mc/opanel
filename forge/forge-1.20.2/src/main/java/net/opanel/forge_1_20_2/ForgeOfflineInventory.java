@@ -7,20 +7,18 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NumericTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
 import net.opanel.forge_helper.BaseForgeOfflineInventory;
 import net.opanel.forge_helper.utils.ForgeUtils;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class ForgeOfflineInventory extends BaseForgeOfflineInventory {
-    private CompoundTag nbt;
-    private ListTag nbtList;
-    private ListTag enderNbtList;
-
     public ForgeOfflineInventory(Path playerDataPath) {
         super(playerDataPath);
 
@@ -34,42 +32,35 @@ public class ForgeOfflineInventory extends BaseForgeOfflineInventory {
     }
 
     @Override
+    protected String keyOfCount() {
+        return "Count";
+    }
+
+    @Override
+    protected String keyOfNBT() {
+        return "tag";
+    }
+
+    @Override
     protected void saveNbt() throws IOException {
-        nbt.put("Inventory", nbtList);
-        nbt.put("EnderItems", enderNbtList);
         NbtIo.writeCompressed(nbt, playerDataPath.toFile());
     }
 
 
     @Override
     public List<OPanelItemStack> getItems(OPanelInventoryType inventoryType) {
-        List<OPanelItemStack> items = new ArrayList<>();
-        ListTag nbtList = getNbtList(inventoryType);
-
-        int nextSlot = 0;
-        for(int i = 0; i < nbtList.size(); i++) {
-            CompoundTag itemNbt = nbtList.getCompound(i);
-            int slot = itemNbt.getByte("Slot");
-            if(slot > nextSlot) {
-                for(int j = nextSlot; j < slot; j++) {
-                    items.add(new OPanelItemStack(j, "minecraft:air", 0, null));
-                }
-            }
+        List<OPanelItemStack> items = OPanelInventory.createEmptyItems(inventoryType);
+        for(Tag entry : getNbtList(inventoryType)) {
+            if(!(entry instanceof CompoundTag itemNbt)) continue;
+            int slot = inventoryType.fromSavedSlot(itemNbt.getByte("Slot"));
+            if(slot < 0) continue;
 
             String id = itemNbt.getString("id");
-            int count = itemNbt.getByte("Count");
-            CompoundTag nbt = itemNbt.getCompound("tag");
-            items.add(new OPanelItemStack(slot, id, count, nbt.isEmpty() ? null : nbt.toString()));
-            nextSlot = slot + 1;
+            int count = itemNbt.getByte(KEY_OF_COUNT);
+            CompoundTag nbt = itemNbt.getCompound(KEY_OF_NBT);
+            items.set(slot, new OPanelItemStack(slot, id, count, nbt.isEmpty() ? null : nbt.toString()));
         }
-
-        if(nextSlot <= 35) {
-            for(int i = nextSlot; i < 36; i++) {
-                items.add(new OPanelItemStack(i, "minecraft:air", 0, null));
-            }
-        }
-
-        return OPanelInventory.normalizeSavedItems(inventoryType, items);
+        return items;
     }
 
     @Override
@@ -86,17 +77,50 @@ public class ForgeOfflineInventory extends BaseForgeOfflineInventory {
                 if(item == null || item.isEmpty() || item.slot() < 0 || item.slot() >= inventoryType.getSize()) continue;
                 nbtList.add(toNbt(inventoryType, item));
             }
-            saveNbt();
+            saveSection(inventoryType);
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
 
     @Override
-    public void setItem(OPanelInventoryType inventoryType, OPanelItemStack item) throws CommandSyntaxException {
-        List<OPanelItemStack> items = getItems(inventoryType);
-        items.set(item.slot(), item);
-        setItems(inventoryType, items);
+    protected boolean updateListSlot(ListTag items, int savedSlot, CompoundTag replacement) {
+        boolean changed = false;
+        for(int i = items.size() - 1; i >= 0; i--) {
+            if(!(items.get(i) instanceof CompoundTag current)) continue;
+            if(current.getByte("Slot") != savedSlot) continue;
+            if(replacement == null) {
+                items.remove(i);
+                changed = true;
+                continue;
+            }
+
+            if(Objects.equals(current.get("id"), replacement.get("id"))) {
+                changed = updateItemData(current, replacement);
+            } else {
+                items.set(i, replacement);
+                changed = true;
+            }
+            // The last entry wins on load. Remove any older entries for the same slot.
+            replacement = null;
+        }
+        if(replacement == null) return changed;
+        items.add(replacement);
+        return true;
+    }
+
+    @Override
+    protected boolean updateItemData(CompoundTag current, CompoundTag replacement) {
+        NumericTag count = (NumericTag) replacement.get(KEY_OF_COUNT);
+        boolean countChanged = !(current.get(KEY_OF_COUNT) instanceof NumericTag savedCount)
+                || savedCount.getAsInt() != count.getAsInt();
+        if(countChanged) current.put(KEY_OF_COUNT, count);
+
+        Tag data = replacement.get(KEY_OF_NBT);
+        if(Objects.equals(current.get(KEY_OF_NBT), data)) return countChanged;
+        if(data == null) current.remove(KEY_OF_NBT);
+        else current.put(KEY_OF_NBT, data);
+        return true;
     }
 
     @Override
@@ -104,14 +128,10 @@ public class ForgeOfflineInventory extends BaseForgeOfflineInventory {
         CompoundTag itemNbt = new CompoundTag();
         itemNbt.putByte("Slot", (byte) inventoryType.toSavedSlot(item.slot()));
         itemNbt.putString("id", item.id());
-        itemNbt.putByte("Count", (byte) item.count());
+        itemNbt.putByte(KEY_OF_COUNT, (byte) item.count());
         if(item.snbt() != null) {
-            itemNbt.put("tag", TagParser.parseTag(item.snbt()));
+            itemNbt.put(KEY_OF_NBT, TagParser.parseTag(item.snbt()));
         }
         return itemNbt;
-    }
-
-    private ListTag getNbtList(OPanelInventoryType inventoryType) {
-        return inventoryType == OPanelInventoryType.ENDER_CHEST ? enderNbtList : nbtList;
     }
 }
