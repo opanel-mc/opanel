@@ -45,7 +45,6 @@ export default function PanelLayout({
         return;
       }
       setVersionFailed(true);
-      emitter.emit("loading-done");
     }
   };
 
