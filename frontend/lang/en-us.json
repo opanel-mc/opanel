@@ -475,7 +475,7 @@
   "map.fetch-enabled.error": "Failed to get map feature status",
   "map.toggle.enable.error": "Failed to enable map feature",
   "map.toggle.disable.error": "Failed to disable map feature",
-  "map.unavailable": "Map data is not ready yet. Please refresh later.",
+  "map.unavailable": "Map data is not ready yet. Please try refreshing later.",
   "map.origin": "Go to Origin",
   "map.settings.title": "Map Settings",
   "map.settings.description": "Adjust map display settings here.",

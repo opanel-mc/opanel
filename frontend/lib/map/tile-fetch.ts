@@ -1,9 +1,10 @@
 import { sendGetRequest, sendPostBlobRequest } from "@/lib/api";
 
-export async function fetchAvailableTiles(saveName: string): Promise<[number, number][] | null> {
+export async function fetchAvailableTiles(saveName: string, revalidate = false): Promise<[number, number][] | null> {
   try {
     const { tiles } = await sendGetRequest<{ tiles: [number, number][] }>(
-      `/api/map/${encodeURIComponent(saveName)}`
+      // The route is cached for a few seconds; a manual refresh must bypass it
+      `/api/map/${encodeURIComponent(saveName)}${revalidate ? `?t=${Date.now()}` : ""}`
     );
     return tiles;
   } catch {

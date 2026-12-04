@@ -39,6 +39,7 @@ class TileWorker {
   private saveName = "";
   private currentViewport: Viewport | null = null;
   private availableTiles: Set<string> = new Set();
+  private indexRequestId = 0;
   private settings!: RenderSettings;
 
   private readonly tileCache = new Map<string, ImageBitmap>();
@@ -86,9 +87,7 @@ class TileWorker {
     initSync({ module: new Uint8Array(msg.wasmModule) });
     init_panic_hook();
 
-    if(!await this.reloadAvailableTiles()) {
-      self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
-    }
+    await this.reloadAvailableTiles();
     self.postMessage({ type: "ready" } satisfies WorkerToMain);
   }
 
@@ -130,18 +129,17 @@ class TileWorker {
   }
 
   private async handleRefresh({ viewport }: RefreshMessage) {
+    this.currentViewport = viewport;
+
+    if(!await this.reloadAvailableTiles(true)) return;
+
     this.tileCache.clear();
     this.macroCanvases.clear();
     this.inflight.clear();
     this.inflightBundles.clear();
 
-    this.currentViewport = viewport;
-    this.render(viewport);
-    if(!await this.reloadAvailableTiles()) {
-      self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
-      return;
-    }
-    await this.loadTilesInBounds(viewport);
+    this.render(this.currentViewport);
+    this.loadTilesInBounds(this.currentViewport);
   }
 
   private handleChunksFlush({ flushedChunks }: ChunksFlushMessage) {
@@ -154,15 +152,22 @@ class TileWorker {
     this.forceLoadTiles(chunksToReload);
   }
 
-  private async reloadAvailableTiles(): Promise<boolean> {
-    const tiles = await fetchAvailableTiles(this.saveName);
-    if(tiles === null) return false;
+  /**
+   * Returns true when the latest index response was applied. Older responses
+   * are ignored so an overlapping refresh cannot overwrite a newer index.
+   */
+  private async reloadAvailableTiles(revalidate = false): Promise<boolean> {
+    const requestId = ++this.indexRequestId;
+    const tiles = await fetchAvailableTiles(this.saveName, revalidate);
+    if(requestId !== this.indexRequestId) return false;
+
+    if(tiles === null) {
+      self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
+      return false;
+    }
 
     this.availableTiles = new Set(tiles.map(([x, z]) => getTileKey(this.saveName, x, z)));
 
-    if(this.currentViewport) {
-      this.render(this.currentViewport);
-    }
     return true;
   }
 

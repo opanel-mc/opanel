@@ -223,7 +223,7 @@ export default function ServerMap() {
           onZoomChange={setZoom}
           onResize={(width, height) => setViewportSize({ width, height })}
           onLoad={() => emitter.emit("loading-done")}
-          onMapUnavailable={() => toast.warning($("map.unavailable"))}/>
+          onMapUnavailable={() => toast.warning($("map.unavailable"), { id: "map-unavailable" })}/>
 
         <div className="absolute bottom-6 left-6 bg-accent border w-xs max-sm:w-40 h-10 rounded-lg shadow-xl flex items-center max-sm:flex-row-reverse">
           <Select value={save} onValueChange={setSave}>
