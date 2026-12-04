@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createBuildMatrix } from "./build-matrix.mjs";
 
 const repositoryDir = fileURLToPath(new URL("../../", import.meta.url));
-const ignoredDirectories = [".agents/", ".claude/", ".idea/", ".vscode/", "images/", ".github/ISSUE_TEMPLATE/", "example-extension/"];
+const ignoredDirectories = [".agents/", ".claude/", ".husky/", ".idea/", ".vscode/", "images/", ".github/ISSUE_TEMPLATE/", "example-extension/"];
 const publishingFiles = new Set([
   ".github/workflows/api-publish.yml",
   ".github/workflows/cos-publish.yml",
@@ -27,9 +27,22 @@ const javaBuildScripts = new Set([
 ]);
 
 function isIgnored(file) {
-  return /\.md$/i.test(file) || path.posix.basename(file) === ".gitignore" ||
-    ignoredDirectories.some((directory) => file.startsWith(directory)) ||
-    ["LICENSE", "ThirdPartyNotices.txt", ".github/FUNDING.yml"].includes(file) || publishingFiles.has(file);
+  return (
+    /\.md$/i.test(file)
+    || path.posix.basename(file) === ".gitignore"
+    || ignoredDirectories.some((directory) => file.startsWith(directory))
+    || (
+      [
+        "LICENSE",
+        "ThirdPartyNotices.txt",
+        ".github/FUNDING.yml",
+        "commitlint.config.mjs",
+        "package.json",
+        "package-lock.json"
+      ].includes(file)
+    )
+    || publishingFiles.has(file)
+  );
 }
 
 function booleanInput(value) {
