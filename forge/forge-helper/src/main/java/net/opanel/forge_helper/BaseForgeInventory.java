@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.opanel.common.OPanelInventory;
 import net.opanel.common.OPanelInventoryType;
 
+import java.util.Arrays;
 import java.util.List;
 
 public abstract class BaseForgeInventory implements OPanelInventory {
@@ -29,13 +30,15 @@ public abstract class BaseForgeInventory implements OPanelInventory {
 
     @Override
     public void setItems(OPanelInventoryType inventoryType, List<OPanelItemStack> items) throws CommandSyntaxException {
-        for(int slot = 0; slot < getSize(inventoryType); slot++) {
-            setItemStack(inventoryType, slot, ItemStack.EMPTY);
+        ItemStack[] stacks = new ItemStack[getSize(inventoryType)];
+        Arrays.fill(stacks, ItemStack.EMPTY);
+        for(OPanelItemStack item : items) {
+            if(item == null || item.slot() < 0 || item.slot() >= stacks.length) continue;
+            stacks[item.slot()] = toItemStack(item);
         }
 
-        for(OPanelItemStack item : items) {
-            if(item == null || item.slot() < 0 || item.slot() >= getSize(inventoryType)) continue;
-            setItemStack(inventoryType, item.slot(), toItemStack(item));
+        for(int slot = 0; slot < stacks.length; slot++) {
+            setItemStack(inventoryType, slot, stacks[slot]);
         }
     }
 

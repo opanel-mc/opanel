@@ -79,6 +79,6 @@ public class FabricInventory extends BaseFabricInventory {
             itemNbt.put("components", StringNbtReader.parse(item.snbt()));
         }
         DataResult<ItemStack> parseResult = ItemStack.CODEC.parse(serializationContext, itemNbt);
-        return parseResult.result().orElse(ItemStack.EMPTY);
+        return parseResult.getOrThrow(IllegalArgumentException::new);
     }
 }

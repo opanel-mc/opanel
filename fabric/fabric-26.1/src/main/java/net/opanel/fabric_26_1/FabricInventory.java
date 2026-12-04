@@ -78,6 +78,6 @@ public class FabricInventory extends BaseFabricInventory {
             itemNbt.put("components", TagParser.parseCompoundFully(item.snbt()));
         }
         DataResult<ItemStack> parseResult = ItemStack.CODEC.parse(serializationContext, itemNbt);
-        return parseResult.result().orElse(ItemStack.EMPTY);
+        return parseResult.getOrThrow(IllegalArgumentException::new);
     }
 }

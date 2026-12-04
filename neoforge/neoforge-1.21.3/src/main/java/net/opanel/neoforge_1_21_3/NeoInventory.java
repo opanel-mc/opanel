@@ -67,6 +67,6 @@ public class NeoInventory extends BaseNeoInventory implements OPanelInventory {
             itemNbt.put("components", TagParser.parseTag(item.snbt()));
         }
         DataResult<ItemStack> parseResult = ItemStack.CODEC.parse(serializationContext, itemNbt);
-        return parseResult.result().orElse(ItemStack.EMPTY);
+        return parseResult.getOrThrow(IllegalArgumentException::new);
     }
 }
