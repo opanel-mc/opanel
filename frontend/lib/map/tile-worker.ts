@@ -40,6 +40,8 @@ class TileWorker {
   private currentViewport: Viewport | null = null;
   private availableTiles: Set<string> = new Set();
   private indexRequestId = 0;
+  // Bumped when the tile cache is invalidated; stale downloads must not repopulate it
+  private cacheGeneration = 0;
   private settings!: RenderSettings;
 
   private readonly tileCache = new Map<string, ImageBitmap>();
@@ -133,6 +135,7 @@ class TileWorker {
 
     if(!await this.reloadAvailableTiles(true)) return;
 
+    this.cacheGeneration++;
     this.tileCache.clear();
     this.macroCanvases.clear();
     this.inflight.clear();
@@ -173,6 +176,7 @@ class TileWorker {
 
   /** Decide what to fetch, dedupe inflight, kick off the bundle request. */
   private async loadTilesInBounds(viewport: Viewport) {
+    const generation = this.cacheGeneration;
     const { xMin, xMax, zMin, zMax } = viewport.tileBounds;
 
     const pendingKeys: string[] = [];
@@ -198,19 +202,23 @@ class TileWorker {
     try {
       const bytes = await fetchTilesInRange(this.saveName, xMin, zMin, xMax, zMax);
       if(!bytes) return;
+      if(generation !== this.cacheGeneration) return;
 
-      await this.cacheTileBundle(bytes);
+      await this.cacheTileBundle(bytes, true, generation);
     } catch {
       //
     } finally {
-      for(const key of pendingKeys) {
-        this.inflight.delete(key);
+      if(generation === this.cacheGeneration) {
+        for(const key of pendingKeys) {
+          this.inflight.delete(key);
+        }
+        this.inflightBundles.delete(bKey);
       }
-      this.inflightBundles.delete(bKey);
     }
   }
 
   private async forceLoadTiles(tileCoords: [number, number][]) {
+    const generation = this.cacheGeneration;
     const pendingKeys: string[] = [];
     const coords: [number, number][] = [];
     for(const [x, z] of tileCoords) {
@@ -229,18 +237,21 @@ class TileWorker {
     try {
       const bytes = await fetchTiles(this.saveName, coords);
       if(!bytes) return;
+      if(generation !== this.cacheGeneration) return;
 
-      await this.cacheTileBundle(bytes, false);
+      await this.cacheTileBundle(bytes, false, generation);
     } catch {
       //
     } finally {
-      for(const key of pendingKeys) {
-        this.inflight.delete(key);
+      if(generation === this.cacheGeneration) {
+        for(const key of pendingKeys) {
+          this.inflight.delete(key);
+        }
       }
     }
   }
 
-  private async cacheTileBundle(bytes: ArrayBuffer, useCache = true) {
+  private async cacheTileBundle(bytes: ArrayBuffer, useCache: boolean, generation: number) {
     const bundle = render_tile_bundle_rgba(
       new Uint8Array(bytes),
       this.settings.biomeColoring,
@@ -248,6 +259,8 @@ class TileWorker {
     );
     const count = bundle.len();
     for(let i = 0; i < count; i++) {
+      if(generation !== this.cacheGeneration) return;
+
       const x = bundle.x_at(i);
       const z = bundle.z_at(i);
       const key = getTileKey(this.saveName, x, z);
@@ -257,6 +270,10 @@ class TileWorker {
       const clamped = new Uint8ClampedArray(rgba);
       const imageData = new ImageData(clamped, TILE_BLOCKS, TILE_BLOCKS);
       const bitmap = await createImageBitmap(imageData);
+      if(generation !== this.cacheGeneration) {
+        bitmap.close();
+        return;
+      }
 
       this.tileCache.set(key, bitmap);
       this.stampTileIntoMacro(x, z, bitmap);
