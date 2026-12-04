@@ -1,6 +1,7 @@
 package net.opanel.utils;
 
 import java.io.*;
+import java.nio.file.DirectoryStream;
 import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -66,7 +67,16 @@ public class ZipUtility {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
                 if(!dir.equals(folder) && dir.getFileName().toString().endsWith("session.lock")) return FileVisitResult.SKIP_SUBTREE;
-                addDirectoryEntry(entryName(dir), zos, entries);
+                
+                String name = entryName(dir);
+                if(entries.contains(name)) {
+                    // A higher-priority file can replace an empty directory in the archive.
+                    try(DirectoryStream<Path> children = Files.newDirectoryStream(dir)) {
+                        if(!children.iterator().hasNext()) return FileVisitResult.SKIP_SUBTREE;
+                    }
+                }
+                
+                addDirectoryEntry(name, zos, entries);
                 return FileVisitResult.CONTINUE;
             }
 
