@@ -97,6 +97,7 @@ public class Main {
 
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
+        if(event.phase != TickEvent.Phase.END) return;
         if(instance == null) throw new NullPointerException("OPanel is not initialized.");
 
         instance.onTick();
