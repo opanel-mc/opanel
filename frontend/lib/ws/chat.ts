@@ -21,7 +21,7 @@ export interface ChatSendResult {
 
 export class ChatClient extends WebSocketClient<"init" | "message" | "send" | "send-result"> {
   constructor(private readonly disconnected: () => void) {
-    super("/socket/chat", false);
+    super("/socket/chat");
   }
 
   protected onOpen() {}

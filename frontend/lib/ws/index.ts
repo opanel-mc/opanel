@@ -10,7 +10,7 @@ interface Packet<M extends string, D> {
 export abstract class WebSocketClient<M extends string> {
   private socket: WebSocket | null = null;
 
-  constructor(route: string, redirectOnUnavailable = true) {
+  constructor(route: string) {
     const url = new URL(route, wsUrl);
     const socket = new WebSocket(url);
     this.socket = socket;
@@ -18,7 +18,7 @@ export abstract class WebSocketClient<M extends string> {
 
     checkAuthStatus().then((status) => {
       if(this.socket !== socket) return;
-      if(status === "unauthorized" || (status === "unavailable" && redirectOnUnavailable)) {
+      if(status === "unauthorized") {
         this.close();
         window.location.href = "/login";
       }

@@ -74,7 +74,8 @@ public final class ChatEndpoint extends BaseEndpoint {
 
         String scheme = ctx.session.isSecure() ? "https" : "http";
         String forwardedPort = null;
-        if(plugin.getConfig().proxyHeaders) {
+        boolean proxyHeaders = plugin.getConfig().proxyHeaders;
+        if(proxyHeaders) {
             String forwardedHost = ctx.header("X-Forwarded-Host");
             if(forwardedHost != null) host = forwardedHost.trim();
             forwardedPort = ctx.header("X-Forwarded-Port");
@@ -96,7 +97,12 @@ public final class ChatEndpoint extends BaseEndpoint {
                     && ("localhost".equalsIgnoreCase(target.getHost()) || "127.0.0.1".equals(target.getHost()))
                     && target.getPort() == 3000 && "http".equalsIgnoreCase(scheme)) return true;
 
-            if(!scheme.equalsIgnoreCase(source.getScheme())) return false;
+            if(!scheme.equalsIgnoreCase(source.getScheme())) {
+                // Browsers attest the public origin even when a proxy terminates TLS.
+                if(proxyHeaders || !"http".equals(scheme) || !"https".equalsIgnoreCase(source.getScheme())
+                        || !"same-origin".equals(ctx.header("Sec-Fetch-Site"))) return false;
+                scheme = "https";
+            }
             int defaultPort = "https".equalsIgnoreCase(scheme) ? 443 : 80;
             int targetPort = target.getPort();
             if(forwardedPort != null) {
