@@ -103,10 +103,6 @@ export const monacoSettingsOptions: EditorOptionsType = {
   fontFamily: "googleSansCode"
 };
 
-function cloneSettings(settings: SettingsStorageType): SettingsStorageType {
-  return JSON.parse(JSON.stringify(settings));
-}
-
 function parseSettings(settingsStr: string): SettingsStorageType {
   const settings = JSON.parse(settingsStr);
   for(const key in defaultSettings) {
@@ -131,13 +127,13 @@ function getSettingsStorage(): SettingsStorageType {
   try {
     storage = getLocalStorage();
   } catch {
-    cachedSettings = cloneSettings(defaultSettings);
+    cachedSettings = structuredClone(defaultSettings);
     return cachedSettings;
   }
 
   const settingsStr = storage.getItem(storageKey);
   if(!settingsStr) {
-    const defaults = cloneSettings(defaultSettings);
+    const defaults = structuredClone(defaultSettings);
     storage.setItem(storageKey, JSON.stringify(defaults));
     cachedSettings = defaults;
     return defaults;
@@ -163,14 +159,14 @@ export function changeSettings<K extends keyof SettingsStorageType>(key: K, valu
   const storage = getLocalStorage();
   // Re-read before writing so a stale cache cannot clobber changes saved by other tabs
   const settingsStr = storage.getItem(storageKey);
-  const settings = settingsStr ? parseSettings(settingsStr) : cloneSettings(defaultSettings);
+  const settings = settingsStr ? parseSettings(settingsStr) : structuredClone(defaultSettings);
   settings[key] = value;
   storage.setItem(storageKey, JSON.stringify(settings));
   cachedSettings = settings;
 }
 
 export function resetSettings() {
-  const defaults = cloneSettings(defaultSettings);
+  const defaults = structuredClone(defaultSettings);
   getLocalStorage().setItem(storageKey, JSON.stringify(defaults));
   cachedSettings = defaults;
 }
