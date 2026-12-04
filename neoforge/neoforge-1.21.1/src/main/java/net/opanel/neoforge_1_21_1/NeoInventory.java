@@ -62,7 +62,7 @@ public class NeoInventory extends BaseNeoInventory implements OPanelInventory {
         CompoundTag itemNbt = new CompoundTag();
         itemNbt.putByte("Slot", (byte) item.slot());
         itemNbt.putString("id", item.id());
-        itemNbt.putByte("count", (byte) Math.max(1, item.count()));
+        itemNbt.putInt("count", item.count());
         if(item.snbt() != null) {
             itemNbt.put("components", TagParser.parseTag(item.snbt()));
         }
