@@ -107,6 +107,23 @@ function cloneSettings(settings: SettingsStorageType): SettingsStorageType {
   return JSON.parse(JSON.stringify(settings));
 }
 
+function parseSettings(settingsStr: string): SettingsStorageType {
+  const settings = JSON.parse(settingsStr);
+  for(const key in defaultSettings) {
+    if(settings[key] === undefined) {
+      settings[key] = defaultSettings[key as keyof SettingsStorageType];
+    }
+  }
+
+  // To be compatible with older versions of `map.render-settings`
+  settings["map.render-settings"] = {
+    ...defaultSettings["map.render-settings"],
+    ...settings["map.render-settings"]
+  };
+
+  return settings;
+}
+
 function getSettingsStorage(): SettingsStorageType {
   if(cachedSettings) return cachedSettings;
 
@@ -120,23 +137,13 @@ function getSettingsStorage(): SettingsStorageType {
 
   const settingsStr = storage.getItem(storageKey);
   if(!settingsStr) {
-    cachedSettings = cloneSettings(defaultSettings);
-    storage.setItem(storageKey, JSON.stringify(cachedSettings));
-    return cachedSettings;
+    const defaults = cloneSettings(defaultSettings);
+    storage.setItem(storageKey, JSON.stringify(defaults));
+    cachedSettings = defaults;
+    return defaults;
   }
   
-  const settings = JSON.parse(settingsStr ?? "{}");
-  for(const key in defaultSettings) {
-    if(settings[key] === undefined) {
-      settings[key] = defaultSettings[key as keyof SettingsStorageType];
-    }
-  }
-
-  // To be compatible with older versions of `map.render-settings`
-  settings["map.render-settings"] = {
-    ...defaultSettings["map.render-settings"],
-    ...settings["map.render-settings"]
-  };
+  const settings = parseSettings(settingsStr);
 
   // Write back only when the merge above actually changed the stored snapshot
   const mergedSettingsStr = JSON.stringify(settings);
@@ -153,14 +160,19 @@ export function getSettings<K extends keyof SettingsStorageType>(key: K): Settin
 }
 
 export function changeSettings<K extends keyof SettingsStorageType>(key: K, value: SettingsStorageType[K]) {
-  const settings = getSettingsStorage();
+  const storage = getLocalStorage();
+  // Re-read before writing so a stale cache cannot clobber changes saved by other tabs
+  const settingsStr = storage.getItem(storageKey);
+  const settings = settingsStr ? parseSettings(settingsStr) : cloneSettings(defaultSettings);
   settings[key] = value;
-  getLocalStorage().setItem(storageKey, JSON.stringify(settings));
+  storage.setItem(storageKey, JSON.stringify(settings));
+  cachedSettings = settings;
 }
 
 export function resetSettings() {
-  cachedSettings = cloneSettings(defaultSettings);
-  getLocalStorage().setItem(storageKey, JSON.stringify(cachedSettings));
+  const defaults = cloneSettings(defaultSettings);
+  getLocalStorage().setItem(storageKey, JSON.stringify(defaults));
+  cachedSettings = defaults;
 }
 
 if(typeof window !== "undefined") {

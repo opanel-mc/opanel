@@ -71,6 +71,40 @@ describe("settings storage", () => {
     expect(getSettings("terminal.font-size")).toBe(12);
   });
 
+  it("does not clobber settings saved by another tab when changing a key", async () => {
+    const { changeSettings, getSettings } = await importSettings();
+    expect(getSettings("system.language")).toBe("zh-cn");
+
+    // Another tab saves command history; the storage event has not been delivered yet
+    const stored = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+    stored["state.terminal.history"] = ["say from another tab"];
+    localStorage.setItem(storageKey, JSON.stringify(stored));
+
+    changeSettings("terminal.font-size", 14);
+
+    const persisted = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+    expect(persisted["state.terminal.history"]).toEqual(["say from another tab"]);
+    expect(persisted["terminal.font-size"]).toBe(14);
+    expect(getSettings("terminal.font-size")).toBe(14);
+  });
+
+  it("keeps the cached snapshot consistent with storage when the write fails", async () => {
+    const { changeSettings, getSettings, resetSettings } = await importSettings();
+    changeSettings("system.language", "en-us");
+    expect(getSettings("system.language")).toBe("en-us");
+
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    expect(() => changeSettings("system.language", "zh-cn")).toThrow();
+    expect(() => resetSettings()).toThrow();
+    setItemSpy.mockRestore();
+
+    expect(getSettings("system.language")).toBe("en-us");
+    const persisted = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+    expect(persisted["system.language"]).toBe("en-us");
+  });
+
   it("invalidates the cached snapshot when another tab updates the storage", async () => {
     const { getSettings } = await importSettings();
     expect(getSettings("system.language")).toBe("zh-cn");
