@@ -88,6 +88,7 @@
   "sidebar.server.dashboard": "대시보드",
   "sidebar.server.monitor": "모니터",
   "sidebar.server.terminal": "콘솔",
+  "sidebar.server.chat": "채팅",
   "sidebar.server.map": "지도",
   "sidebar.management": "관리",
   "sidebar.management.saves": "월드 관리",
@@ -808,5 +809,28 @@
   "settings.update.release-note.title": "릴리스 노트 - {0}",
   "settings.update.preview-channel": "베타 / 프리뷰 채널",
   "settings.update.download-update": "업데이트 다운로드",
-  "settings.reset": "기본 설정으로 복원"
+  "settings.reset": "기본 설정으로 복원",
+
+  "search.case-sensitive": "대소문자 구분",
+  "search.regex": "정규 표현식",
+  "search.error.invalid-regex": "잘못된 정규 표현식",
+
+  "chat.connecting": "연결 중",
+  "chat.connected": "연결됨",
+  "chat.disconnected": "연결 끊김",
+  "chat.reconnect": "다시 연결",
+  "chat.empty": "채팅 메시지가 없습니다",
+  "chat.search": "채팅 메시지 검색…",
+  "chat.search-empty": "일치하는 메시지가 없습니다",
+  "chat.placeholder": "전체 메시지 보내기…",
+  "chat.send": "보내기",
+  "chat.error.send": "메시지를 보내지 못했습니다",
+  "chat.capture-limited": "채팅 플러그인이 처리한 메시지는 표시되지 않을 수 있습니다.",
+  "chat.capture-paused": "플레이어 채팅 수집이 일시 중지되었습니다. 패널에서 메시지를 계속 보낼 수 있습니다.",
+  "chat.sent-unsynced": "게임 내 전송은 완료되었습니다. 패널에는 표시되지 않았습니다.",
+  "chat.latest": "최신 메시지로 이동",
+  "chat.unavailable": "이 서버에서는 채팅을 사용할 수 없습니다",
+  "chat.error.send-unknown": "메시지 전송 여부를 확인할 수 없습니다. 다시 보내기 전에 게임에서 확인하세요.",
+  "chat.error.invalid": "1~256자의 메시지를 한 줄로 입력하세요",
+  "chat.error.rate": "전송이 너무 빠릅니다. 잠시 후 다시 시도하세요."
 }

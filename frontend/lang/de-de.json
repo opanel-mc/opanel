@@ -88,6 +88,7 @@
   "sidebar.server.dashboard": "Dashboard",
   "sidebar.server.monitor": "Monitor",
   "sidebar.server.terminal": "Konsole",
+  "sidebar.server.chat": "Chat",
   "sidebar.server.map": "Karte",
   "sidebar.management": "Verwaltung",
   "sidebar.management.saves": "Welten",
@@ -808,5 +809,28 @@
   "settings.update.release-note.title": "Versionshinweise - {0}",
   "settings.update.preview-channel": "Beta- / Vorschauversion",
   "settings.update.download-update": "Update herunterladen",
-  "settings.reset": "Auf Standardeinstellungen zurücksetzen"
+  "settings.reset": "Auf Standardeinstellungen zurücksetzen",
+
+  "search.case-sensitive": "Groß-/Kleinschreibung beachten",
+  "search.regex": "Regulärer Ausdruck",
+  "search.error.invalid-regex": "Ungültiger regulärer Ausdruck",
+
+  "chat.connecting": "Verbindung wird hergestellt",
+  "chat.connected": "Verbunden",
+  "chat.disconnected": "Getrennt",
+  "chat.reconnect": "Neu verbinden",
+  "chat.empty": "Noch keine Nachrichten",
+  "chat.search": "Chatnachrichten durchsuchen…",
+  "chat.search-empty": "Keine passenden Nachrichten",
+  "chat.placeholder": "Nachricht an alle senden…",
+  "chat.send": "Senden",
+  "chat.error.send": "Nachricht konnte nicht gesendet werden",
+  "chat.capture-limited": "Nachrichten von Chat-Plugins werden hier möglicherweise nicht angezeigt.",
+  "chat.capture-paused": "Die Erfassung des Spielerchats ist pausiert. Über das Panel kannst du weiterhin Nachrichten senden.",
+  "chat.sent-unsynced": "Die Nachricht wurde im Spiel gesendet. Sie wurde im Panel nicht angezeigt.",
+  "chat.latest": "Zur neuesten Nachricht",
+  "chat.unavailable": "Chat ist auf diesem Server nicht verfügbar",
+  "chat.error.send-unknown": "Die Zustellung konnte nicht bestätigt werden. Prüfe das im Spiel, bevor du die Nachricht erneut sendest.",
+  "chat.error.invalid": "Eine Zeile mit 1 bis 256 Zeichen eingeben",
+  "chat.error.rate": "Zu schnell gesendet. Versuche es gleich erneut."
 }

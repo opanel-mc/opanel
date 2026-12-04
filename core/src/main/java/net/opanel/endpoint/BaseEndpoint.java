@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 public abstract class BaseEndpoint implements Connectable {
     private static final Gson GSON = new Gson();
@@ -157,6 +158,10 @@ public abstract class BaseEndpoint implements Connectable {
     }
 
     protected <D> void broadcast(Packet<D> packet) {
+        broadcast(packet, session -> true);
+    }
+
+    protected <D> void broadcast(Packet<D> packet, Predicate<Session> accepts) {
         if(sessions.isEmpty()) return;
         String message = GSON.toJson(packet);
         for(Session session : sessions) {
@@ -164,7 +169,7 @@ public abstract class BaseEndpoint implements Connectable {
                 cleanupSession(session);
                 continue;
             }
-            sendMessage(session, message);
+            if(accepts.test(session)) sendMessage(session, message);
         }
     }
 

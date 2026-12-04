@@ -10,6 +10,7 @@ import io.javalin.json.JavalinGson;
 import io.javalin.util.JavalinLogger;
 import net.opanel.OPanel;
 import net.opanel.common.ServerType;
+import net.opanel.common.features.ChatFeature;
 import net.opanel.config.OPanelConfiguration;
 import net.opanel.controller.BaseController;
 import net.opanel.controller.BeforeController;
@@ -29,6 +30,7 @@ import static io.javalin.apibuilder.ApiBuilder.*;
 import static net.opanel.web.AuthRouteRole.*;
 
 public class WebServer {
+    private volatile Object sessionToken;
     public static final String ROOT_PATH = "opanel-web";
     public final String HOST;
     public final int PORT;
@@ -64,6 +66,9 @@ public class WebServer {
         ws("/socket/players", ws -> registerEndpoint(new PlayersEndpoint(ws, plugin)));
         ws("/socket/inventory/{uuid}", ws -> registerEndpoint(new InventoryEndpoint(ws, plugin)));
         ws("/socket/terminal", ws -> registerEndpoint(new TerminalEndpoint(ws, plugin)));
+        if(plugin.getServer() instanceof ChatFeature chat) {
+            ws("/socket/chat", ws -> registerEndpoint(new ChatEndpoint(ws, plugin, chat)));
+        }
         ws("/socket/map", ws -> registerEndpoint(new MapEndpoint(ws, plugin)));
         ws("/socket/monitor", ws -> registerEndpoint(new MonitorEndpoint(ws, plugin)));
 
@@ -295,7 +300,8 @@ public class WebServer {
         });
     }
 
-    public void start() throws Exception {
+    public synchronized void start() throws Exception {
+        if(isRunning()) return;
         initialAccessKeyNoticePending |= plugin.initializeAccessKey();
 
         if(
@@ -308,7 +314,28 @@ public class WebServer {
             isResourceFactoryRegistered = true;
         }
 
-        app = Javalin.create(config -> {
+        try {
+            app = createApp();
+            app.start(HOST, PORT);
+        } catch (RuntimeException error) {
+            app = null;
+            shutdownRoutes();
+            throw error;
+        }
+        sessionToken = new Object();
+        plugin.logger.info("OPanel web server is ready on "+ HOST +":"+ PORT);
+        if(initialAccessKeyNoticePending) {
+            plugin.logger.warn("===========================OPanel===========================");
+            plugin.logger.warn("Initial launching detected,");
+            plugin.logger.warn("Check opanel/INITIAL_ACCESS_KEY.txt for the initial access key.");
+            plugin.logger.warn("Remember to delete the file for your server security.");
+            plugin.logger.warn("============================================================");
+            initialAccessKeyNoticePending = false;
+        }
+    }
+
+    private Javalin createApp() {
+        return Javalin.create(config -> {
             config.startup.showJavalinBanner = false;
 
             // Gson configuration
@@ -369,26 +396,24 @@ public class WebServer {
                 ctx.json(jsonObj);
             });
 
-            config.events.serverStopping(() -> {
-                endpoints.forEach(BaseEndpoint::shutdown);
-                endpoints.clear();
-                BaseController.unregisterAllControllerInstances();
-            });
+            config.events.serverStopping(this::shutdownRoutes);
         });
-
-        app.start(HOST, PORT);
-        plugin.logger.info("OPanel web server is ready on "+ HOST +":"+ PORT);
-        if(initialAccessKeyNoticePending) {
-            plugin.logger.warn("===========================OPanel===========================");
-            plugin.logger.warn("Initial launching detected,");
-            plugin.logger.warn("Check opanel/INITIAL_ACCESS_KEY.txt for the initial access key.");
-            plugin.logger.warn("Remember to delete the file for your server security.");
-            plugin.logger.warn("============================================================");
-            initialAccessKeyNoticePending = false;
-        }
     }
 
-    public void stop() throws Exception {
+    private void shutdownRoutes() {
+        for(BaseEndpoint endpoint : endpoints) {
+            if(!endpoints.remove(endpoint)) continue;
+            try {
+                endpoint.shutdown();
+            } catch (RuntimeException error) {
+                plugin.logger.warn("Could not shut down " + endpoint.getClass().getSimpleName() + ": " + error);
+            }
+        }
+        BaseController.unregisterAllControllerInstances();
+    }
+
+    public synchronized void stop() throws Exception {
+        sessionToken = null;
         if(isRunning()) {
             app.stop();
             app = null;
@@ -401,5 +426,13 @@ public class WebServer {
 
         JettyServer jettyServer = app.jettyServer();
         return jettyServer != null && jettyServer.started();
+    }
+
+    public Object getSessionToken() {
+        return sessionToken;
+    }
+
+    public boolean isSessionActive(Object sessionToken) {
+        return sessionToken != null && this.sessionToken == sessionToken;
     }
 }

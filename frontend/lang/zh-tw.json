@@ -88,6 +88,7 @@
   "sidebar.server.dashboard": "儀表板",
   "sidebar.server.monitor": "監控",
   "sidebar.server.terminal": "後台",
+  "sidebar.server.chat": "聊天",
   "sidebar.server.map": "地圖",
   "sidebar.management": "管理",
   "sidebar.management.saves": "存檔",
@@ -808,5 +809,28 @@
   "settings.update.release-note.title": "{0} 更新日誌",
   "settings.update.preview-channel": "預覽版",
   "settings.update.download-update": "下載更新",
-  "settings.reset": "恢復預設"
+  "settings.reset": "恢復預設",
+
+  "search.case-sensitive": "區分大小寫",
+  "search.regex": "正規表示式",
+  "search.error.invalid-regex": "正規表示式無效",
+
+  "chat.connecting": "連線中",
+  "chat.connected": "已連線",
+  "chat.disconnected": "已斷線",
+  "chat.reconnect": "重新連線",
+  "chat.empty": "暫無聊天訊息",
+  "chat.search": "搜尋聊天訊息…",
+  "chat.search-empty": "沒有符合的聊天訊息",
+  "chat.placeholder": "向全服廣播訊息…",
+  "chat.send": "傳送",
+  "chat.error.send": "訊息傳送失敗",
+  "chat.capture-limited": "聊天外掛處理的訊息可能不會顯示。",
+  "chat.capture-paused": "玩家訊息擷取已暫停，仍可從面板傳送訊息。",
+  "chat.sent-unsynced": "訊息已在遊戲內廣播，未在面板顯示。",
+  "chat.latest": "回到最新訊息",
+  "chat.unavailable": "此伺服器暫不支援聊天",
+  "chat.error.send-unknown": "無法確認訊息是否已傳送，請先在遊戲內確認，再決定是否重送。",
+  "chat.error.invalid": "請輸入 1 至 256 個字元的單行訊息",
+  "chat.error.rate": "傳送太快，請稍後再試"
 }

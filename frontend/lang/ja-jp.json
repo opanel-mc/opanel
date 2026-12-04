@@ -88,6 +88,7 @@
   "sidebar.server.dashboard": "ダッシュボード",
   "sidebar.server.monitor": "監視",
   "sidebar.server.terminal": "バックグラウンド",
+  "sidebar.server.chat": "チャット",
   "sidebar.server.map": "マップ",
   "sidebar.management": "管理",
   "sidebar.management.saves": "アーカイブ",
@@ -808,5 +809,28 @@
   "settings.update.release-note.title": "{0} 更新ログ",
   "settings.update.preview-channel": "プレビュー版",
   "settings.update.download-update": "ダウンロード",
-  "settings.reset": "デフォルト設定に戻す"
+  "settings.reset": "デフォルト設定に戻す",
+
+  "search.case-sensitive": "大文字と小文字を区別",
+  "search.regex": "正規表現",
+  "search.error.invalid-regex": "無効な正規表現",
+
+  "chat.connecting": "接続中",
+  "chat.connected": "接続済み",
+  "chat.disconnected": "切断済み",
+  "chat.reconnect": "再接続",
+  "chat.empty": "メッセージはまだありません",
+  "chat.search": "チャットメッセージを検索…",
+  "chat.search-empty": "一致するメッセージがありません",
+  "chat.placeholder": "全体にメッセージを送信…",
+  "chat.send": "送信",
+  "chat.error.send": "メッセージを送信できませんでした",
+  "chat.capture-limited": "チャットプラグインが処理したメッセージは表示されない場合があります。",
+  "chat.capture-paused": "プレイヤーのチャットの取得を一時停止しています。パネルからのメッセージ送信は引き続き利用できます。",
+  "chat.sent-unsynced": "ゲーム内に送信しました。パネルには表示されませんでした。",
+  "chat.latest": "最新のメッセージへ",
+  "chat.unavailable": "このサーバーではチャットを利用できません",
+  "chat.error.send-unknown": "メッセージが届いたか確認できませんでした。再送信する前にゲーム内で確認してください。",
+  "chat.error.invalid": "1～256文字の1行のメッセージを入力してください",
+  "chat.error.rate": "送信が早すぎます。少し待ってから再試行してください。"
 }

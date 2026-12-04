@@ -6,9 +6,11 @@ import com.mojang.brigadier.tree.CommandNode;
 import net.kyori.adventure.text.Component;
 import net.opanel.annotation.Rewrite;
 import net.opanel.paper_helper.BasePaperServer;
+import net.opanel.paper_helper.PaperChat;
 import net.opanel.paper_helper.utils.PaperUtils;
 import net.opanel.common.*;
 import net.opanel.exception.MissingPlayerCacheException;
+import net.opanel.common.features.ChatFeature;
 import net.opanel.common.features.PaperConfigFeature;
 import net.opanel.common.features.CodeOfConductFeature;
 import net.opanel.exception.ActLaterException;
@@ -24,10 +26,13 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
-public class PaperServer extends BasePaperServer implements OPanelServer, CodeOfConductFeature, PaperConfigFeature {
+
+public class PaperServer extends BasePaperServer implements OPanelServer, CodeOfConductFeature, PaperConfigFeature, ChatFeature {
     private final PaperChunkAccessor chunkAccessor;
 
     public PaperServer(Main plugin, Server server) {
@@ -140,6 +145,16 @@ public class PaperServer extends BasePaperServer implements OPanelServer, CodeOf
     @Override
     public OPanelWhitelist getWhitelist() {
         return new PaperWhitelist((Main) plugin, server, server.getWhitelistedPlayers());
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        PaperChat.broadcast(plugin, text, sessionActive, completed);
+    }
+
+    @Override
+    public boolean canCapturePlayerChat() {
+        return PaperChat.canCapturePlayerChat();
     }
 
     @Override

@@ -88,6 +88,7 @@
   "sidebar.server.dashboard": "仪表盘",
   "sidebar.server.monitor": "监控",
   "sidebar.server.terminal": "后台",
+  "sidebar.server.chat": "聊天",
   "sidebar.server.map": "地图",
   "sidebar.management": "管理",
   "sidebar.management.saves": "存档",
@@ -808,5 +809,28 @@
   "settings.update.release-note.title": "{0} 更新日志",
   "settings.update.preview-channel": "预览版",
   "settings.update.download-update": "下载更新",
-  "settings.reset": "恢复默认设置"
+  "settings.reset": "恢复默认设置",
+
+  "search.case-sensitive": "区分大小写",
+  "search.regex": "正则表达式",
+  "search.error.invalid-regex": "正则表达式无效",
+
+  "chat.connecting": "连接中",
+  "chat.connected": "已连接",
+  "chat.disconnected": "已断开",
+  "chat.reconnect": "重新连接",
+  "chat.empty": "暂无聊天消息",
+  "chat.search": "搜索聊天消息…",
+  "chat.search-empty": "没有匹配的聊天消息",
+  "chat.placeholder": "向全服广播消息…",
+  "chat.send": "发送",
+  "chat.error.send": "消息发送失败",
+  "chat.capture-limited": "聊天插件处理的消息可能不会显示。",
+  "chat.capture-paused": "玩家消息采集已暂停，仍可从面板发送消息。",
+  "chat.sent-unsynced": "消息已在游戏内广播，未显示在面板中。",
+  "chat.latest": "回到最新消息",
+  "chat.unavailable": "此服务端暂不支持聊天",
+  "chat.error.send-unknown": "无法确认消息是否已发送，请先在游戏内核对，再决定是否重发。",
+  "chat.error.invalid": "请输入 1 至 256 个字符的单行消息",
+  "chat.error.rate": "发送太快，请稍后重试"
 }

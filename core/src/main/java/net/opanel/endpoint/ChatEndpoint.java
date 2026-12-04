@@ -1,0 +1,170 @@
+package net.opanel.endpoint;
+
+import io.javalin.websocket.WsCloseContext;
+import io.javalin.websocket.WsConfig;
+import io.javalin.websocket.WsContext;
+import net.opanel.OPanel;
+import net.opanel.common.features.ChatFeature;
+import net.opanel.event.EventManager;
+import net.opanel.event.EventType;
+import net.opanel.event.OPanelPlayerChatEvent;
+import net.opanel.web.JwtManager;
+import org.eclipse.jetty.websocket.api.Session;
+
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+
+public final class ChatEndpoint extends BaseEndpoint {
+    private static final int MESSAGE_LIMIT = 3000;
+    private static final int TEXT_LIMIT = 256;
+    private static final int PUBLISH_QUEUE_LIMIT = 3000;
+    private static final long SEND_MAX_AGE_NANOS = TimeUnit.SECONDS.toNanos(8);
+
+    private record SendRequest(long requestId, String text) {}
+    private record SendResult(long requestId, String status) {}
+    private record Client(String token, long lastSend) {}
+    private record Init(boolean playerCapturePaused, int messageLimit, List<Message> messages) {}
+    private record Message(long id, long time, String name, String uuid, String text) {}
+
+    private final ChatFeature chat;
+    private final AtomicBoolean publishOverflow = new AtomicBoolean();
+    private final ArrayDeque<Message> recentMessages = new ArrayDeque<>();
+    private final Map<Session, Client> clients = new HashMap<>();
+    private final Consumer<OPanelPlayerChatEvent> listener;
+    private final ThreadPoolExecutor publisher = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(PUBLISH_QUEUE_LIMIT), task -> {
+                Thread thread = new Thread(task, "opanel-chat-publisher");
+                thread.setDaemon(true);
+                return thread;
+            });
+    private long messageId;
+    private volatile boolean closed;
+
+    public ChatEndpoint(WsConfig ws, OPanel plugin, ChatFeature chat) {
+        super(ws, plugin);
+        this.chat = chat;
+        listener = event -> submitMessage(() -> publish(event.time, event.name, event.uuid, event.text));
+        EventManager.get().on(EventType.PLAYER_CHAT, listener);
+    }
+
+    @Override
+    public synchronized void onConnect(WsContext ctx) {
+        if(closed) return;
+        clients.put(ctx.session, new Client(ctx.cookie("token"), 0L));
+        subscribe(ctx.session, "send", SendRequest.class, this::sendChat);
+        subscribe(ctx.session, "capture-status", this::sendCaptureStatus);
+        sendMessage(ctx.session, new Packet<>("init", new Init(!chat.canCapturePlayerChat(), MESSAGE_LIMIT, List.copyOf(recentMessages))));
+    }
+
+    private void sendCaptureStatus(WsContext ctx) {
+        if(!isAuthorized(ctx.cookie("token"))) {
+            ctx.closeSession(1008, "Unauthorized.");
+            return;
+        }
+        sendMessage(ctx.session, new Packet<>("capture-status", !chat.canCapturePlayerChat()));
+    }
+
+    private void sendChat(WsContext ctx, SendRequest request) {
+        long receivedAt = System.nanoTime();
+        if(!isAuthorized(ctx.cookie("token"))) {
+            ctx.closeSession(1008, "Unauthorized.");
+            return;
+        }
+        if(request == null || request.requestId() <= 0) return;
+        String input = request.text();
+        if(input == null || input.length() > TEXT_LIMIT * 2 || input.isBlank()
+                || input.codePointCount(0, input.length()) > TEXT_LIMIT
+                || input.codePoints().anyMatch(c -> Character.isISOControl(c) || c == 0x2028 || c == 0x2029)) {
+            sendResult(ctx.session, request.requestId(), "invalid");
+            return;
+        }
+
+        synchronized(this) {
+            Client previous = clients.get(ctx.session);
+            if(previous == null) return;
+            long now = System.currentTimeMillis();
+            if(now - previous.lastSend() < 500) {
+                sendResult(ctx.session, request.requestId(), "rate");
+                return;
+            }
+            clients.put(ctx.session, new Client(previous.token(), now));
+        }
+
+        String text = input.strip();
+        var webServer = plugin.getWebServer();
+        Object sessionToken = webServer.getSessionToken();
+        chat.broadcastChat(text, () -> !closed && webServer.isSessionActive(sessionToken)
+                        && System.nanoTime() - receivedAt < SEND_MAX_AGE_NANOS,
+                success -> onBroadcastComplete(ctx.session, request.requestId(), text, success));
+    }
+
+    private void onBroadcastComplete(Session session, long requestId, String text, boolean success) {
+        if(!success) {
+            sendResult(session, requestId, "failed");
+            return;
+        }
+        long time = System.currentTimeMillis();
+        boolean queued = submitMessage(() -> publish(time, "Server", null, text));
+        sendResult(session, requestId, queued ? "sent" : "unsynced");
+    }
+
+    private void sendResult(Session session, long requestId, String status) {
+        sendMessage(session, new Packet<>("send-result", new SendResult(requestId, status)));
+    }
+
+    private boolean submitMessage(Runnable task) {
+        try {
+            publisher.execute(task);
+            return true;
+        } catch (RejectedExecutionException e) {
+            if(!publisher.isShutdown() && publishOverflow.compareAndSet(false, true)) {
+                plugin.logger.warn("Chat publish queue is full. Some messages were not sent to the panel.");
+            }
+            return false;
+        }
+    }
+
+    private boolean isAuthorized(String token) {
+        var config = plugin.getConfig();
+        return token != null && JwtManager.verifyToken(token, config.accessKey, config.salt);
+    }
+
+    private synchronized void publish(long time, String name, String uuid, String text) {
+        int length = text.codePointCount(0, text.length());
+        if(length > TEXT_LIMIT) text = text.substring(0, text.offsetByCodePoints(0, TEXT_LIMIT)) + "…";
+        if(closed) return;
+        Message message = new Message(++messageId, time, name, uuid, text);
+        if(recentMessages.size() == MESSAGE_LIMIT) recentMessages.removeFirst();
+        recentMessages.addLast(message);
+        publishOverflow.set(false);
+        broadcast(new Packet<>("message", message), session -> {
+            Client client = clients.get(session);
+            if(client == null) return false;
+            if(isAuthorized(client.token())) return true;
+            session.close(1008, "Unauthorized.", org.eclipse.jetty.websocket.api.Callback.NOOP);
+            return false;
+        });
+    }
+
+    @Override
+    public synchronized void onClose(WsCloseContext ctx) {
+        clients.remove(ctx.session);
+    }
+
+    @Override
+    public synchronized void onShutdown() {
+        closed = true;
+        EventManager.get().off(EventType.PLAYER_CHAT, listener);
+        publisher.shutdownNow();
+        clients.clear();
+        recentMessages.clear();
+    }
+}

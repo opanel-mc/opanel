@@ -12,6 +12,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.opanel.common.*;
 import net.opanel.exception.MissingPlayerCacheException;
 import net.opanel.common.features.CodeOfConductFeature;
+import net.opanel.common.features.ChatFeature;
 import net.opanel.fabric_helper_unmapped.BaseFabricServer;
 import net.opanel.fabric_helper_unmapped.utils.FabricUtils;
 
@@ -21,15 +22,22 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-public class FabricServer extends BaseFabricServer implements OPanelServer, CodeOfConductFeature {
+public class FabricServer extends BaseFabricServer implements OPanelServer, CodeOfConductFeature, ChatFeature {
     private final FabricChunkAccessor chunkAccessor;
 
     public FabricServer(MinecraftServer server) {
         super(server);
 
         chunkAccessor = new FabricChunkAccessor(server);
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        FabricChat.broadcast(server, text, sessionActive, completed);
     }
 
     @Override
