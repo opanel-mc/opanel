@@ -64,6 +64,7 @@ export default function Terminal() {
   const argIndexRef = useRef(0);
   const [autocompleteList, setAutocompleteList] = useState<string[]>([]);
   const [historyList, setHistoryList] = useState<string[]>(getSettings("state.terminal.history"));
+  const persistedHistoryRef = useRef(historyList);
   const historyIndexRef = useRef(historyList.length);
   const [showInfoLevel, setShowInfoLevel] = useState(getSettings("terminal.log-levels").includes("INFO"));
   const [showWarnLevel, setShowWarnLevel] = useState(getSettings("terminal.log-levels").includes("WARN"));
@@ -201,6 +202,10 @@ export default function Terminal() {
   }, [client]);
 
   useEffect(() => {
+    // Persist only when history actually changes; writing back the initial snapshot
+    // could clobber a fresher history saved by another tab before its storage event arrives
+    if(historyList === persistedHistoryRef.current) return;
+    persistedHistoryRef.current = historyList;
     changeSettings("state.terminal.history", historyList);
   }, [historyList]);
 

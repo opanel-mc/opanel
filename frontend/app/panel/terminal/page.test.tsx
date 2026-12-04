@@ -101,6 +101,22 @@ describe("test terminal page", () => {
     });
   });
 
+  it("should not overwrite the stored history with the initial snapshot on mount", async () => {
+    settingsRef.current = createTerminalSettingsState({
+      history: ["help"]
+    });
+    render(<Terminal />);
+
+    await waitFor(() => {
+      expect(wsRef.current?.client.subscribe).toHaveBeenCalledWith("autocomplete", expect.any(Function));
+    });
+
+    expect(changeSettingsSpy).not.toHaveBeenCalledWith(
+      "state.terminal.history",
+      expect.anything()
+    );
+  });
+
   it("should send command and persist history when pressing Enter", async () => {
     render(<Terminal />);
 
