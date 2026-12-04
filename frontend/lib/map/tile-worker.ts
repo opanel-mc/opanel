@@ -138,6 +138,9 @@ class TileWorker {
     if(!await this.reloadAvailableTiles(true)) return;
 
     this.cacheGeneration++;
+    for(const bitmap of this.tileCache.values()) {
+      bitmap.close();
+    }
     this.tileCache.clear();
     this.macroCanvases.clear();
     this.inflight.clear();
@@ -243,14 +246,12 @@ class TileWorker {
 
     try {
       const bytes = await fetchTiles(this.saveName, coords);
-      if(!bytes) return;
-
-      if(generation === this.cacheGeneration) {
+      if(bytes && generation === this.cacheGeneration) {
         await this.cacheTileBundle(bytes, false, generation);
       }
       if(generation !== this.cacheGeneration) {
-        // The refreshed index may predate this flushed chunk and the server has
-        // already drained the flush queue, so retry the coordinates directly
+        // The refreshed index may predate this flushed chunk, and the flush event
+        // can precede the server-side render; retry by coordinate as a best effort
         this.forceLoadTiles(tileCoords);
       }
     } catch {
