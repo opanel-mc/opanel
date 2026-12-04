@@ -24,6 +24,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  commitlint:
+
+    name: Lint commit messages
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && !github.event.deleted)
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+        filter: blob:none
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 22.x
+        cache: npm
+        cache-dependency-path: package-lock.json
+    - run: npm ci --ignore-scripts
+    - name: Check incoming commits
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: |
+        if [[ "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then
+          # A newly pushed branch has no previous tip. Exclude existing mainline commits.
+          BASE_SHA="origin/$DEFAULT_BRANCH"
+        elif ! git cat-file -e "$BASE_SHA^{commit}"; then
+          # A force-push can make the previous tip unreachable from current branches.
+          git fetch --no-tags --filter=blob:none origin "$BASE_SHA"
+        fi
+        npm run commitlint -- --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+
   changes:
 
     runs-on: ubuntu-latest
@@ -317,6 +349,7 @@ jobs:
 
     name: CI
     needs: [
+      commitlint,
       changes,
       prepare,
       frontend-check,

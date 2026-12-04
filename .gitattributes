@@ -1,2 +1,3 @@
 core/src/main/resources/web/** linguist-generated
+.husky/* text eol=lf
 .idea/** linguist-generated
