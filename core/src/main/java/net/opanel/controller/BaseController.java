@@ -79,8 +79,9 @@ public abstract class BaseController {
         ctx.status(HttpStatus.OK);
 
         try {
+            long fileSize = Files.size(filePath);
             InputStream is = Files.newInputStream(filePath);
-            ctx.writeSeekableStream(is, contentType.toString());
+            ctx.writeSeekableStream(is, contentType.toString(), fileSize);
         } catch (IOException e) {
             e.printStackTrace();
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
