@@ -42,6 +42,8 @@ class TileWorker {
   private indexRequestId = 0;
   // Bumped when the tile cache is invalidated; stale downloads must not repopulate it
   private cacheGeneration = 0;
+  // Flushed coordinates waiting for an in-flight download to release them
+  private readonly pendingReplays = new Map<string, [number, number]>();
   private settings!: RenderSettings;
 
   private readonly tileCache = new Map<string, ImageBitmap>();
@@ -143,6 +145,7 @@ class TileWorker {
 
     this.render(this.currentViewport);
     this.loadTilesInBounds(this.currentViewport);
+    this.drainPendingReplays();
   }
 
   private handleChunksFlush({ flushedChunks }: ChunksFlushMessage) {
@@ -214,6 +217,7 @@ class TileWorker {
         }
         this.inflightBundles.delete(bKey);
       }
+      this.drainPendingReplays();
     }
   }
 
@@ -223,7 +227,10 @@ class TileWorker {
     const coords: [number, number][] = [];
     for(const [x, z] of tileCoords) {
       const key = getTileKey(this.saveName, x, z);
-      if(this.inflight.has(key)) continue;
+      if(this.inflight.has(key)) {
+        this.pendingReplays.set(key, [x, z]);
+        continue;
+      }
 
       pendingKeys.push(key);
       coords.push([x, z]);
@@ -254,6 +261,22 @@ class TileWorker {
           this.inflight.delete(key);
         }
       }
+      this.drainPendingReplays();
+    }
+  }
+
+  /** Retry flushed coordinates once the downloads blocking them have finished. */
+  private drainPendingReplays() {
+    if(this.pendingReplays.size === 0) return;
+
+    const coords: [number, number][] = [];
+    for(const [key, coord] of this.pendingReplays) {
+      if(this.inflight.has(key)) continue;
+      this.pendingReplays.delete(key);
+      coords.push(coord);
+    }
+    if(coords.length > 0) {
+      this.forceLoadTiles(coords);
     }
   }
 
