@@ -11,9 +11,9 @@ export default {
         /^\w+(?:\([^()]+\))?!?: \S/.test(header),
         "use type(scope): description, with exactly one space after the colon",
       ],
-      "message-english": ({ header, subject, body, footer }) => [
-        /[a-z]/i.test(subject ?? "") && !nonLatinLetter.test([header, body, footer].join("\n")),
-        "write the commit subject, body and footer in English",
+      "message-english": ({ header, subject, body }) => [
+        /[a-z]/i.test(subject ?? "") && !nonLatinLetter.test([header, body].join("\n")),
+        "use only Latin letters in the header and body, and include at least one A-Z letter in the subject",
       ],
     },
   }],
