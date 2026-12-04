@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./ui/input-group";
 
 export function MessageSearch({
-  placeholder, maxLength, invalidRegex, searchString, setSearchString, searchCaseSensitive, setSearchCaseSensitive, searchRegexMode, setSearchRegexMode
+  placeholder, maxLength, invalidRegex = false, searchString, setSearchString, searchCaseSensitive, setSearchCaseSensitive, searchRegexMode, setSearchRegexMode
 }: {
   placeholder: string
   maxLength?: number
-  invalidRegex: boolean
+  invalidRegex?: boolean
   searchString: string
   setSearchString: (value: string) => void
   searchCaseSensitive: boolean

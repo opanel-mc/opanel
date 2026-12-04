@@ -828,7 +828,7 @@
   "chat.send": "Envoyer",
   "chat.error.send": "Échec de l’envoi",
   "chat.capture-limited": "Les messages traités par des plugins de chat peuvent ne pas apparaître ici.",
-  "chat.capture-paused": "La collecte du chat des joueurs est suspendue. Vous pouvez toujours envoyer des messages depuis le panneau.",
+  "chat.capture-paused": "La collecte du chat des joueurs était suspendue à la connexion. Actualisez la page pour vérifier son état. Vous pouvez toujours envoyer des messages depuis le panneau.",
   "chat.sent-unsynced": "Message envoyé en jeu. Le message ne s’affiche pas dans le panneau.",
   "chat.latest": "Aller au dernier message",
   "chat.unavailable": "Le chat est indisponible sur ce serveur",

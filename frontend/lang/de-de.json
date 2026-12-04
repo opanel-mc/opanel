@@ -828,7 +828,7 @@
   "chat.send": "Senden",
   "chat.error.send": "Nachricht konnte nicht gesendet werden",
   "chat.capture-limited": "Nachrichten von Chat-Plugins werden hier möglicherweise nicht angezeigt.",
-  "chat.capture-paused": "Die Erfassung des Spielerchats ist pausiert. Über das Panel kannst du weiterhin Nachrichten senden.",
+  "chat.capture-paused": "Beim Verbinden war die Erfassung des Spielerchats pausiert. Lade die Seite neu, um den aktuellen Status zu prüfen. Über das Panel kannst du weiterhin Nachrichten senden.",
   "chat.sent-unsynced": "Die Nachricht wurde im Spiel gesendet. Sie wurde im Panel nicht angezeigt.",
   "chat.latest": "Zur neuesten Nachricht",
   "chat.unavailable": "Chat ist auf diesem Server nicht verfügbar",

@@ -19,7 +19,7 @@ export interface ChatSendResult {
   status: "sent" | "unsynced" | "invalid" | "rate" | "failed"
 }
 
-export class ChatClient extends WebSocketClient<"init" | "capture-status" | "message" | "send" | "send-result"> {
+export class ChatClient extends WebSocketClient<"init" | "message" | "send" | "send-result"> {
   constructor(private readonly disconnected: () => void) {
     super("/socket/chat", false);
   }

@@ -160,31 +160,19 @@ it("unlocks a timed-out send and ignores its late confirmation", () => {
   }
 });
 
-it("refreshes Paper capture status while connected", () => {
-  vi.useFakeTimers();
-  try {
-    send.mockClear();
-    render(
-      <VersionContext.Provider value={createMockVersionContext({ chat: true, serverType: "Paper" })}>
-        <ChatPage/>
-      </VersionContext.Provider>
-    );
-    act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [] }));
-    act(() => vi.advanceTimersByTime(5000));
-    expect(send).toHaveBeenLastCalledWith("capture-status", null);
-    const paused = /chat\.capture-paused|Player chat capture is paused|\u91c7\u96c6\u5df2\u6682\u505c/;
-    act(() => listeners.get("capture-status")?.(true));
-    expect(screen.getByText(paused)).toBeInTheDocument();
-    act(() => listeners.get("capture-status")?.(false));
-    expect(screen.queryByText(paused)).not.toBeInTheDocument();
-
-    act(() => listeners.get("disconnect")?.(undefined));
-    send.mockClear();
-    act(() => vi.advanceTimersByTime(5000));
-    expect(send).not.toHaveBeenCalled();
-  } finally {
-    vi.useRealTimers();
-  }
+it("refreshes the Paper capture notice from the reconnect snapshot", () => {
+  render(
+    <VersionContext.Provider value={createMockVersionContext({ chat: true, serverType: "Paper" })}>
+      <ChatPage/>
+    </VersionContext.Provider>
+  );
+  const paused = /chat\.capture-paused|Player chat capture was paused when you connected|连接时检测到玩家消息采集已暂停/;
+  act(() => listeners.get("init")?.({ playerCapturePaused: true, messageLimit: 3000, messages: [] }));
+  expect(screen.getByText(paused)).toBeInTheDocument();
+  act(() => listeners.get("disconnect")?.(undefined));
+  fireEvent.click(screen.getByRole("button", { name: /chat\.reconnect|Reconnect|重新连接/ }));
+  act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [] }));
+  expect(screen.queryByText(paused)).not.toBeInTheDocument();
 });
 
 it("offers a retry when server information cannot load", () => {

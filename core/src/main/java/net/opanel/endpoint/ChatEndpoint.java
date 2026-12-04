@@ -64,7 +64,6 @@ public final class ChatEndpoint extends BaseEndpoint {
         }
         clients.put(ctx.session, new Client(ctx.cookie("token"), 0L));
         subscribe(ctx.session, "send", SendRequest.class, this::sendChat);
-        subscribe(ctx.session, "capture-status", this::sendCaptureStatus);
         sendMessage(ctx.session, new Packet<>("init", new Init(!chat.canCapturePlayerChat(), MESSAGE_LIMIT, List.copyOf(recentMessages))));
     }
 
@@ -110,14 +109,6 @@ public final class ChatEndpoint extends BaseEndpoint {
         } catch(IllegalArgumentException e) {
             return false;
         }
-    }
-
-    private void sendCaptureStatus(WsContext ctx) {
-        if(!isAuthorized(ctx.cookie("token"))) {
-            ctx.closeSession(1008, "Unauthorized.");
-            return;
-        }
-        sendMessage(ctx.session, new Packet<>("capture-status", !chat.canCapturePlayerChat()));
     }
 
     private void sendChat(WsContext ctx, SendRequest request) {

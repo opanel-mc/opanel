@@ -145,10 +145,6 @@ export async function checkAuthStatus(): Promise<"authenticated" | "unauthorized
   }
 }
 
-export async function checkAuth(): Promise<boolean> {
-  return await checkAuthStatus() === "authenticated";
-}
-
 export async function logout(): Promise<boolean> {
   try {
     await sendPostRequest("/api/auth/logout");

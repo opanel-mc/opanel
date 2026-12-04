@@ -18,7 +18,13 @@ import { ChatClient, type ChatInit, type ChatMessage, type ChatSendResult } from
 import { SubPage } from "../sub-page";
 
 const SEND_TIMEOUT_MS = 10_000;
-const CAPTURE_STATUS_INTERVAL_MS = 5_000;
+
+const sendErrorKeys = {
+  invalid: "chat.error.invalid",
+  rate: "chat.error.rate",
+  failed: "chat.error.send",
+  unknown: "chat.error.send-unknown"
+} as const;
 
 const chatTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
@@ -58,7 +64,7 @@ export default function ChatPage() {
   const [sentUnsynced, setSentUnsynced] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<"invalid" | "rate" | "failed" | "unknown" | null>(null);
+  const [error, setError] = useState<keyof typeof sendErrorKeys | null>(null);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
@@ -106,9 +112,6 @@ export default function ChatPage() {
       setCapturePaused(init.playerCapturePaused);
       setStatus("connected");
     });
-    ws.subscribe("capture-status", (paused: boolean) => {
-      if(active) setCapturePaused(paused);
-    });
     ws.subscribe("message", (message: ChatMessage) => {
       if(!active || !messageLimit) return;
       setMessages((current) => [...current, message].slice(-messageLimit));
@@ -130,18 +133,6 @@ export default function ChatPage() {
       ws.close();
     };
   }, [supported, attempt, versionLoaded, retryVersion, finishSend]);
-
-  useEffect(() => {
-    if(!paperSeries || status !== "connected") return;
-    const timer = window.setInterval(() => {
-      try {
-        client.current?.send("capture-status", null);
-      } catch {
-        // The socket can close before the disconnect handler clears the timer.
-      }
-    }, CAPTURE_STATUS_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [paperSeries, status]);
 
   const visibleMessages = useMemo(() => {
     if(!query) return messages;
@@ -208,7 +199,7 @@ export default function ChatPage() {
             <div className="flex items-center justify-between gap-3 border-b px-4 py-2">
               <span role="status" className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
                 <span className={cn("size-2 rounded-full bg-muted-foreground", status === "connected" && "bg-green-500")}/>
-                {status === "connected" ? $("chat.connected") : status === "connecting" ? $("chat.connecting") : $("chat.disconnected")}
+                {$(`chat.${status}`)}
                 {status === "connected" && paperSeries && (
                   <span className="text-xs italic">{$("chat.capture-limited")}</span>
                 )}
@@ -237,7 +228,6 @@ export default function ChatPage() {
                 <MessageSearch
                   placeholder={$("chat.search")}
                   maxLength={256}
-                  invalidRegex={false}
                   searchString={query}
                   setSearchString={setQuery}
                   searchCaseSensitive={caseSensitive}
@@ -285,7 +275,7 @@ export default function ChatPage() {
                   {$("chat.send")}
                 </Button>
               </div>
-              {error && <p role="alert" className="mt-2 text-sm text-destructive">{error === "invalid" ? $("chat.error.invalid") : error === "rate" ? $("chat.error.rate") : error === "unknown" ? $("chat.error.send-unknown") : $("chat.error.send")}</p>}
+              {error && <p role="alert" className="mt-2 text-sm text-destructive">{$(sendErrorKeys[error])}</p>}
               {sentUnsynced && <p role="status" className="mt-2 text-sm text-muted-foreground">{$("chat.sent-unsynced")}</p>}
             </div>
           </section>

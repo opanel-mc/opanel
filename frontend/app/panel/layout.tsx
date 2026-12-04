@@ -4,12 +4,15 @@ import type { APIResponse, ExtensionPage, ExtensionPagesResponse, VersionRespons
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { AppSidebar } from "@/components/app-sidebar";
+import { Button } from "@/components/ui/button";
+import { $ } from "@/lib/i18n";
 import { Bulletin } from "@/components/bulletin";
 import {
   SidebarInset,
   SidebarProvider
 } from "@/components/ui/sidebar";
 import { ExtensionsContext, VersionContext, VersionRetryContext } from "@/contexts/api-context";
+import { emitter } from "@/lib/emitter";
 import { sendGetRequest } from "@/lib/api";
 import { useKeydown } from "@/hooks/use-keydown";
 import { useCheckAuth } from "@/hooks/use-check-auth";
@@ -67,12 +70,10 @@ export default function PanelLayout({
     setAuthenticated(true);
     fetchVersionInfo();
     fetchExtensionPages();
-  }, undefined, () => setAuthUnavailable(true));
-
-  const retryVersion = authUnavailable ? () => {
-    setAuthUnavailable(false);
-    retryAuth();
-  } : versionFailed ? fetchVersionInfo : undefined;
+  }, undefined, () => {
+    setAuthUnavailable(true);
+    emitter.emit("loading-done");
+  });
 
   useKeydown("a", { ctrl: true }, (e) => e.preventDefault());
   useKeydown("p", { ctrl: true }, (e) => e.preventDefault());
@@ -87,8 +88,18 @@ export default function PanelLayout({
         <ExtensionsContext value={extensionPages}>
           <AppSidebar />
           <SidebarInset className="min-w-0" suppressHydrationWarning>
-            <VersionRetryContext value={retryVersion}>
-              {mounted ? children : <></>}
+            <VersionRetryContext value={versionFailed ? fetchVersionInfo : undefined}>
+              {authUnavailable ? (
+                <div className="flex flex-col items-center gap-3 p-6">
+                  <p role="alert" className="text-sm text-muted-foreground">{$("common.error.server-info")}</p>
+                  <Button variant="outline" onClick={() => {
+                    setAuthUnavailable(false);
+                    retryAuth();
+                  }}>
+                    {$("common.retry")}
+                  </Button>
+                </div>
+              ) : mounted && authenticated && children}
             </VersionRetryContext>
           </SidebarInset>
           <Bulletin enabled={authenticated}/>
