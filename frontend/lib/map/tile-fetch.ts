@@ -1,13 +1,13 @@
 import { sendGetRequest, sendPostBlobRequest } from "@/lib/api";
 
-export async function fetchAvailableTiles(saveName: string): Promise<[number, number][]> {
+export async function fetchAvailableTiles(saveName: string): Promise<[number, number][] | null> {
   try {
     const { tiles } = await sendGetRequest<{ tiles: [number, number][] }>(
       `/api/map/${encodeURIComponent(saveName)}`
     );
     return tiles;
   } catch {
-    return [];
+    return null;
   }
 }
 

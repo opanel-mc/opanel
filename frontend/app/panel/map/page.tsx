@@ -7,6 +7,7 @@ import type { PlayerMoveData } from "@/lib/ws/players";
 import dynamic from "next/dynamic";
 import { type PropsWithChildren, useEffect, useRef, useState } from "react";
 import { House, MapPinned, Minus, Plus, RotateCw, Settings } from "lucide-react";
+import { toast } from "sonner";
 import { SubPage } from "../sub-page";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Button } from "@/components/ui/button";
@@ -221,7 +222,8 @@ export default function ServerMap() {
           onTilesLoadedChange={setTilesLoaded}
           onZoomChange={setZoom}
           onResize={(width, height) => setViewportSize({ width, height })}
-          onLoad={() => emitter.emit("loading-done")}/>
+          onLoad={() => emitter.emit("loading-done")}
+          onMapUnavailable={() => toast.warning($("map.unavailable"))}/>
 
         <div className="absolute bottom-6 left-6 bg-accent border w-xs max-sm:w-40 h-10 rounded-lg shadow-xl flex items-center max-sm:flex-row-reverse">
           <Select value={save} onValueChange={setSave}>

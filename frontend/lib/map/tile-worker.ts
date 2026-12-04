@@ -86,7 +86,9 @@ class TileWorker {
     initSync({ module: new Uint8Array(msg.wasmModule) });
     init_panic_hook();
 
-    await this.reloadAvailableTiles();
+    if(!await this.reloadAvailableTiles()) {
+      self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
+    }
     self.postMessage({ type: "ready" } satisfies WorkerToMain);
   }
 
@@ -135,8 +137,11 @@ class TileWorker {
 
     this.currentViewport = viewport;
     this.render(viewport);
-    await this.reloadAvailableTiles();
-    await this.loadTilesInBounds(this.currentViewport);
+    if(!await this.reloadAvailableTiles()) {
+      self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
+      return;
+    }
+    await this.loadTilesInBounds(viewport);
   }
 
   private handleChunksFlush({ flushedChunks }: ChunksFlushMessage) {
@@ -149,13 +154,16 @@ class TileWorker {
     this.forceLoadTiles(chunksToReload);
   }
 
-  private async reloadAvailableTiles() {
+  private async reloadAvailableTiles(): Promise<boolean> {
     const tiles = await fetchAvailableTiles(this.saveName);
+    if(tiles === null) return false;
+
     this.availableTiles = new Set(tiles.map(([x, z]) => getTileKey(this.saveName, x, z)));
 
     if(this.currentViewport) {
       this.render(this.currentViewport);
     }
+    return true;
   }
 
   /** Decide what to fetch, dedupe inflight, kick off the bundle request. */

@@ -41,6 +41,7 @@ interface MapCanvasProps {
   onZoomChange?: (zoom: number) => void
   onResize?: (width: number, height: number) => void
   onLoad?: () => void
+  onMapUnavailable?: () => void
 }
 
 const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas({
@@ -52,7 +53,8 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
   onTilesLoadedChange,
   onZoomChange,
   onResize,
-  onLoad
+  onLoad,
+  onMapUnavailable
 }, ref) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -64,6 +66,7 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
   const onZoomChangeRef = useLatestRef(onZoomChange);
   const onResizeRef = useLatestRef(onResize);
   const onLoadRef = useLatestRef(onLoad);
+  const onMapUnavailableRef = useLatestRef(onMapUnavailable);
   const saveRef = useLatestRef(save);
   const client = useWebSocket(MapClient);
   const showPlayers = players !== undefined;
@@ -191,6 +194,9 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
         case "tilesLoaded":
           onTilesLoadedChangeRef.current?.(e.data.value);
           return;
+        case "mapUnavailable":
+          onMapUnavailableRef.current?.();
+          return;
       }
     };
 
@@ -205,7 +211,7 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
     if(settingsRef.current?.debugMode) {
       worker.postMessage({ type: "setFpsReporting", enabled: true } satisfies MainToWorker);
     }
-  }, [save, onFpsChangeRef, onTilesLoadedChangeRef, onLoadRef, postRequestTiles]);
+  }, [save, onFpsChangeRef, onTilesLoadedChangeRef, onLoadRef, onMapUnavailableRef, postRequestTiles]);
 
   const setCenter = (coord: { x: number, z: number }) => {
     viewportRef.current.camera.x = coord.x / TILE_BLOCKS;

@@ -475,6 +475,7 @@
   "map.fetch-enabled.error": "獲取地圖功能狀態失敗",
   "map.toggle.enable.error": "啟用地圖功能失敗",
   "map.toggle.disable.error": "停用地圖功能失敗",
+  "map.unavailable": "地圖數據尚未就緒，請稍後點擊刷新",
   "map.origin": "返回原點",
   "map.settings.title": "地圖設定",
   "map.settings.description": "喺呢度調整地圖顯示設定選項。",
