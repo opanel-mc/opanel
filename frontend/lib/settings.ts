@@ -90,6 +90,8 @@ const defaultSettings: SettingsStorageType = {
   "state.paper-config.current-editing": "bukkit"
 };
 
+let cachedSettings: SettingsStorageType | null = null;
+
 export const monacoSettingsOptions: EditorOptionsType = {
   wordWrap: getSettings("monaco.word-wrap") ? "on" : "off",
   fontSize: getSettings("monaco.font-size"),
@@ -101,18 +103,26 @@ export const monacoSettingsOptions: EditorOptionsType = {
   fontFamily: "googleSansCode"
 };
 
+function cloneSettings(settings: SettingsStorageType): SettingsStorageType {
+  return JSON.parse(JSON.stringify(settings));
+}
+
 function getSettingsStorage(): SettingsStorageType {
+  if(cachedSettings) return cachedSettings;
+
   let storage: Storage;
   try {
     storage = getLocalStorage();
   } catch {
-    return defaultSettings;
+    cachedSettings = cloneSettings(defaultSettings);
+    return cachedSettings;
   }
 
   const settingsStr = storage.getItem(storageKey);
   if(!settingsStr) {
-    resetSettings();
-    return defaultSettings;
+    cachedSettings = cloneSettings(defaultSettings);
+    storage.setItem(storageKey, JSON.stringify(cachedSettings));
+    return cachedSettings;
   }
   
   const settings = JSON.parse(settingsStr ?? "{}");
@@ -128,7 +138,13 @@ function getSettingsStorage(): SettingsStorageType {
     ...settings["map.render-settings"]
   };
 
-  storage.setItem(storageKey, JSON.stringify(settings));
+  // Write back only when the merge above actually changed the stored snapshot
+  const mergedSettingsStr = JSON.stringify(settings);
+  if(mergedSettingsStr !== settingsStr) {
+    storage.setItem(storageKey, mergedSettingsStr);
+  }
+
+  cachedSettings = settings;
   return settings;
 }
 
@@ -143,5 +159,12 @@ export function changeSettings<K extends keyof SettingsStorageType>(key: K, valu
 }
 
 export function resetSettings() {
-  getLocalStorage().setItem(storageKey, JSON.stringify(defaultSettings));
+  cachedSettings = cloneSettings(defaultSettings);
+  getLocalStorage().setItem(storageKey, JSON.stringify(cachedSettings));
+}
+
+if(typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if(event.key === storageKey) cachedSettings = null;
+  });
 }
