@@ -1,50 +1,90 @@
 package net.opanel.utils;
 
 import java.io.*;
+import java.nio.file.FileVisitOption;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.zip.*;
 
 public class ZipUtility {
     private static final int BUFFER_SIZE = 8192; // 8 KB
 
     public static void zip(Path sourceDirPath, Path zipPath) throws IOException {
-        File sourceDir = new File(sourceDirPath.toString());
-        if(!sourceDir.exists()) {
-            throw new IOException("Cannot find the source directory.");
-        }
+        zip(sourceDirPath, zipPath, Map.of());
+    }
 
-        try(ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(zipPath.toString()))) {
-            addFolderToZos(sourceDir, sourceDir.getName(), zos);
+    /**
+     * Additional directories are keyed by their relative path inside the archived source folder.
+     * Their files take precedence over source files at the same archive path.
+     */
+    public static void zip(Path sourceDirPath, Path zipPath, Map<Path, Path> additionalDirectories) throws IOException {
+        Path archiveRoot = sourceDirPath.toAbsolutePath().normalize().getFileName();
+        if(archiveRoot == null || !Files.isDirectory(sourceDirPath)) throw new IOException("Cannot read directory: "+ sourceDirPath);
+        Set<String> entries = new HashSet<>();
+        try(ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zipPath))) {
+            for(Map.Entry<Path, Path> directory : additionalDirectories.entrySet()) {
+                Path relative = directory.getKey().normalize();
+                if(relative.isAbsolute() || relative.startsWith("..")) throw new IOException("Invalid ZIP directory: "+ relative);
+                // As with copying a split dimension, traverse only its own subdirectories.
+                addFolderToZos(directory.getValue().toRealPath(), archiveRoot.resolve(relative), zos, entries, Set.of());
+            }
+            addFolderToZos(sourceDirPath, archiveRoot, zos, entries, Set.of(FileVisitOption.FOLLOW_LINKS));
         }
     }
 
-    // for recursively calling
-    private static void addFolderToZos(File folder, String parentDirName, ZipOutputStream zos) throws IOException {
-        if(!folder.exists()) {
-            throw new IOException("Folder not found: "+ folder.getPath());
-        }
+    private static void addDirectoryEntry(String name, ZipOutputStream zos, Set<String> entries) throws IOException {
+        if(!entries.add(name +"/")) return;
+        if(entries.contains(name)) throw new IOException("Conflicting file and directory in ZIP: "+ name);
 
-        for(File item : folder.listFiles()) {
-            // this file can be inaccessible when another thread or program is using the folder
-            // so just simply skip it...
-            if(item.getName().endsWith("session.lock")) continue;
-            if(item.isDirectory()) {
-                addFolderToZos(item, parentDirName +"/"+ item.getName(), zos);
-            } else {
-                final String entryName = parentDirName +"/"+ item.getName();
-                ZipEntry entry = new ZipEntry(entryName);
-                zos.putNextEntry(entry);
+        // A mounted dimension can have parents that do not exist in the main save.
+        int separator = name.lastIndexOf('/');
+        if(separator >= 0) addDirectoryEntry(name.substring(0, separator), zos, entries);
+        zos.putNextEntry(new ZipEntry(name +"/"));
+        zos.closeEntry();
+    }
 
-                try(FileInputStream fis = new FileInputStream(item)) {
-                    byte[] bytesIn = new byte[BUFFER_SIZE];
-                    int read;
-                    while((read = fis.read(bytesIn)) != -1) {
-                        zos.write(bytesIn, 0, read);
-                    }
-                }
-                zos.closeEntry();
+    private static void addFolderToZos(
+        Path folder,
+        Path archiveFolder,
+        ZipOutputStream zos,
+        Set<String> entries,
+        Set<FileVisitOption> options
+    ) throws IOException {
+        if(!Files.isDirectory(folder)) throw new IOException("Cannot read directory: "+ folder);
+
+        Files.walkFileTree(folder, options, Integer.MAX_VALUE, new SimpleFileVisitor<>() {
+            private String entryName(Path path) {
+                return archiveFolder.resolve(folder.relativize(path)).toString().replace(File.separatorChar, '/');
             }
-        }
+
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                if(!dir.equals(folder) && dir.getFileName().toString().endsWith("session.lock")) return FileVisitResult.SKIP_SUBTREE;
+                addDirectoryEntry(entryName(dir), zos, entries);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                if(file.getFileName().toString().endsWith("session.lock")) return FileVisitResult.CONTINUE;
+                if(attrs.isSymbolicLink() && Files.isDirectory(file)) return FileVisitResult.CONTINUE;
+
+                String entryName = entryName(file);
+                if(entries.contains(entryName +"/")) throw new IOException("Conflicting file and directory in ZIP: "+ entryName);
+                if(entries.add(entryName)) {
+                    zos.putNextEntry(new ZipEntry(entryName));
+                    Files.copy(file, zos);
+                    zos.closeEntry();
+                }
+                return FileVisitResult.CONTINUE;
+            }
+        });
     }
 
     public static void unzip(Path zipPath, Path targetDirPath) throws IOException, ZipException {
