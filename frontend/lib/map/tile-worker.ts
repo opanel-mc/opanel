@@ -237,9 +237,15 @@ class TileWorker {
     try {
       const bytes = await fetchTiles(this.saveName, coords);
       if(!bytes) return;
-      if(generation !== this.cacheGeneration) return;
 
-      await this.cacheTileBundle(bytes, false, generation);
+      if(generation === this.cacheGeneration) {
+        await this.cacheTileBundle(bytes, false, generation);
+      }
+      if(generation !== this.cacheGeneration) {
+        // The refreshed index may predate this flushed chunk and the server has
+        // already drained the flush queue, so retry the coordinates directly
+        this.forceLoadTiles(tileCoords);
+      }
     } catch {
       //
     } finally {
