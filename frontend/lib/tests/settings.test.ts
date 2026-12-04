@@ -4,7 +4,7 @@ const storageKey = "opanel.settings";
 
 async function importSettings() {
   vi.resetModules();
-  return import("./settings");
+  return import("../settings");
 }
 
 function settingsWrites(spy: { mock: { calls: unknown[][] } }): number {
