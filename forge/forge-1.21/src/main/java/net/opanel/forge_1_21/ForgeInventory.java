@@ -74,11 +74,11 @@ public class ForgeInventory extends BaseForgeInventory {
         CompoundTag itemNbt = new CompoundTag();
         itemNbt.putByte("Slot", (byte) item.slot());
         itemNbt.putString("id", item.id());
-        itemNbt.putByte("count", (byte) Math.max(1, item.count()));
+        itemNbt.putInt("count", item.count());
         if(item.snbt() != null) {
             itemNbt.put("components", TagParser.parseTag(item.snbt()));
         }
         DataResult<ItemStack> parseResult = ItemStack.CODEC.parse(serializationContext, itemNbt);
-        return parseResult.result().orElse(ItemStack.EMPTY);
+        return parseResult.getOrThrow(IllegalArgumentException::new);
     }
 }
