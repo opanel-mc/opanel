@@ -111,6 +111,7 @@ public class WebServer {
         });
         path("file", Set.of(PANEL_OR_MCP), () -> {
             get("/{id}/{fileName}", downloadController.downloadFile);
+            after("/{id}/{fileName}", downloadController.cleanupDownload);
         });
         path("api", () -> {
             path("auth", () -> {

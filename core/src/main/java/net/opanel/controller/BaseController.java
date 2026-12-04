@@ -10,6 +10,7 @@ import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.function.Consumer;
 
 public abstract class BaseController {
     private static final HashMap<Class<? extends BaseController>, BaseController> instances = new HashMap<>();
@@ -68,19 +69,24 @@ public abstract class BaseController {
         }
     }
 
+    protected void sendContent(Context ctx, Path filePath, ContentType contentType) {
+        sendContent(ctx, filePath, contentType, null);
+    }
+
     protected void sendContent(Context ctx, Path filePath, ContentType contentType, String fileName) {
+        sendContent(ctx, filePath, contentType, fileName, is -> {});
+    }
+
+    protected void sendContent(Context ctx, Path filePath, ContentType contentType, String fileName, Consumer<InputStream> onOpen) {
         if(fileName != null) {
             ctx.header("Content-Disposition", "attachment; filename=\""+ fileName +"\"");
         }
-        sendContent(ctx, filePath, contentType);
-    }
-
-    protected void sendContent(Context ctx, Path filePath, ContentType contentType) {
         ctx.status(HttpStatus.OK);
 
         try {
             long fileSize = Files.size(filePath);
             InputStream is = Files.newInputStream(filePath);
+            onOpen.accept(is);
             ctx.writeSeekableStream(is, contentType.toString(), fileSize);
         } catch (IOException e) {
             e.printStackTrace();
