@@ -121,17 +121,13 @@ public class MapController extends BaseController {
         final int minZ = Math.min(z1, z2);
         final int maxZ = Math.max(z1, z2);
 
-        Set<Long> coords = manager.getAvailableTileCoords(saveName);
         LinkedHashMap<Long, byte[]> presentTiles = new LinkedHashMap<>();
         for(int x = minX; x <= maxX; x++) {
             for(int z = minZ; z <= maxZ; z++) {
-                long packed = MapRenderManager.packCoord(x, z);
-                if(!coords.contains(packed)) continue;
-
                 byte[] bytes = manager.loadTileBytes(saveName, x, z);
                 if(bytes == null) continue;
 
-                presentTiles.put(packed, bytes);
+                presentTiles.put(MapRenderManager.packCoord(x, z), bytes);
             }
         }
 
@@ -179,18 +175,14 @@ public class MapController extends BaseController {
             return;
         }
 
-        Set<Long> coords = manager.getAvailableTileCoords(saveName);
         LinkedHashMap<Long, byte[]> presentTiles = new LinkedHashMap<>();
         for(int[] tileCoord : tileCoords) {
             int x = tileCoord[0];
             int z = tileCoord[1];
-            long packed = MapRenderManager.packCoord(x, z);
-            if(!coords.contains(packed)) continue;
-
             byte[] bytes = manager.loadTileBytes(saveName, x, z);
             if(bytes == null) continue;
 
-            presentTiles.put(packed, bytes);
+            presentTiles.put(MapRenderManager.packCoord(x, z), bytes);
         }
 
         final byte[] tilesData;
