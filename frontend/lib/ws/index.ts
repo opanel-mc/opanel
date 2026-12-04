@@ -40,7 +40,12 @@ export abstract class WebSocketClient<M extends string> {
       this.onError(err);
     });
 
-    this.socket.addEventListener("close", () => {
+    const socket = this.socket;
+    socket.addEventListener("close", (event) => {
+      if(this.socket === socket && event.code === 1008 && event.reason === "Unauthorized.") {
+        this.socket = null;
+        window.location.href = "/login";
+      }
       this.onClose();
     });
   }
