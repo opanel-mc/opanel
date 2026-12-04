@@ -127,7 +127,7 @@ class TileWorker {
     this.loadTilesInBounds(viewport);
   }
 
-  private handleRefresh({ viewport }: RefreshMessage) {
+  private async handleRefresh({ viewport }: RefreshMessage) {
     this.tileCache.clear();
     this.macroCanvases.clear();
     this.inflight.clear();
@@ -135,7 +135,8 @@ class TileWorker {
 
     this.currentViewport = viewport;
     this.render(viewport);
-    this.loadTilesInBounds(viewport);
+    await this.reloadAvailableTiles();
+    await this.loadTilesInBounds(this.currentViewport);
   }
 
   private handleChunksFlush({ flushedChunks }: ChunksFlushMessage) {
