@@ -4,6 +4,8 @@
   "common.error.400": "リクエストパラメータが正しくありません",
   "common.error.401": "未ログイン",
   "common.error.500": "サーバー内部エラー",
+  "common.error.server-info": "サーバー情報を読み込めませんでした",
+  "common.retry": "再試行",
   "common.gamemode.adventure": "冒険",
   "common.gamemode.survival": "生存",
   "common.gamemode.creative": "創造",

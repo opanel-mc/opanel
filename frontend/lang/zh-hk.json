@@ -4,6 +4,8 @@
   "common.error.400": "請求參數有誤",
   "common.error.401": "未登入",
   "common.error.500": "伺服器內部錯誤",
+  "common.error.server-info": "無法載入伺服器資訊",
+  "common.retry": "重試",
   "common.gamemode.adventure": "冒險",
   "common.gamemode.survival": "生存",
   "common.gamemode.creative": "創造",

@@ -7,11 +7,12 @@ import { matchesSearch } from "@/lib/message-search";
 import { PlayerAvatar } from "@/components/player-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { VersionContext } from "@/contexts/api-context";
+import { VersionContext, VersionRetryContext } from "@/contexts/api-context";
 import { useKeydown } from "@/hooks/use-keydown";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { isPaperSeries } from "@/lib/server-type";
+import { getSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 import { ChatClient, type ChatInit, type ChatMessage, type ChatSendResult } from "@/lib/ws/chat";
 import { SubPage } from "../sub-page";
@@ -22,12 +23,13 @@ const CAPTURE_STATUS_INTERVAL_MS = 5_000;
 const chatTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
 const ChatMessages = memo(function ChatMessages({ messages }: { messages: ChatMessage[] }) {
+  const avatarProvider = getSettings("players.avatar-provider");
   return (
     <>
       {messages.map(({ id, name, uuid, text, time }) => (
         <div key={id} className={cn("flex flex-col items-start gap-1", !uuid && "items-end")}>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {uuid && <PlayerAvatar name={name} className="rounded-sm"/>}
+            {uuid && <PlayerAvatar name={name} provider={avatarProvider} className="rounded-sm"/>}
             <span className="font-semibold text-foreground">{name}</span>
             <time dateTime={new Date(time).toISOString()}>
               {chatTimeFormatter.format(time)}
@@ -42,6 +44,7 @@ const ChatMessages = memo(function ChatMessages({ messages }: { messages: ChatMe
 
 export default function ChatPage() {
   const data = useContext(VersionContext);
+  const retryVersion = useContext(VersionRetryContext);
   const supported = data?.chat === true;
   const versionLoaded = data !== undefined;
   const paperSeries = data !== undefined && isPaperSeries(data.serverType);
@@ -74,19 +77,27 @@ export default function ChatPage() {
 
   useEffect(() => {
     if(!supported) {
-      if(versionLoaded) emitter.emit("loading-done");
+      if(versionLoaded || retryVersion) emitter.emit("loading-done");
       return;
     }
     let active = true;
     let messageLimit = 0;
-    const ws = new ChatClient(() => {
+    const disconnect = () => {
       if(!active) return;
+      window.clearTimeout(connectTimer);
       emitter.emit("loading-done");
       setStatus("disconnected");
       if(finishSend()) setError("unknown");
-    });
+    };
+    const ws = new ChatClient(disconnect);
+    const connectTimer = window.setTimeout(() => {
+      ws.close();
+      disconnect();
+    }, SEND_TIMEOUT_MS);
     client.current = ws;
     ws.subscribe("init", (init: ChatInit) => {
+      if(!active) return;
+      window.clearTimeout(connectTimer);
       emitter.emit("loading-done");
       followLatest.current = true;
       setAwayFromBottom(false);
@@ -99,7 +110,7 @@ export default function ChatPage() {
       if(active) setCapturePaused(paused);
     });
     ws.subscribe("message", (message: ChatMessage) => {
-      if(!messageLimit) return;
+      if(!active || !messageLimit) return;
       setMessages((current) => [...current, message].slice(-messageLimit));
     });
     ws.subscribe("send-result", (result: ChatSendResult) => {
@@ -113,11 +124,12 @@ export default function ChatPage() {
     });
     return () => {
       active = false;
+      window.clearTimeout(connectTimer);
       finishSend();
       client.current = null;
       ws.close();
     };
-  }, [supported, attempt, versionLoaded, finishSend]);
+  }, [supported, attempt, versionLoaded, retryVersion, finishSend]);
 
   useEffect(() => {
     if(!paperSeries || status !== "connected") return;
@@ -185,7 +197,12 @@ export default function ChatPage() {
   return (
     <SubPage title={$("sidebar.server.chat")} showHeader={false} className="min-h-0 gap-0">
       {!supported
-        ? <p className="text-muted-foreground">{data ? $("chat.unavailable") : $("chat.connecting")}</p>
+        ? (
+          <div className="flex items-center gap-2">
+            <p className="text-muted-foreground">{retryVersion ? $("common.error.server-info") : data ? $("chat.unavailable") : $("chat.connecting")}</p>
+            {retryVersion && <Button variant="outline" size="sm" onClick={retryVersion}>{$("common.retry")}</Button>}
+          </div>
+        )
         : (
           <section className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col overflow-hidden rounded-xl border bg-background">
             <div className="flex items-center justify-between gap-3 border-b px-4 py-2">

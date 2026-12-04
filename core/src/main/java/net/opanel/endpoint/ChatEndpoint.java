@@ -11,6 +11,7 @@ import net.opanel.event.OPanelPlayerChatEvent;
 import net.opanel.web.JwtManager;
 import org.eclipse.jetty.websocket.api.Session;
 
+import java.net.URI;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.List;
@@ -57,11 +58,58 @@ public final class ChatEndpoint extends BaseEndpoint {
 
     @Override
     public synchronized void onConnect(WsContext ctx) {
-        if(closed) return;
+        if(closed || !isAllowedOrigin(ctx)) {
+            ctx.closeSession(1008, "Forbidden chat connection.");
+            return;
+        }
         clients.put(ctx.session, new Client(ctx.cookie("token"), 0L));
         subscribe(ctx.session, "send", SendRequest.class, this::sendChat);
         subscribe(ctx.session, "capture-status", this::sendCaptureStatus);
         sendMessage(ctx.session, new Packet<>("init", new Init(!chat.canCapturePlayerChat(), MESSAGE_LIMIT, List.copyOf(recentMessages))));
+    }
+
+    private boolean isAllowedOrigin(WsContext ctx) {
+        String origin = ctx.header("Origin");
+        String host = ctx.host();
+        if(origin == null) return false;
+
+        String scheme = ctx.session.isSecure() ? "https" : "http";
+        String forwardedPort = null;
+        if(plugin.getConfig().proxyHeaders) {
+            String forwardedHost = ctx.header("X-Forwarded-Host");
+            if(forwardedHost != null) host = forwardedHost.trim();
+            forwardedPort = ctx.header("X-Forwarded-Port");
+            String forwarded = ctx.header("X-Forwarded-Proto");
+            if("http".equalsIgnoreCase(forwarded) || "https".equalsIgnoreCase(forwarded)) scheme = forwarded;
+        }
+
+        if(host == null) return false;
+        try {
+            URI source = URI.create(origin);
+            URI target = URI.create(scheme + "://" + host);
+            if(target.getHost() == null || target.getRawUserInfo() != null || !target.getRawPath().isEmpty()
+                    || target.getRawQuery() != null || target.getRawFragment() != null) return false;
+            if(source.getHost() == null || !source.getHost().equalsIgnoreCase(target.getHost())
+                    || source.getRawUserInfo() != null || !source.getRawPath().isEmpty()
+                    || source.getRawQuery() != null || source.getRawFragment() != null) return false;
+
+            if("http".equalsIgnoreCase(source.getScheme()) && source.getPort() == 3001
+                    && ("localhost".equalsIgnoreCase(target.getHost()) || "127.0.0.1".equals(target.getHost()))
+                    && target.getPort() == 3000 && "http".equalsIgnoreCase(scheme)) return true;
+
+            if(!scheme.equalsIgnoreCase(source.getScheme())) return false;
+            int defaultPort = "https".equalsIgnoreCase(scheme) ? 443 : 80;
+            int targetPort = target.getPort();
+            if(forwardedPort != null) {
+                int port = Integer.parseInt(forwardedPort.trim());
+                if(port < 1 || port > 65535 || (targetPort != -1 && targetPort != port)) return false;
+                targetPort = port;
+            }
+            return (source.getPort() == -1 ? defaultPort : source.getPort())
+                    == (targetPort == -1 ? defaultPort : targetPort);
+        } catch(IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private void sendCaptureStatus(WsContext ctx) {
@@ -74,7 +122,8 @@ public final class ChatEndpoint extends BaseEndpoint {
 
     private void sendChat(WsContext ctx, SendRequest request) {
         long receivedAt = System.nanoTime();
-        if(!isAuthorized(ctx.cookie("token"))) {
+        String token = ctx.cookie("token");
+        if(!isAuthorized(token)) {
             ctx.closeSession(1008, "Unauthorized.");
             return;
         }
@@ -102,7 +151,7 @@ public final class ChatEndpoint extends BaseEndpoint {
         var webServer = plugin.getWebServer();
         Object sessionToken = webServer.getSessionToken();
         chat.broadcastChat(text, () -> !closed && webServer.isSessionActive(sessionToken)
-                        && System.nanoTime() - receivedAt < SEND_MAX_AGE_NANOS,
+                        && System.nanoTime() - receivedAt < SEND_MAX_AGE_NANOS && isAuthorized(token),
                 success -> onBroadcastComplete(ctx.session, request.requestId(), text, success));
     }
 

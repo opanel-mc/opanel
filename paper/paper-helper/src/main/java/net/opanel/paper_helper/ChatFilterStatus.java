@@ -29,8 +29,11 @@ final class ChatFilterStatus {
                     }
                 }
             }
-        } catch(ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+        } catch(ReflectiveOperationException | RuntimeException | LinkageError e) {
+            Bukkit.getLogger().warning("[OPanel] Could not inspect the server text filter: " + e.getClass().getSimpleName());
+            return true;
         }
+        Bukkit.getLogger().warning("[OPanel] Could not locate the server text filter. Player chat capture is paused.");
         return true;
     }
 }

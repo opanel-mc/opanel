@@ -4,6 +4,8 @@
   "common.error.400": "Request parameter error",
   "common.error.401": "Not logged in",
   "common.error.500": "Internal server error",
+  "common.error.server-info": "Could not load server information",
+  "common.retry": "Retry",
   "common.gamemode.adventure": "Adventure",
   "common.gamemode.survival": "Survival",
   "common.gamemode.creative": "Creative",

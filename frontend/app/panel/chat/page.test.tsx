@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { VersionContext } from "@/contexts/api-context";
+import { VersionContext, VersionRetryContext } from "@/contexts/api-context";
 import { createMockVersionContext } from "@/test/contexts-helper";
 import ChatPage from "./page";
 
@@ -185,4 +185,16 @@ it("refreshes Paper capture status while connected", () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("offers a retry when server information cannot load", () => {
+  const retry = vi.fn();
+  render(
+    <VersionRetryContext.Provider value={retry}>
+      <ChatPage/>
+    </VersionRetryContext.Provider>
+  );
+  const button = screen.getByRole("button", { name: /common\.retry|Retry|\u91cd\u8bd5/ });
+  fireEvent.click(button);
+  expect(retry).toHaveBeenCalledOnce();
 });

@@ -35,11 +35,12 @@ export function toastError(e: AxiosError, message: string, descriptions: [number
   toast.error(message, { description: e.message });
 }
 
-export async function sendGetRequest<R>(route: string, withCredentials = true): Promise<APIResponse<R>> {
+export async function sendGetRequest<R>(route: string, withCredentials = true, timeout?: number): Promise<APIResponse<R>> {
   return (await axios.request({
     method: "get",
     url: apiUrl + route,
     withCredentials,
+    timeout
   })).data as APIResponse<R>;
 }
 
@@ -135,13 +136,17 @@ export async function uploadFile(route: string, file: File, onProgress?: (progre
   })).data as APIResponse<never>;
 }
 
-export async function checkAuth(): Promise<boolean> {
+export async function checkAuthStatus(): Promise<"authenticated" | "unauthorized" | "unavailable"> {
   try {
-    await sendPostRequest("/api/auth/check");
-    return true;
-  } catch (e: any) {
-    return false;
+    await axios.post(apiUrl + "/api/auth/check", undefined, { withCredentials: true, timeout: 5000 });
+    return "authenticated";
+  } catch (error) {
+    return axios.isAxiosError(error) && error.response?.status === 401 ? "unauthorized" : "unavailable";
   }
+}
+
+export async function checkAuth(): Promise<boolean> {
+  return await checkAuthStatus() === "authenticated";
 }
 
 export async function logout(): Promise<boolean> {

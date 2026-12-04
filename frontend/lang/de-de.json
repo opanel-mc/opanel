@@ -4,6 +4,8 @@
   "common.error.400": "Ungültige Anforderungsparameter",
   "common.error.401": "Nicht angemeldet",
   "common.error.500": "Interner Serverfehler",
+  "common.error.server-info": "Serverinformationen konnten nicht geladen werden",
+  "common.retry": "Erneut versuchen",
   "common.gamemode.adventure": "Abenteuer",
   "common.gamemode.survival": "Überleben",
   "common.gamemode.creative": "Kreativ",

@@ -4,6 +4,8 @@
   "common.error.400": "Paramètres de la requête incorrects",
   "common.error.401": "Non connecté",
   "common.error.500": "Erreur interne du serveur",
+  "common.error.server-info": "Impossible de charger les informations du serveur",
+  "common.retry": "Réessayer",
   "common.gamemode.adventure": "Aventure",
   "common.gamemode.survival": "Survie",
   "common.gamemode.creative": "Créatif",

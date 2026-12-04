@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { checkAuth, wsUrl } from "../api";
+import { checkAuthStatus, wsUrl } from "../api";
 
 type MessageType<M extends string> = M | "connect" | "error";
 interface Packet<M extends string, D> {
@@ -10,20 +10,19 @@ interface Packet<M extends string, D> {
 export abstract class WebSocketClient<M extends string> {
   private socket: WebSocket | null = null;
 
-  constructor(route: string) {
-    checkAuth().then((res) => {
-      if(!res) {
-        if(this.socket !== null) {
-          this.socket.close();
-          this.socket = null;
-        }
+  constructor(route: string, redirectOnUnavailable = true) {
+    const url = new URL(route, wsUrl);
+    const socket = new WebSocket(url);
+    this.socket = socket;
+    this.init();
+
+    checkAuthStatus().then((status) => {
+      if(this.socket !== socket) return;
+      if(status === "unauthorized" || (status === "unavailable" && redirectOnUnavailable)) {
+        this.close();
         window.location.href = "/login";
       }
     });
-
-    const url = new URL(route, wsUrl);
-    this.socket = new WebSocket(url);
-    this.init();
   }
 
   private init() {

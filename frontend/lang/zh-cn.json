@@ -4,6 +4,8 @@
   "common.error.400": "请求参数错误",
   "common.error.401": "未登录",
   "common.error.500": "服务器内部错误",
+  "common.error.server-info": "无法加载服务器信息",
+  "common.retry": "重试",
   "common.gamemode.adventure": "冒险",
   "common.gamemode.survival": "生存",
   "common.gamemode.creative": "创造",

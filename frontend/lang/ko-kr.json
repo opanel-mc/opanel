@@ -4,6 +4,8 @@
   "common.error.400": "잘못된 요청 매개변수",
   "common.error.401": "로그인되지 않음",
   "common.error.500": "서버 내부 오류",
+  "common.error.server-info": "서버 정보를 불러오지 못했습니다",
+  "common.retry": "다시 시도",
   "common.gamemode.adventure": "모험",
   "common.gamemode.survival": "서바이벌",
   "common.gamemode.creative": "크리에이티브",
