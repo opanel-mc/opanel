@@ -175,7 +175,12 @@ jobs:
       env:
         OPANEL_FRONTEND_PREPARED: "1"
         BUILD_TARGET: ${{ matrix.target }}
-      run: JAVA_HOME="$JAVA_HOME_25_X64" ./gradlew -PbuildTarget="$BUILD_TARGET" ":$BUILD_TARGET:build" --stacktrace
+        GRADLE_RETRY_DELAY_SECONDS: ${{ vars.GRADLE_RETRY_DELAY_SECONDS }}
+      run: |
+        JAVA_HOME="$JAVA_HOME_25_X64" exec python3 .github/scripts/ci_build.py ./gradlew \
+          -PbuildTarget="$BUILD_TARGET" \
+          ":$BUILD_TARGET:build" \
+          --stacktrace
 
     - name: Upload target jar
       uses: actions/upload-artifact@v7
