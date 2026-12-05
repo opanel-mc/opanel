@@ -68,4 +68,55 @@ describe("server sheet", () => {
     expect(submitted).not.toContain("rcon.port=25575");
     expect(submitted).not.toContain("rcon.password=secret");
   });
+
+  it("keeps an unsaved edit attached to its property when the file is reordered", async () => {
+    const user = userEvent.setup();
+    const firstOrder = [
+      "motd=A Minecraft Server",
+      "server-port=25565",
+      "query.port=25565"
+    ].join("\n");
+    const reordered = [
+      "motd=A Minecraft Server",
+      "query.port=25565",
+      "server-port=25565"
+    ].join("\n");
+
+    vi.mocked(sendGetRequest).mockResolvedValueOnce({
+      properties: stringToBase64(firstOrder)
+    } as never);
+
+    render(
+      <ServerSheet asChild>
+        <button type="button">open properties</button>
+      </ServerSheet>
+    );
+
+    await user.click(screen.getByRole("button", { name: "open properties" }));
+
+    const serverPort = await screen.findByLabelText("server-port");
+    await user.clear(serverPort);
+    await user.type(serverPort, "25566");
+
+    // Close without saving; the file is reordered while both saved values stay equal
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    vi.mocked(sendGetRequest).mockResolvedValueOnce({
+      properties: stringToBase64(reordered)
+    } as never);
+
+    await user.click(screen.getByRole("button", { name: "open properties" }));
+
+    const reopenedServerPort = await screen.findByLabelText("server-port");
+    expect(reopenedServerPort).toHaveValue(25566);
+
+    await user.click(screen.getByRole("button", { name: "[dialog.save]" }));
+
+    await waitFor(() => expect(sendPostRequest).toHaveBeenCalledTimes(1));
+
+    const [, body] = vi.mocked(sendPostRequest).mock.calls[0];
+    const submitted = base64ToString(body as string);
+    expect(submitted).toContain("server-port=25566");
+    expect(submitted).toContain("query.port=25565");
+    expect(submitted).not.toContain("query.port=25566");
+  });
 });

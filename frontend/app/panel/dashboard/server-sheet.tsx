@@ -39,7 +39,9 @@ import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 import { useRestartAlert } from "@/hooks/use-restart-alert";
 
-const fieldNameOf = (index: number) => `field-${index}`;
+// RHF treats dots and brackets in field names as nested paths, so encode the
+// original key into a collision-free, dot-free field name
+const fieldNameOf = (key: string) => encodeURIComponent(key).replaceAll(".", "%2E");
 
 export function ServerSheet({
   children,
@@ -56,7 +58,7 @@ export function ServerSheet({
   const fieldEntries = useMemo(() => Array.from(propertiesMap.entries()), [propertiesMap]);
   // RHF treats dots in field names as nested paths, so use dot-free internal names
   const formValues = useMemo(
-    () => Object.fromEntries(fieldEntries.map(([, value], index) => [fieldNameOf(index), value])),
+    () => Object.fromEntries(fieldEntries.map(([key, value]) => [fieldNameOf(key), value])),
     [fieldEntries]
   );
   const formSchema = useMemo(() => generateFormSchema(formValues), [formValues]);
@@ -94,8 +96,8 @@ export function ServerSheet({
   const handleSubmit = async (data: z.infer<typeof formSchema>) => {
     // Map the dot-free form field names back to the original property keys
     let rawProperties = "";
-    fieldEntries.forEach(([key], index) => {
-      const value = data[fieldNameOf(index)];
+    fieldEntries.forEach(([key]) => {
+      const value = data[fieldNameOf(key)];
       if(typeof value === "string") {
         rawProperties += `${key}=${value.replaceAll("\n", "\\n")}\n`;
       } else {
@@ -133,8 +135,8 @@ export function ServerSheet({
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-col overflow-y-auto o-scrollbar">
-            {fieldEntries.map(([key, value], index) => {
-              const name = fieldNameOf(index);
+            {fieldEntries.map(([key, value]) => {
+              const name = fieldNameOf(key);
               const preset = serverPropertiesPresets.find(({ id }) => id === key);
 
               if(key === "motd") {
