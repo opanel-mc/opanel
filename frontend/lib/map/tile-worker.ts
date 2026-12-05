@@ -42,9 +42,9 @@ class TileWorker {
   private indexRequestId = 0;
   // Bumped when the tile cache is invalidated; stale downloads must not repopulate it
   private cacheGeneration = 0;
-  // Flushed coordinates waiting for an in-flight download to release them
-  private readonly pendingReplays = new Map<string, [number, number]>();
-  // Pending index requests; replays completed meanwhile may be re-queued in case the
+  // Flushed tile coordinates waiting for an in-flight download to release them
+  private readonly pendingTilesToReload = new Map<string, [number, number]>();
+  // Pending index requests; reloads completed meanwhile may be re-queued in case the
   // refresh applies a snapshot that omits them and clears the cache
   private indexInFlight = 0;
   private settings!: RenderSettings;
@@ -95,7 +95,7 @@ class TileWorker {
     init_panic_hook();
 
     await this.reloadAvailableTiles();
-    this.drainPendingReplays();
+    this.reloadPendingTiles();
     self.postMessage({ type: "ready" } satisfies WorkerToMain);
   }
 
@@ -140,7 +140,7 @@ class TileWorker {
     this.currentViewport = viewport;
 
     if(!await this.reloadAvailableTiles(true)) {
-      this.drainPendingReplays();
+      this.reloadPendingTiles();
       return;
     }
 
@@ -155,7 +155,7 @@ class TileWorker {
 
     this.render(this.currentViewport);
     this.loadTilesInBounds(this.currentViewport);
-    this.drainPendingReplays();
+    this.reloadPendingTiles();
   }
 
   private handleChunksFlush({ flushedChunks }: ChunksFlushMessage) {
@@ -190,9 +190,9 @@ class TileWorker {
     } finally {
       this.indexInFlight--;
       if(requestId !== this.indexRequestId && this.indexInFlight === 0) {
-        // A superseded index request settled last; replays queued while it was
+        // A superseded index request settled last; reloads queued while it was
         // pending still need to run once no index request is pending
-        this.drainPendingReplays();
+        this.reloadPendingTiles();
       }
     }
   }
@@ -213,7 +213,7 @@ class TileWorker {
       }
     }
     if(pendingKeys.length === 0) {
-      this.drainPendingReplays();
+      this.reloadPendingTiles();
       return;
     }
 
@@ -240,7 +240,7 @@ class TileWorker {
         }
         this.inflightBundles.delete(bKey);
       }
-      this.drainPendingReplays();
+      this.reloadPendingTiles();
     }
   }
 
@@ -251,7 +251,7 @@ class TileWorker {
     for(const [x, z] of tileCoords) {
       const key = getTileKey(this.saveName, x, z);
       if(this.inflight.has(key)) {
-        this.pendingReplays.set(key, [x, z]);
+        this.pendingTilesToReload.set(key, [x, z]);
         continue;
       }
 
@@ -276,9 +276,9 @@ class TileWorker {
       }
       if(generation === this.cacheGeneration && this.indexInFlight > 0) {
         // The pending index snapshot may omit this chunk and the refresh will clear
-        // the cache, so keep the coordinates queued for a replay afterwards
+        // the cache, so keep the coordinates queued for a reload afterwards
         for(let i = 0; i < pendingKeys.length; i++) {
-          this.pendingReplays.set(pendingKeys[i], coords[i]);
+          this.pendingTilesToReload.set(pendingKeys[i], coords[i]);
         }
       }
     } catch {
@@ -289,19 +289,19 @@ class TileWorker {
           this.inflight.delete(key);
         }
       }
-      this.drainPendingReplays();
+      this.reloadPendingTiles();
     }
   }
 
   /** Retry flushed coordinates once the downloads blocking them have finished. */
-  private drainPendingReplays() {
-    if(this.pendingReplays.size === 0) return;
+  private reloadPendingTiles() {
+    if(this.pendingTilesToReload.size === 0) return;
     if(this.indexInFlight > 0) return;
 
     const coords: [number, number][] = [];
-    for(const [key, coord] of this.pendingReplays) {
+    for(const [key, coord] of this.pendingTilesToReload) {
       if(this.inflight.has(key)) continue;
-      this.pendingReplays.delete(key);
+      this.pendingTilesToReload.delete(key);
       coords.push(coord);
     }
     if(coords.length > 0) {
