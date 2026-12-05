@@ -95,6 +95,7 @@ class TileWorker {
     init_panic_hook();
 
     await this.reloadAvailableTiles();
+    this.drainPendingReplays();
     self.postMessage({ type: "ready" } satisfies WorkerToMain);
   }
 
@@ -138,7 +139,10 @@ class TileWorker {
   private async handleRefresh({ viewport }: RefreshMessage) {
     this.currentViewport = viewport;
 
-    if(!await this.reloadAvailableTiles(true)) return;
+    if(!await this.reloadAvailableTiles(true)) {
+      this.drainPendingReplays();
+      return;
+    }
 
     this.cacheGeneration++;
     for(const bitmap of this.tileCache.values()) {
@@ -208,7 +212,10 @@ class TileWorker {
         pendingKeys.push(key);
       }
     }
-    if(pendingKeys.length === 0) return;
+    if(pendingKeys.length === 0) {
+      this.drainPendingReplays();
+      return;
+    }
 
     const bKey = getTileBundleKey(this.saveName, xMin, zMin, xMax, zMax);
     if(this.inflightBundles.has(bKey)) return;

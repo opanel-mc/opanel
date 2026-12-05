@@ -4,7 +4,10 @@ export async function fetchAvailableTiles(saveName: string, revalidate = false):
   try {
     const { tiles } = await sendGetRequest<{ tiles: [number, number][] }>(
       // The route is cached for a few seconds; a manual refresh must bypass it
-      `/api/map/${encodeURIComponent(saveName)}${revalidate ? `?t=${Date.now()}` : ""}`
+      `/api/map/${encodeURIComponent(saveName)}${revalidate ? `?t=${Date.now()}` : ""}`,
+      true,
+      // A hung index request would keep the worker's replay queue blocked forever
+      AbortSignal.timeout(10_000)
     );
     return tiles;
   } catch {

@@ -16,14 +16,18 @@ describe("fetchAvailableTiles", () => {
     vi.mocked(sendGetRequest).mockResolvedValue({ tiles: [[1, 2]] } as never);
 
     await expect(fetchAvailableTiles("world")).resolves.toEqual([[1, 2]]);
-    expect(sendGetRequest).toHaveBeenCalledWith("/api/map/world");
+    expect(sendGetRequest).toHaveBeenCalledWith("/api/map/world", true, expect.any(AbortSignal));
   });
 
   it("appends a timestamp when revalidating", async () => {
     vi.mocked(sendGetRequest).mockResolvedValue({ tiles: [] } as never);
 
     await fetchAvailableTiles("world", true);
-    expect(sendGetRequest).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/map\/world\?t=\d+$/));
+    expect(sendGetRequest).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/api\/map\/world\?t=\d+$/),
+      true,
+      expect.any(AbortSignal)
+    );
   });
 
   it("returns null when the request fails", async () => {
