@@ -17,15 +17,8 @@ import {
   type BulletinPayload,
   type ResolvedBulletin,
   bulletinPayloadSchema,
-  bulletinSignatureEnvelopeSchema,
 } from "./schema";
-import {
-  BULLETIN_ALGORITHM,
-  BULLETIN_KEY_ID,
-  BULLETIN_PUBLIC_KEY_PEM,
-  parseEd25519PublicKey,
-  verifyBulletinSignature,
-} from "./verify";
+import { BULLETIN_KEY_ID, verifyBulletinJws } from "./verify";
 
 export const BULLETIN_FETCH_TIMEOUT_MS = 5000;
 
@@ -160,8 +153,6 @@ export async function fetchVerifiedBulletinPayload(options?: {
   expectedKeyId?: string
 }): Promise<BulletinPayload | null> {
   const baseUrl = getBulletinBaseUrl();
-  const publicKey = options?.publicKey ?? BULLETIN_PUBLIC_KEY_PEM;
-  const expectedKeyId = options?.expectedKeyId ?? BULLETIN_KEY_ID;
 
   try {
     const res = await axios.get<ArrayBuffer>(`${baseUrl}/bulletin.json`, {
@@ -169,43 +160,10 @@ export async function fetchVerifiedBulletinPayload(options?: {
       timeout: BULLETIN_FETCH_TIMEOUT_MS,
     });
 
-    const rawBytes = res.data instanceof Uint8Array
-      ? res.data
-      : new Uint8Array(res.data);
-    const headerSignature = res.headers["x-bulletin-signature"] as string | undefined;
-    const headerKeyId = res.headers["x-bulletin-key-id"] as string | undefined;
-    const headerAlgorithm = res.headers["x-bulletin-algorithm"] as string | undefined;
+    const payload = verifyBulletinJws(res.data, options);
+    if(!payload) return null;
 
-    let signatureToVerify: string | null = null;
-
-    // Prefer the signature from response headers to verify in a single atomic request.
-    // Fallback to `bulletin.json.sig` when custom `X-Bulletin-*` headers are unavailable
-    // (e.g. stripped by a proxy/CDN, blocked by missing CORS Access-Control-Expose-Headers,
-    // or served from a static mirror without custom `_headers` support).
-    if(headerSignature) {
-      if(headerAlgorithm && headerAlgorithm.toLowerCase() !== BULLETIN_ALGORITHM) {
-        return null;
-      }
-      if(headerKeyId && headerKeyId !== expectedKeyId) {
-        return null;
-      }
-      signatureToVerify = headerSignature;
-    } else {
-      const sigRes = await axios.get(`${baseUrl}/bulletin.json.sig`, {
-        timeout: BULLETIN_FETCH_TIMEOUT_MS,
-      });
-      const sigParsed = bulletinSignatureEnvelopeSchema.safeParse(sigRes.data);
-      if(!sigParsed.success || sigParsed.data.keyId !== expectedKeyId) {
-        return null;
-      }
-      signatureToVerify = sigParsed.data.signature;
-    }
-
-    if(!verifyBulletinSignature(rawBytes, signatureToVerify, publicKey)) {
-      return null;
-    }
-
-    const decodedText = new TextDecoder("utf-8", { fatal: true }).decode(rawBytes);
+    const decodedText = new TextDecoder("utf-8", { fatal: true }).decode(payload);
     const parsedJson = JSON.parse(decodedText);
     const validated = bulletinPayloadSchema.safeParse(parsedJson);
     if(!validated.success) {
@@ -232,23 +190,21 @@ export async function checkBulletins(options?: {
 }): Promise<ResolvedBulletin[]> {
   const baseUrl = getBulletinBaseUrl();
   const now = options?.now ?? Date.now();
+  const keyId = options?.expectedKeyId ?? BULLETIN_KEY_ID;
   const bypassCache = options?.force === true;
 
   // Get cached bulletins
   let payload: BulletinPayload | null = bypassCache
     ? null
-    : getValidCachedPayload(baseUrl, now);
+    : getValidCachedPayload(baseUrl, keyId, now);
   let fetchedFresh = false;
 
   // No cache or cache outdated
   if(!payload) {
-    payload = await fetchVerifiedBulletinPayload({
-      publicKey: options?.publicKey,
-      expectedKeyId: options?.expectedKeyId,
-    });
+    payload = await fetchVerifiedBulletinPayload(options);
     if(!payload) return [];
 
-    const saved = saveBulletinCache(baseUrl, payload, now);
+    const saved = saveBulletinCache(baseUrl, keyId, payload, now);
     payload = saved.payload;
     fetchedFresh = saved.accepted;
   }
@@ -269,14 +225,9 @@ export async function checkBulletins(options?: {
 }
 
 export {
-  BULLETIN_ALGORITHM,
-  BULLETIN_KEY_ID,
-  BULLETIN_PUBLIC_KEY_PEM,
   getBulletinReadKey,
   markBulletinDismissed,
-  parseEd25519PublicKey,
   resetBulletinCheckState,
-  verifyBulletinSignature,
 };
 
 export type {
@@ -289,6 +240,5 @@ export type {
   BulletinLocaleContent,
   BulletinPayload,
   BulletinPolicy,
-  BulletinSignatureEnvelope,
   ResolvedBulletin,
 } from "./schema";

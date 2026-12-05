@@ -6,6 +6,7 @@ const maxDismissedKeys = 50;
 
 export interface BulletinStorageState {
   baseUrl?: string
+  keyId?: string
   lastCheckedAt?: number
   pollIntervalSec?: number
   dismissedKeys: string[]
@@ -35,6 +36,7 @@ export function getBulletinStorage(): BulletinStorageState {
     const parsed = JSON.parse(raw) as Partial<BulletinStorageState>;
     return {
       baseUrl: typeof parsed.baseUrl === "string" ? parsed.baseUrl : undefined,
+      keyId: typeof parsed.keyId === "string" ? parsed.keyId : undefined,
       lastCheckedAt: typeof parsed.lastCheckedAt === "number" ? parsed.lastCheckedAt : undefined,
       pollIntervalSec: typeof parsed.pollIntervalSec === "number" ? parsed.pollIntervalSec : undefined,
       dismissedKeys: Array.isArray(parsed.dismissedKeys)
@@ -87,6 +89,7 @@ export function markBulletinDismissed(readKey: string) {
 
 export function saveBulletinCache(
   baseUrl: string,
+  keyId: string,
   payload: BulletinPayload,
   now: number = Date.now()
 ): {
@@ -94,7 +97,7 @@ export function saveBulletinCache(
   accepted: boolean
 } {
   const state = getBulletinStorage();
-  const existingPayload = state.baseUrl === baseUrl
+  const existingPayload = state.baseUrl === baseUrl && state.keyId === keyId
     ? bulletinPayloadSchema.safeParse(state.cachedPayload)
     : null;
 
@@ -114,6 +117,7 @@ export function saveBulletinCache(
   writeBulletinStorage({
     ...state,
     baseUrl,
+    keyId,
     lastCheckedAt: now,
     pollIntervalSec: payload.pollIntervalSec,
     dismissedKeys: pruneDismissedKeys(state.dismissedKeys, payload),
@@ -126,11 +130,12 @@ export function saveBulletinCache(
   };
 }
 
-export function getValidCachedPayload(baseUrl: string, now: number = Date.now()): BulletinPayload | null {
+export function getValidCachedPayload(baseUrl: string, keyId: string, now: number = Date.now()): BulletinPayload | null {
   const state = getBulletinStorage();
   if(
     !state.cachedPayload
     || state.baseUrl !== baseUrl
+    || state.keyId !== keyId
     || state.lastCheckedAt === undefined
     || state.pollIntervalSec === undefined
   ) {
