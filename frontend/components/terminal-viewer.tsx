@@ -246,7 +246,7 @@ export function TerminalViewer({
       ref={terminalRef}>
       {
         logs
-          .filter(({ line }) => filter !== null && (!filter || matchesSearch(line, filter, filterCaseSensitive)))
+          .filter(({ line }) => !filter || matchesSearch(line, filter, filterCaseSensitive))
           .map((log) => (
             <Log
               {...log}

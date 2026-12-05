@@ -40,7 +40,7 @@ export async function sendGetRequest<R>(route: string, withCredentials = true, t
     method: "get",
     url: apiUrl + route,
     withCredentials,
-    timeout
+    timeout,
   })).data as APIResponse<R>;
 }
 

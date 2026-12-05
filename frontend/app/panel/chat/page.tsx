@@ -55,7 +55,7 @@ export default function ChatPage() {
   const versionLoaded = data !== undefined;
   const paperSeries = data !== undefined && isPaperSeries(data.serverType);
   const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
+  const [status, setStatus] = useState<"connecting" | "slow" | "connected" | "disconnected">("connecting");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [showSearch, setShowSearch] = useState(false);
   const [query, setQuery] = useState("");
@@ -97,8 +97,8 @@ export default function ChatPage() {
     };
     const ws = new ChatClient(disconnect);
     const connectTimer = window.setTimeout(() => {
-      ws.close();
-      disconnect();
+      emitter.emit("loading-done");
+      setStatus("slow");
     }, SEND_TIMEOUT_MS);
     client.current = ws;
     ws.subscribe("init", (init: ChatInit) => {
@@ -199,7 +199,7 @@ export default function ChatPage() {
             <div className="flex items-center justify-between gap-3 border-b px-4 py-2">
               <span role="status" className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
                 <span className={cn("size-2 rounded-full bg-muted-foreground", status === "connected" && "bg-green-500")}/>
-                {$(`chat.${status}`)}
+                {$(`chat.${status === "slow" ? "connecting" : status}`)}
                 {status === "connected" && paperSeries && (
                   <span className="text-xs italic">{$("chat.capture-limited")}</span>
                 )}
@@ -213,7 +213,7 @@ export default function ChatPage() {
                   onClick={() => showSearch ? closeSearch() : setShowSearch(true)}>
                   <Search />
                 </Button>
-                {status === "disconnected" && (
+                {(status === "disconnected" || status === "slow") && (
                   <Button variant="outline" size="sm" onClick={() => {
                     setStatus("connecting");
                     setAttempt((value) => value + 1);

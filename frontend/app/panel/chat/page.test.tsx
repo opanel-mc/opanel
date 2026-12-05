@@ -58,6 +58,26 @@ it("shows the server snapshot and replaces it on reconnect", () => {
   expect(screen.getByText("Message 4")).toBeInTheDocument();
 });
 
+it("accepts the initial snapshot after offering reconnect", () => {
+  vi.useFakeTimers();
+  try {
+    render(
+      <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
+        <ChatPage/>
+      </VersionContext.Provider>
+    );
+    act(() => vi.advanceTimersByTime(10_000));
+    const reconnect = /chat\.reconnect|Reconnect|重新连接/;
+    expect(screen.getByRole("button", { name: reconnect })).toBeInTheDocument();
+
+    act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [message(1)] }));
+    expect(screen.getByText("Message 1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: reconnect })).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("opens search from the toolbar and filters cached and arriving messages", () => {
   render(
     <VersionContext.Provider value={createMockVersionContext({ chat: true, serverType: "Forge" })}>

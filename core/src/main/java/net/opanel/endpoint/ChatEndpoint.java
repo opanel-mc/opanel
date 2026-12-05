@@ -27,11 +27,12 @@ public final class ChatEndpoint extends BaseEndpoint {
     private static final int MESSAGE_LIMIT = 3000;
     private static final int TEXT_LIMIT = 256;
     private static final int PUBLISH_QUEUE_LIMIT = 3000;
+    private static final long SEND_INTERVAL_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
     private static final long SEND_MAX_AGE_NANOS = TimeUnit.SECONDS.toNanos(8);
 
     private record SendRequest(long requestId, String text) {}
     private record SendResult(long requestId, String status) {}
-    private record Client(String token, long lastSend) {}
+    private record Client(String token, long lastSendNanos) {}
     private record Init(boolean playerCapturePaused, int messageLimit, List<Message> messages) {}
     private record Message(long id, long time, String name, String uuid, String text) {}
 
@@ -62,7 +63,7 @@ public final class ChatEndpoint extends BaseEndpoint {
             ctx.closeSession(1008, "Forbidden chat connection.");
             return;
         }
-        clients.put(ctx.session, new Client(ctx.cookie("token"), 0L));
+        clients.put(ctx.session, new Client(ctx.cookie("token"), System.nanoTime() - SEND_INTERVAL_NANOS));
         subscribe(ctx.session, "send", SendRequest.class, this::sendChat);
         sendMessage(ctx.session, new Packet<>("init", new Init(!chat.canCapturePlayerChat(), MESSAGE_LIMIT, List.copyOf(recentMessages))));
     }
@@ -136,8 +137,8 @@ public final class ChatEndpoint extends BaseEndpoint {
         synchronized(this) {
             Client previous = clients.get(ctx.session);
             if(previous == null) return;
-            long now = System.currentTimeMillis();
-            if(now - previous.lastSend() < 500) {
+            long now = System.nanoTime();
+            if(now - previous.lastSendNanos() < SEND_INTERVAL_NANOS) {
                 sendResult(ctx.session, request.requestId(), "rate");
                 return;
             }
