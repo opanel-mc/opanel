@@ -119,4 +119,36 @@ describe("server sheet", () => {
     expect(submitted).toContain("query.port=25565");
     expect(submitted).not.toContain("query.port=25566");
   });
+
+  it("keeps edits to custom keys containing apostrophes", async () => {
+    const user = userEvent.setup();
+    vi.mocked(sendGetRequest).mockResolvedValueOnce({
+      properties: stringToBase64([
+        "plugin's-mode=keep",
+        "plugins-mode=keep2"
+      ].join("\n"))
+    } as never);
+
+    render(
+      <ServerSheet asChild>
+        <button type="button">open properties</button>
+      </ServerSheet>
+    );
+
+    await user.click(screen.getByRole("button", { name: "open properties" }));
+
+    const custom = await screen.findByLabelText("plugin's-mode");
+    await user.clear(custom);
+    await user.type(custom, "edited");
+
+    await user.click(screen.getByRole("button", { name: "[dialog.save]" }));
+
+    await waitFor(() => expect(sendPostRequest).toHaveBeenCalledTimes(1));
+
+    const [, body] = vi.mocked(sendPostRequest).mock.calls[0];
+    const submitted = base64ToString(body as string);
+    expect(submitted).toContain("plugin's-mode=edited");
+    expect(submitted).toContain("plugins-mode=keep2");
+    expect(submitted).not.toContain("plugins-mode=edited");
+  });
 });

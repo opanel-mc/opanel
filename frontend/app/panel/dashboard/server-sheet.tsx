@@ -39,9 +39,12 @@ import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 import { useRestartAlert } from "@/hooks/use-restart-alert";
 
-// RHF treats dots and brackets in field names as nested paths, so encode the
-// original key into a collision-free, dot-free field name
-const fieldNameOf = (key: string) => encodeURIComponent(key).replaceAll(".", "%2E");
+// RHF strips quotes/brackets from field paths and treats dots as nesting, so
+// encode the original key into a collision-free name without path-significant
+// characters
+const fieldNameOf = (key: string) => encodeURIComponent(key)
+  .replaceAll(".", "%2E")
+  .replaceAll("'", "%27");
 
 export function ServerSheet({
   children,
