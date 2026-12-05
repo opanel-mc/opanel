@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { TerminalViewer } from "@/components/terminal-viewer";
 import { $ } from "@/lib/i18n";
-import { TerminalClient } from "@/lib/ws/terminal";
+import { serverType } from "@/lib/global";
+import { getSupportedConsoleLogTypes, resolveConsoleLogTypes, TerminalClient } from "@/lib/ws/terminal";
 import { getSettings } from "@/lib/settings";
 
 export function TerminalCard({
@@ -17,6 +18,9 @@ export function TerminalCard({
 }>) {
   const { push } = useRouter();
   const client = useWebSocket(TerminalClient);
+  const levels = getSettings("terminal.log-levels");
+  const supportedLogTypes = getSupportedConsoleLogTypes(serverType);
+  const logTypes = resolveConsoleLogTypes(getSettings("terminal.log-types"), levels, supportedLogTypes);
 
   return (
     <FunctionalCard
@@ -28,7 +32,9 @@ export function TerminalCard({
       <TerminalViewer
         client={client}
         simple
-        levels={getSettings("terminal.log-levels")}
+        levels={levels}
+        logTypes={logTypes}
+        supportedLogTypes={supportedLogTypes}
         className="flex-1 min-h-0"/>
       <Input
         className="w-full rounded-sm cursor-pointer"

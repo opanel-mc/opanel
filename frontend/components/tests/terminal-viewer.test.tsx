@@ -3,6 +3,12 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TerminalViewer } from "../terminal-viewer";
 
+import { TerminalCard } from "@/app/panel/dashboard/terminal-card";
+import { useWebSocket } from "@/hooks/use-websocket";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/hooks/use-websocket", () => ({ useWebSocket: vi.fn() }));
+
 const DEFAULT_LEVELS: ConsoleLogLevel[] = ["INFO", "WARN", "ERROR"];
 
 const { settingsRef } = vi.hoisted(() => ({
@@ -63,6 +69,49 @@ describe("test terminal viewer", () => {
       value: vi.fn()
     });
   });
+
+  it.each([
+    { levels: ["INFO"], types: [], hidden: true },
+    { levels: [], types: ["CHAT"], hidden: false }
+  ])("applies saved chat filters on the dashboard", async ({ levels, types, hidden }) => {
+    const { client, emit } = createMockTerminalClient();
+    vi.mocked(useWebSocket).mockReturnValue(client as any);
+    settingsRef.current["terminal.log-levels"] = levels;
+    settingsRef.current["terminal.log-types"] = types;
+    render(<TerminalCard/>);
+
+    const line = "<Aoozzz> dashboard chat";
+    emit("init", [createLog(1, { source: "net.minecraft.server.MinecraftServer", line })]);
+    const row = (await screen.findByText(line)).closest("[data-slot=terminal-log]");
+    expect(row?.classList.contains("hidden")).toBe(hidden);
+  });
+
+  it.each(["ServerGamePacketListenerImpl", "PlayerConnection"])(
+    "filters player chat and commands from %s independently from INFO",
+    async (commandLogger) => {
+      const { client, emit } = createMockTerminalClient();
+      const { rerender } = render(<TerminalViewer client={client as any} levels={[]} logTypes={["CHAT"]} supportedLogTypes={["CHAT", "COMMAND"]}/>);
+      const chat = "[Not Secure] <Aoozzz> hello";
+      const command = "Aoozzz issued server command: /help";
+      const feedback = "[Aoozzz: Gave 1 item]";
+      emit("init", [
+        createLog(1, { source: "net.minecraft.server.MinecraftServer", line: chat }),
+        createLog(2, { source: `net.minecraft.server.network.${commandLogger}`, line: command }),
+        createLog(3, { source: "net.minecraft.server.MinecraftServer", line: feedback })
+      ]);
+
+      expect(await screen.findByText(chat)).toBeVisible();
+      expect(screen.getByText(command).closest("[data-slot=terminal-log]")).toHaveClass("hidden");
+      rerender(<TerminalViewer client={client as any} levels={["INFO"]} logTypes={["COMMAND"]} supportedLogTypes={["CHAT", "COMMAND"]}/>);
+      expect(screen.getByText(chat).closest("[data-slot=terminal-log]")).toHaveClass("hidden");
+      expect(screen.getByText(command).closest("[data-slot=terminal-log]")).not.toHaveClass("hidden");
+      expect(screen.getByText(feedback)).toBeVisible();
+
+      rerender(<TerminalViewer client={client as any} levels={["INFO"]} supportedLogTypes={["CHAT"]}/>);
+      expect(screen.getByText(command).closest("[data-slot=terminal-log]")).not.toHaveClass("hidden");
+      expect(screen.getByText(chat).closest("[data-slot=terminal-log]")).toHaveClass("hidden");
+    }
+  );
 
   it.each(["init", "log", "mcdr-log"])("renders OSC 8 and ordinary links from %s packets without double escaping", async (packet) => {
     settingsRef.current["terminal.rich-style"] = true;
