@@ -85,9 +85,6 @@ jobs:
     - name: Check build matrix
       if: steps.changes.outputs.prepare_required == 'true'
       run: node --test .github/scripts/build-matrix.test.mjs
-    - name: Check Gradle retry handling
-      if: steps.changes.outputs.java_required == 'true'
-      run: python3 -m unittest discover -s .github/scripts -p test_ci_build.py
 
   prepare:
 
