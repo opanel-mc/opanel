@@ -44,6 +44,9 @@ class TileWorker {
   private cacheGeneration = 0;
   // Flushed coordinates waiting for an in-flight download to release them
   private readonly pendingReplays = new Map<string, [number, number]>();
+  // Pending index requests; replays completed meanwhile may be re-queued in case the
+  // refresh applies a snapshot that omits them and clears the cache
+  private indexInFlight = 0;
   private settings!: RenderSettings;
 
   private readonly tileCache = new Map<string, ImageBitmap>();
@@ -167,17 +170,27 @@ class TileWorker {
    */
   private async reloadAvailableTiles(revalidate = false): Promise<boolean> {
     const requestId = ++this.indexRequestId;
-    const tiles = await fetchAvailableTiles(this.saveName, revalidate);
-    if(requestId !== this.indexRequestId) return false;
+    this.indexInFlight++;
+    try {
+      const tiles = await fetchAvailableTiles(this.saveName, revalidate);
+      if(requestId !== this.indexRequestId) return false;
 
-    if(tiles === null) {
-      self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
-      return false;
+      if(tiles === null) {
+        self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
+        return false;
+      }
+
+      this.availableTiles = new Set(tiles.map(([x, z]) => getTileKey(this.saveName, x, z)));
+
+      return true;
+    } finally {
+      this.indexInFlight--;
+      if(requestId !== this.indexRequestId && this.indexInFlight === 0) {
+        // A superseded index request settled last; replays queued while it was
+        // pending still need to run once no index request is pending
+        this.drainPendingReplays();
+      }
     }
-
-    this.availableTiles = new Set(tiles.map(([x, z]) => getTileKey(this.saveName, x, z)));
-
-    return true;
   }
 
   /** Decide what to fetch, dedupe inflight, kick off the bundle request. */
@@ -196,14 +209,14 @@ class TileWorker {
       }
     }
     if(pendingKeys.length === 0) return;
-    
-    for(const key of pendingKeys) {
-      this.inflight.add(key);
-    }
 
     const bKey = getTileBundleKey(this.saveName, xMin, zMin, xMax, zMax);
     if(this.inflightBundles.has(bKey)) return;
     this.inflightBundles.add(bKey);
+
+    for(const key of pendingKeys) {
+      this.inflight.add(key);
+    }
 
     try {
       const bytes = await fetchTilesInRange(this.saveName, xMin, zMin, xMax, zMax);
@@ -254,6 +267,13 @@ class TileWorker {
         // can precede the server-side render; retry by coordinate as a best effort
         this.forceLoadTiles(tileCoords);
       }
+      if(generation === this.cacheGeneration && this.indexInFlight > 0) {
+        // The pending index snapshot may omit this chunk and the refresh will clear
+        // the cache, so keep the coordinates queued for a replay afterwards
+        for(let i = 0; i < pendingKeys.length; i++) {
+          this.pendingReplays.set(pendingKeys[i], coords[i]);
+        }
+      }
     } catch {
       //
     } finally {
@@ -269,6 +289,7 @@ class TileWorker {
   /** Retry flushed coordinates once the downloads blocking them have finished. */
   private drainPendingReplays() {
     if(this.pendingReplays.size === 0) return;
+    if(this.indexInFlight > 0) return;
 
     const coords: [number, number][] = [];
     for(const [key, coord] of this.pendingReplays) {
