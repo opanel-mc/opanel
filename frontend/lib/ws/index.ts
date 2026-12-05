@@ -16,8 +16,21 @@ export abstract class WebSocketClient<M extends string> {
     this.socket = socket;
     this.init();
 
+    let authCloseReceived = false;
+    socket.addEventListener("close", (event) => {
+      if(this.socket === socket && event.code === 1008 && event.reason === "Unauthorized.") {
+        authCloseReceived = true;
+        checkAuthStatus().then((status) => {
+          if(this.socket !== socket) return;
+          this.socket = null;
+          if(status === "unauthorized") window.location.href = "/login";
+        });
+      }
+      this.onClose();
+    });
+
     checkAuthStatus().then((status) => {
-      if(this.socket !== socket) return;
+      if(this.socket !== socket || authCloseReceived) return;
       if(status === "unauthorized") {
         this.close();
         window.location.href = "/login";
@@ -38,15 +51,6 @@ export abstract class WebSocketClient<M extends string> {
 
     this.socket.addEventListener("error", (err) => {
       this.onError(err);
-    });
-
-    const socket = this.socket;
-    socket.addEventListener("close", (event) => {
-      if(this.socket === socket && event.code === 1008 && event.reason === "Unauthorized.") {
-        this.socket = null;
-        window.location.href = "/login";
-      }
-      this.onClose();
     });
   }
 
