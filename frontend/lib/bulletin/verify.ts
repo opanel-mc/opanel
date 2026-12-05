@@ -1,96 +1,96 @@
-import nacl from "tweetnacl";
+import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
+import { z } from "zod";
 import bulletinPubKeyPem from "@/assets/keys/bulletin.pub?raw";
 
-/**
- * Built-in Ed25519 production public key (SPKI PEM) from frontend/assets/keys/bulletin.pub.
- * Never fetch this dynamically from the bulletin server.
- */
 export const BULLETIN_PUBLIC_KEY_PEM = bulletinPubKeyPem;
 
-/**
- * Expected 16-char hex SHA-256 fingerprint of the SPKI DER public key (X-Bulletin-Key-Id).
- */
-export const BULLETIN_KEY_ID = "c4d69c3cab6c4562";
+// Base64url SHA-256 fingerprint of the bundled SPKI DER public key.
+export const BULLETIN_KEY_ID = "CrCWxI1ObUjL2krOWJAZu4kHDHqN8gJjKchsN2t9am0";
 
-export const BULLETIN_ALGORITHM = "ed25519";
+const ML_DSA_65_PUBLIC_KEY_LENGTH = 1952;
 
-const ED25519_PUBLIC_KEY_LENGTH = 32;
-const ED25519_SIGNATURE_LENGTH = 64;
-const ED25519_SPKI_DER_PREFIX = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00] as const;
+// DER SubjectPublicKeyInfo with OID 2.16.840.1.101.3.4.3.18 and no algorithm parameters.
+const ML_DSA_65_SPKI_PREFIX = [
+  0x30, 0x82, 0x07, 0xb2, 0x30, 0x0b, 0x06, 0x09, 0x60, 0x86, 0x48,
+  0x01, 0x65, 0x03, 0x04, 0x03, 0x12, 0x03, 0x82, 0x07, 0xa1, 0x00,
+];
 
-const NaclUint8Array = nacl.randomBytes(0).constructor as Uint8ArrayConstructor;
+const base64url = z.string().regex(/^[A-Za-z0-9_-]+$/);
+const jwsSchema = z.strictObject({
+  protected: base64url,
+  payload: base64url,
+  signature: base64url,
+});
+const protectedHeaderSchema = z.strictObject({
+  alg: z.literal("ML-DSA-65"),
+  kid: z.string(),
+  typ: z.literal("vnd.opanel.bulletin.v2+jws"),
+});
 
-function toNaclBytes(bytes: Uint8Array): Uint8Array {
-  return bytes instanceof NaclUint8Array ? bytes : new NaclUint8Array(bytes);
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+
+function binaryToBytes(binary: string): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(binary.length);
+  for(let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
 }
 
-export function decodeBase64ToBytes(base64: string): Uint8Array | null {
+function decodeBase64url(value: string): Uint8Array<ArrayBuffer> {
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(base64);
+  if(btoa(binary).replace(/=+$/, "") !== base64) {
+    throw new Error("Non-canonical JWS Base64url");
+  }
+  return binaryToBytes(binary);
+}
+
+export function parseMlDsa65PublicKey(publicKey: string): Uint8Array | null {
   try {
-    const normalized = base64.replace(/\s+/g, "");
-    if(normalized.length === 0) return null;
-    const binStr = atob(normalized);
-    const bytes = new NaclUint8Array(binStr.length);
-    for(let i = 0; i < binStr.length; i++) {
-      bytes[i] = binStr.charCodeAt(i);
+    const base64 = publicKey.replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s+/g, "");
+    const bytes = binaryToBytes(atob(base64));
+    if(bytes.length === ML_DSA_65_PUBLIC_KEY_LENGTH) return bytes;
+
+    if(
+      bytes.length === ML_DSA_65_SPKI_PREFIX.length + ML_DSA_65_PUBLIC_KEY_LENGTH
+      && ML_DSA_65_SPKI_PREFIX.every((byte, index) => bytes[index] === byte)
+    ) {
+      return bytes.subarray(ML_DSA_65_SPKI_PREFIX.length);
     }
-    return bytes;
+    return null;
   } catch {
     return null;
   }
 }
 
-/**
- * Parses an Ed25519 public key from either:
- * - SPKI PEM ("-----BEGIN PUBLIC KEY-----...")
- * - Base64-encoded SPKI DER (44 bytes)
- * - Base64-encoded raw Ed25519 public key (32 bytes)
- */
-export function parseEd25519PublicKey(publicKey: string): Uint8Array | null {
-  const stripped = publicKey
-    .replace(/-----BEGIN PUBLIC KEY-----/g, "")
-    .replace(/-----END PUBLIC KEY-----/g, "")
-    .replace(/\s+/g, "");
-
-  const decoded = decodeBase64ToBytes(stripped);
-  if(!decoded) return null;
-
-  if(decoded.length === ED25519_PUBLIC_KEY_LENGTH) {
-    return decoded;
-  }
-
-  if(decoded.length === ED25519_SPKI_DER_PREFIX.length + ED25519_PUBLIC_KEY_LENGTH) {
-    for(let i = 0; i < ED25519_SPKI_DER_PREFIX.length; i++) {
-      if(decoded[i] !== ED25519_SPKI_DER_PREFIX[i]) return null;
-    }
-    return new NaclUint8Array(decoded.subarray(ED25519_SPKI_DER_PREFIX.length));
-  }
-
-  return null;
-}
-
-/**
- * Verifies an Ed25519 detached signature over raw UTF-8 response bytes.
- * Uses pure-JS TweetNaCl so verification works reliably on plain HTTP panels
- * where window.crypto.subtle is unavailable.
- */
-export function verifyBulletinSignature(
-  payloadBytes: Uint8Array,
-  signatureBase64: string,
-  publicKey: string = BULLETIN_PUBLIC_KEY_PEM
-): boolean {
-  const signatureBytes = decodeBase64ToBytes(signatureBase64);
-  if(!signatureBytes || signatureBytes.length !== ED25519_SIGNATURE_LENGTH) {
-    return false;
-  }
-
-  const publicKeyBytes = parseEd25519PublicKey(publicKey);
-  if(!publicKeyBytes) {
-    return false;
-  }
-
+export function verifyBulletinJws(
+  jwsBytes: ArrayBuffer,
+  { publicKey = BULLETIN_PUBLIC_KEY_PEM, expectedKeyId = BULLETIN_KEY_ID }: {
+    publicKey?: string
+    expectedKeyId?: string
+  } = {}
+): Uint8Array<ArrayBuffer> | null {
   try {
-    return nacl.sign.detached.verify(toNaclBytes(payloadBytes), signatureBytes, publicKeyBytes);
+    const envelope = jwsSchema.safeParse(JSON.parse(utf8.decode(jwsBytes)));
+    if(!envelope.success) return null;
+
+    const { protected: protectedField, payload, signature } = envelope.data;
+    const header = protectedHeaderSchema.safeParse(JSON.parse(utf8.decode(decodeBase64url(protectedField))));
+    if(!header.success || header.data.kid !== expectedKeyId) return null;
+
+    const signatureBytes = decodeBase64url(signature);
+    if(signatureBytes.length !== ml_dsa65.lengths.signature) return null;
+
+    const publicKeyBytes = parseMlDsa65PublicKey(publicKey);
+    if(!publicKeyBytes) return null;
+
+    // Verify the original encoded fields, as required by the JWS signing input.
+    const signingInput = new TextEncoder().encode(`${protectedField}.${payload}`);
+    if(!ml_dsa65.verify(signatureBytes, signingInput, publicKeyBytes)) return null;
+
+    return decodeBase64url(payload);
   } catch {
-    return false;
+    return null;
   }
 }
