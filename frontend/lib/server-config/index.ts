@@ -46,6 +46,7 @@ export function getServerPropertiesWikiUrl(language: LanguageCode): string {
   return translations[language]?.wikiUrl ?? enUS.wikiUrl;
 }
 
+/** RHF field names must not contain dots; map such keys before using them as form field names. */
 export function generateFormSchema(properties: ServerProperties) {
   return z.object(Object.fromEntries(
     Object.entries(properties).map(([key, value]) => [

@@ -1,0 +1,71 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sendGetRequest, sendPostRequest } from "@/lib/api";
+import { base64ToString, stringToBase64 } from "@/lib/utils";
+import { ServerSheet } from "./server-sheet";
+
+vi.mock("@/lib/api", () => ({
+  sendGetRequest: vi.fn(),
+  sendPostRequest: vi.fn(),
+  toastError: vi.fn()
+}));
+
+vi.mock("@/hooks/use-restart-alert", () => ({
+  useRestartAlert: () => ({ restartAlert: null, openRestartAlert: vi.fn() })
+}));
+
+const propertiesContent = [
+  "motd=A Minecraft Server",
+  "query.port=25565",
+  "rcon.password=secret",
+  "rcon.port=25575",
+  "server-port=25565"
+].join("\n");
+
+describe("server sheet", () => {
+  afterEach(() => cleanup());
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(sendGetRequest).mockResolvedValue({
+      properties: stringToBase64(propertiesContent)
+    } as never);
+    vi.mocked(sendPostRequest).mockResolvedValue({} as never);
+  });
+
+  it("submits edited values for properties whose keys contain dots", async () => {
+    const user = userEvent.setup();
+    render(
+      <ServerSheet asChild>
+        <button type="button">open properties</button>
+      </ServerSheet>
+    );
+
+    await user.click(screen.getByRole("button", { name: "open properties" }));
+
+    const rconPort = await screen.findByLabelText("rcon.port");
+    expect(rconPort).toHaveValue(25575);
+
+    await user.clear(rconPort);
+    await user.type(rconPort, "25576");
+
+    const rconPassword = screen.getByLabelText("rcon.password");
+    await user.clear(rconPassword);
+    await user.type(rconPassword, "newsecret");
+
+    await user.click(screen.getByRole("button", { name: "[dialog.save]" }));
+
+    await waitFor(() => expect(sendPostRequest).toHaveBeenCalledTimes(1));
+
+    const [route, body] = vi.mocked(sendPostRequest).mock.calls[0];
+    expect(route).toBe("/api/control/properties");
+
+    const submitted = base64ToString(body as string);
+    expect(submitted).toContain("rcon.port=25576");
+    expect(submitted).toContain("rcon.password=newsecret");
+    expect(submitted).toContain("query.port=25565");
+    expect(submitted).not.toContain("rcon.port=25575");
+    expect(submitted).not.toContain("rcon.password=secret");
+  });
+});
