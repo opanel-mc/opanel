@@ -9,7 +9,8 @@ interface Packet<M extends string, D> {
 }
 
 export abstract class WebSocketClient<M extends string> {
-  private authNotice?: string | number;
+  private static authNotice?: string | number;
+  private static authNoticeClients = new Set<WebSocketClient<string>>();
   private socket: WebSocket | null = null;
 
   constructor(route: string) {
@@ -28,15 +29,19 @@ export abstract class WebSocketClient<M extends string> {
           if(status === "unauthorized") {
             window.location.href = "/login";
           } else if(status === "unavailable") {
-            this.authNotice = toast.error($("common.error.server-info"), {
+            WebSocketClient.authNoticeClients.add(this);
+            if(WebSocketClient.authNotice !== undefined) return;
+            const notice = toast.error($("common.error.server-info"), {
               duration: Infinity,
+              dismissible: false,
               action: {
                 label: $("login"),
                 onClick: () => {
-                  if(this.authNotice !== undefined) window.location.href = "/login";
+                  if(WebSocketClient.authNotice === notice) window.location.href = "/login";
                 }
               }
             });
+            WebSocketClient.authNotice = notice;
           }
         });
       }
@@ -94,11 +99,10 @@ export abstract class WebSocketClient<M extends string> {
   }
 
   public close() {
-    if(this.authNotice !== undefined) {
-      toast.dismiss(this.authNotice);
-      this.authNotice = undefined;
+    if(WebSocketClient.authNoticeClients.delete(this) && WebSocketClient.authNoticeClients.size === 0) {
+      toast.dismiss(WebSocketClient.authNotice);
+      WebSocketClient.authNotice = undefined;
     }
-
     if(this.socket) {
       this.socket.close();
       this.socket = null;

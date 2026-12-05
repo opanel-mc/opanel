@@ -62,12 +62,30 @@ it.each([
   expect(checkAuthStatus).toHaveBeenCalledTimes(auth ? 2 : 1);
   expect(toast.error).toHaveBeenCalledTimes(auth === "unavailable" ? 1 : 0);
   if(auth === "unavailable") {
-    expect(toast.error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ duration: Infinity }));
+    expect(toast.error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ duration: Infinity, dismissible: false }));
     const button = vi.mocked(toast.error).mock.calls[0]?.[1]?.action;
     expect(button).toEqual(expect.objectContaining({ onClick: expect.any(Function) }));
+    vi.mocked(checkAuthStatus).mockResolvedValue("unavailable");
+    const otherClient = new Client("/socket/monitor");
+    socket.dispatchEvent(Object.assign(new Event("close"), { code, reason }));
+    await Promise.resolve();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+
     client.close();
+    expect(toast.dismiss).not.toHaveBeenCalled();
+    otherClient.close();
     expect(toast.dismiss).toHaveBeenCalledWith(1);
     if(button && typeof button === "object" && "onClick" in button) button.onClick(new Event("click") as unknown as Parameters<typeof button.onClick>[0]);
     expect(location.href).toBe("/panel");
+
+    vi.mocked(toast.error).mockReturnValueOnce(2);
+    const nextClient = new Client("/socket/terminal");
+    socket.dispatchEvent(Object.assign(new Event("close"), { code, reason }));
+    await Promise.resolve();
+    expect(toast.error).toHaveBeenCalledTimes(2);
+    if(button && typeof button === "object" && "onClick" in button) button.onClick(new Event("click") as unknown as Parameters<typeof button.onClick>[0]);
+    expect(location.href).toBe("/panel");
+    nextClient.close();
+    expect(toast.dismiss).toHaveBeenLastCalledWith(2);
   }
 });
