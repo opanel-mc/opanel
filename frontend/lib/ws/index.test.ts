@@ -10,7 +10,7 @@ vi.mock("../api", () => ({
   wsUrl: "ws://localhost"
 }));
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(() => 1), dismiss: vi.fn() } }));
 
 class Client extends WebSocketClient<never> {
   protected onOpen() {}
@@ -21,6 +21,7 @@ class Client extends WebSocketClient<never> {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.mocked(toast.error).mockClear();
+  vi.mocked(toast.dismiss).mockClear();
   vi.mocked(checkAuthStatus).mockReset();
 });
 
@@ -60,4 +61,13 @@ it.each([
   expect(location.href).toBe(expectedPath);
   expect(checkAuthStatus).toHaveBeenCalledTimes(auth ? 2 : 1);
   expect(toast.error).toHaveBeenCalledTimes(auth === "unavailable" ? 1 : 0);
+  if(auth === "unavailable") {
+    expect(toast.error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ duration: Infinity }));
+    const button = vi.mocked(toast.error).mock.calls[0]?.[1]?.action;
+    expect(button).toEqual(expect.objectContaining({ onClick: expect.any(Function) }));
+    client.close();
+    expect(toast.dismiss).toHaveBeenCalledWith(1);
+    if(button && typeof button === "object" && "onClick" in button) button.onClick(new Event("click") as unknown as Parameters<typeof button.onClick>[0]);
+    expect(location.href).toBe("/panel");
+  }
 });

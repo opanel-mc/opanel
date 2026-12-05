@@ -9,6 +9,7 @@ interface Packet<M extends string, D> {
 }
 
 export abstract class WebSocketClient<M extends string> {
+  private authNotice?: string | number;
   private socket: WebSocket | null = null;
 
   constructor(route: string) {
@@ -27,9 +28,14 @@ export abstract class WebSocketClient<M extends string> {
           if(status === "unauthorized") {
             window.location.href = "/login";
           } else if(status === "unavailable") {
-            toast.error($("common.error.server-info"), {
-              id: "websocket-auth-unavailable",
-              action: { label: $("login"), onClick: () => { window.location.href = "/login"; } }
+            this.authNotice = toast.error($("common.error.server-info"), {
+              duration: Infinity,
+              action: {
+                label: $("login"),
+                onClick: () => {
+                  if(this.authNotice !== undefined) window.location.href = "/login";
+                }
+              }
             });
           }
         });
@@ -88,6 +94,11 @@ export abstract class WebSocketClient<M extends string> {
   }
 
   public close() {
+    if(this.authNotice !== undefined) {
+      toast.dismiss(this.authNotice);
+      this.authNotice = undefined;
+    }
+
     if(this.socket) {
       this.socket.close();
       this.socket = null;
