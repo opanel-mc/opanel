@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { toast } from "sonner";
 import { afterEach, expect, it, vi } from "vitest";
 import { checkAuthStatus } from "../api";
 import { WebSocketClient } from ".";
@@ -9,6 +10,8 @@ vi.mock("../api", () => ({
   wsUrl: "ws://localhost"
 }));
 
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+
 class Client extends WebSocketClient<never> {
   protected onOpen() {}
   protected onError() {}
@@ -17,6 +20,7 @@ class Client extends WebSocketClient<never> {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.mocked(toast.error).mockClear();
   vi.mocked(checkAuthStatus).mockReset();
 });
 
@@ -39,7 +43,10 @@ it.each([
     }
   });
 
-  vi.mocked(checkAuthStatus).mockResolvedValueOnce("unavailable");
+  let resolveInitialCheck = (_status: "unauthorized") => {};
+  vi.mocked(checkAuthStatus).mockReturnValueOnce(new Promise((resolve) => {
+    resolveInitialCheck = resolve;
+  }));
   if(auth) vi.mocked(checkAuthStatus).mockResolvedValueOnce(auth as Awaited<ReturnType<typeof checkAuthStatus>>);
   const client = new Client("/socket/terminal");
   await Promise.resolve();
@@ -48,7 +55,9 @@ it.each([
   if(disposed) client.close();
 
   socket.dispatchEvent(Object.assign(new Event("close"), { code, reason }));
+  if(auth) resolveInitialCheck("unauthorized");
   await Promise.resolve();
   expect(location.href).toBe(expectedPath);
   expect(checkAuthStatus).toHaveBeenCalledTimes(auth ? 2 : 1);
+  expect(toast.error).toHaveBeenCalledTimes(auth === "unavailable" ? 1 : 0);
 });

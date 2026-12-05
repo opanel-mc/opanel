@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { $ } from "../i18n";
 import { checkAuthStatus, wsUrl } from "../api";
 
 type MessageType<M extends string> = M | "connect" | "error";
@@ -23,7 +24,14 @@ export abstract class WebSocketClient<M extends string> {
         checkAuthStatus().then((status) => {
           if(this.socket !== socket) return;
           this.socket = null;
-          if(status === "unauthorized") window.location.href = "/login";
+          if(status === "unauthorized") {
+            window.location.href = "/login";
+          } else if(status === "unavailable") {
+            toast.error($("common.error.server-info"), {
+              id: "websocket-auth-unavailable",
+              action: { label: $("login"), onClick: () => { window.location.href = "/login"; } }
+            });
+          }
         });
       }
       this.onClose();
