@@ -475,6 +475,7 @@
   "map.fetch-enabled.error": "지도 기능 상태를 가져오지 못했습니다",
   "map.toggle.enable.error": "지도 기능 활성화 실패",
   "map.toggle.disable.error": "지도 기능 비활성화 실패",
+  "map.unavailable": "지도 데이터가 아직 준비되지 않았습니다. 나중에 새로고침해 주세요.",
   "map.origin": "원점으로 이동",
   "map.settings.title": "지도 설정",
   "map.settings.description": "지도 표시 옵션을 조정합니다.",

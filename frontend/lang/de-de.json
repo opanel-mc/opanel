@@ -475,6 +475,7 @@
   "map.fetch-enabled.error": "Status der Kartenfunktion konnte nicht abgerufen werden",
   "map.toggle.enable.error": "Aktivierung der Kartenfunktion fehlgeschlagen",
   "map.toggle.disable.error": "Deaktivierung der Kartenfunktion fehlgeschlagen",
+  "map.unavailable": "Kartendaten sind noch nicht bereit. Bitte später aktualisieren.",
   "map.origin": "Zum Ursprung",
   "map.settings.title": "Karteneinstellungen",
   "map.settings.description": "Passen Sie hier die Anzeigeoptionen der Karte an.",
