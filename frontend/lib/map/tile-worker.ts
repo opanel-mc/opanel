@@ -44,9 +44,9 @@ class TileWorker {
   private cacheGeneration = 0;
   // Flushed tile coordinates waiting for an in-flight download to release them
   private readonly pendingTilesToReload = new Map<string, [number, number]>();
-  // Pending index requests; reloads completed meanwhile may be re-queued in case the
-  // refresh applies a snapshot that omits them and clears the cache
-  private indexInFlight = 0;
+  // Whether the latest index request is still in flight; reloads completed meanwhile
+  // may be re-queued in case the refresh applies a snapshot that omits them and clears the cache
+  private latestIndexLoading = false;
   private settings!: RenderSettings;
 
   private readonly tileCache = new Map<string, ImageBitmap>();
@@ -174,7 +174,7 @@ class TileWorker {
    */
   private async reloadAvailableTiles(revalidate = false): Promise<boolean> {
     const requestId = ++this.indexRequestId;
-    this.indexInFlight++;
+    this.latestIndexLoading = true;
     try {
       const tiles = await fetchAvailableTiles(this.saveName, revalidate);
       if(requestId !== this.indexRequestId) return false;
@@ -188,11 +188,8 @@ class TileWorker {
 
       return true;
     } finally {
-      this.indexInFlight--;
-      if(requestId !== this.indexRequestId && this.indexInFlight === 0) {
-        // A superseded index request settled last; reloads queued while it was
-        // pending still need to run once no index request is pending
-        this.reloadPendingTiles();
+      if(requestId === this.indexRequestId) {
+        this.latestIndexLoading = false;
       }
     }
   }
@@ -274,7 +271,7 @@ class TileWorker {
         // can precede the server-side render; retry by coordinate as a best effort
         this.forceLoadTiles(tileCoords);
       }
-      if(generation === this.cacheGeneration && this.indexInFlight > 0) {
+      if(generation === this.cacheGeneration && this.latestIndexLoading) {
         // The pending index snapshot may omit this chunk and the refresh will clear
         // the cache, so keep the coordinates queued for a reload afterwards
         for(let i = 0; i < pendingKeys.length; i++) {
@@ -296,7 +293,7 @@ class TileWorker {
   /** Retry flushed coordinates once the downloads blocking them have finished. */
   private reloadPendingTiles() {
     if(this.pendingTilesToReload.size === 0) return;
-    if(this.indexInFlight > 0) return;
+    if(this.latestIndexLoading) return;
 
     const coords: [number, number][] = [];
     for(const [key, coord] of this.pendingTilesToReload) {
