@@ -8,6 +8,8 @@ import time
 
 
 DEFAULT_RETRY_DELAY_SECONDS = 60
+CANCELLATION_SIGNALS = (signal.SIGINT, signal.SIGTERM)
+CANCELLATION_GRACE_SECONDS = 5
 
 
 def retry_delay_seconds():
@@ -27,7 +29,36 @@ def retry_delay_seconds():
 
 
 def run_gradle(command):
-    status = subprocess.run(command).returncode
+    cancellation = None
+
+    def record_cancellation(signum, _frame):
+        nonlocal cancellation
+        if cancellation is None:
+            cancellation = signum
+
+    previous_handlers = {signum: signal.signal(signum, record_cancellation) for signum in CANCELLATION_SIGNALS}
+    try:
+        with subprocess.Popen(command) as process:
+            status = None
+            # Check for cancellation outside the signal handler, including signals received during launch.
+            while status is None and cancellation is None:
+                try:
+                    status = process.wait(timeout=0.25)
+                except subprocess.TimeoutExpired:
+                    continue
+
+            if status is None:
+                process.send_signal(signal.SIGTERM if os.name == "nt" else cancellation)
+                try:
+                    process.wait(timeout=CANCELLATION_GRACE_SECONDS)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+    finally:
+        for signum, handler in previous_handlers.items():
+            signal.signal(signum, handler)
+
+    if cancellation is not None:
+        return 128 + cancellation
     # Represent a signal the same way whether Gradle or its wrapper received it.
     return 128 - status if status < 0 else status
 
@@ -55,6 +86,6 @@ def exit_on_cancel(signum, _frame):
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGINT, exit_on_cancel)
-    signal.signal(signal.SIGTERM, exit_on_cancel)
+    for signum in CANCELLATION_SIGNALS:
+        signal.signal(signum, exit_on_cancel)
     sys.exit(build(sys.argv[1:]))
