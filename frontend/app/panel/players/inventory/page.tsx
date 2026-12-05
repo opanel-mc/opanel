@@ -6,6 +6,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Backpack } from "lucide-react";
+import { VersionLoadError } from "@/components/version-load-error";
 import { SubPage } from "../../sub-page";
 import { InventoryContent } from "./inventory-content";
 import { ItemExplorer } from "./item-explorer";
@@ -148,7 +149,7 @@ export default function Inventory() {
     return <></>;
   }
 
-  if(!versionCtx || !textures) return <></>;
+  if(!versionCtx || !textures) return <VersionLoadError />;
 
   return (
     <SubPage

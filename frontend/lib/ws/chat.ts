@@ -1,0 +1,30 @@
+import { WebSocketClient } from ".";
+
+export interface ChatMessage {
+  id: number
+  time: number
+  name: string
+  uuid?: string
+  text: string
+}
+
+export interface ChatInit {
+  playerCapturePaused: boolean
+  messageLimit: number
+  messages: ChatMessage[]
+}
+
+export interface ChatSendResult {
+  requestId: number
+  status: "sent" | "unsynced" | "invalid" | "rate" | "failed"
+}
+
+export class ChatClient extends WebSocketClient<"init" | "message" | "send" | "send-result"> {
+  constructor(private readonly disconnected: () => void) {
+    super("/socket/chat");
+  }
+
+  protected onOpen() {}
+  protected onClose() { this.disconnected(); }
+  protected onError() { this.disconnected(); }
+}

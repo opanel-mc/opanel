@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.opanel.neoforge_helper.mixin",
+  "mixins": ["NeoChatMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

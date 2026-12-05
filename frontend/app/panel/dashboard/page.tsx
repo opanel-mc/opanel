@@ -3,7 +3,7 @@
 import type { APIResponse, InfoResponse } from "@/lib/types";
 import { useContext, useEffect, useRef, useState } from "react";
 import { Gauge, RotateCw, TriangleAlert } from "lucide-react";
-import { InfoContext, MonitorContext, VersionContext } from "@/contexts/api-context";
+import { InfoContext, MonitorContext, VersionContext, VersionRetryContext } from "@/contexts/api-context";
 import { sendGetRequest, toastError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { InfoCard } from "./info-card";
@@ -37,6 +37,8 @@ function CardSkeleton({ className }: { className?: string }) {
 
 export default function Dashboard() {
   const versionCtx = useContext(VersionContext);
+  const retryVersion = useContext(VersionRetryContext);
+  const versionFailed = retryVersion !== undefined;
   const monitorDataList = useMonitor(50);
   const [info, setInfo] = useState<APIResponse<InfoResponse>>();
   const [isError, setError] = useState(false);
@@ -62,11 +64,11 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    if(info && monitorDataList && versionCtx && !doneRef.current) {
+    if(!doneRef.current && (versionFailed || (info && monitorDataList && versionCtx))) {
       doneRef.current = true;
       emitter.emit("loading-done");
     }
-  }, [info, monitorDataList, versionCtx]);
+  }, [info, monitorDataList, versionCtx, versionFailed]);
 
   return (
     <SubPage
@@ -86,7 +88,12 @@ export default function Dashboard() {
                 {
                   info && versionCtx
                   ? <InfoCard className="row-start-1 col-span-2"/>
-                  : <CardSkeleton className="row-start-1 col-span-2 min-lg:min-h-36 min-lg:max-h-36 min-h-52"/>
+                  : retryVersion ? (
+                    <div className="flex items-center gap-2">
+                      <p role="alert" className="text-muted-foreground">{$("common.error.server-info")}</p>
+                      <Button variant="outline" size="sm" onClick={retryVersion}>{$("common.retry")}</Button>
+                    </div>
+                  ) : <CardSkeleton className="row-start-1 col-span-2 min-lg:min-h-36 min-lg:max-h-36 min-h-52"/>
                 }
 
                 {/* Center */}

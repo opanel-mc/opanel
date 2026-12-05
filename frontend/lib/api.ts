@@ -137,12 +137,12 @@ export async function uploadFile(route: string, file: File, onProgress?: (progre
   })).data as APIResponse<never>;
 }
 
-export async function checkAuth(): Promise<boolean> {
+export async function checkAuthStatus(): Promise<"authenticated" | "unauthorized" | "unavailable"> {
   try {
-    await sendPostRequest("/api/auth/check");
-    return true;
-  } catch (e: any) {
-    return false;
+    await axios.post(apiUrl + "/api/auth/check", undefined, { withCredentials: true, timeout: 5000 });
+    return "authenticated";
+  } catch (error) {
+    return axios.isAxiosError(error) && error.response?.status === 401 ? "unauthorized" : "unavailable";
   }
 }
 

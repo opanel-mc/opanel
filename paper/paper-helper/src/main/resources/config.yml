@@ -13,6 +13,13 @@ monitorHistoryQuarterHourRetentionDays: 90
 monitorHistoryHourlyRetentionDays: 365
 serverRestartDelay: 10
 cookieSecure: false
+# For HTTPS chat through a reverse proxy, preserve the public Host, including any custom port.
+# Without trusted proxy headers, TLS offload also requires the browser to send Sec-Fetch-Site: same-origin.
+# If the proxy rewrites Host or the browser omits this header, enable proxyHeaders behind a trusted proxy
+# that overwrites X-Forwarded-Host and X-Forwarded-Proto.
+# Strip incoming X-Forwarded-Port and set it only if needed to match the public port.
+# Restrict direct access to OPanel so only the trusted proxy can reach it.
+# Strip incoming X-Forwarded-For and X-Real-IP and set them only from verified client IPs.
 proxyHeaders: false
 oidcEnabled: false
 oidcDiscoveryUrl: ""

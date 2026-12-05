@@ -5,6 +5,7 @@ import type { PropsWithChildren } from "react";
 import { useContext, useEffect, useState } from "react";
 import { Activity } from "lucide-react";
 import { $ } from "@/lib/i18n";
+import { VersionLoadError } from "@/components/version-load-error";
 import { SubPage } from "../sub-page";
 import { InfoContext, MonitorContext, VersionContext } from "@/contexts/api-context";
 import { useMonitor } from "@/hooks/use-monitor";
@@ -53,7 +54,7 @@ export default function Monitor() {
     emitter.on("refresh-data", () => fetchServerInfo());
   }, []);
 
-  if(!versionCtx) return <></>;
+  if(!versionCtx) return <VersionLoadError />;
 
   return (
     <SubPage

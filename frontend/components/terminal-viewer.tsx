@@ -11,6 +11,7 @@ import {
   type ConsoleLogLevel,
 } from "@/lib/ws/terminal";
 import { parseTextToANSI, secSign } from "@/lib/formatting-codes/text";
+import { matchesSearch } from "@/lib/message-search";
 
 const MAX_LOG_LINES = getSettings("terminal.max-log-lines");
 const STOP_SCROLLING_TIME = 5000;
@@ -119,7 +120,7 @@ export function TerminalViewer({
   client: TerminalClient | null
   simple?: boolean
   levels?: ConsoleLogLevel[]
-  filter?: RegExp | string
+  filter?: RegExp | string | null
   filterCaseSensitive?: boolean
   className?: string
 }) {
@@ -245,14 +246,7 @@ export function TerminalViewer({
       ref={terminalRef}>
       {
         logs
-          .filter(({ line }) => (
-            !filter
-            || (filter instanceof RegExp && filter.test(line))
-            || (typeof filter === "string" && (
-              filterCaseSensitive && line.includes(filter)
-              || !filterCaseSensitive && line.toLowerCase().includes(filter.toLowerCase())
-            ))
-          ))
+          .filter(({ line }) => !filter || matchesSearch(line, filter, filterCaseSensitive))
           .map((log) => (
             <Log
               {...log}

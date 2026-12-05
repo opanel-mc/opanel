@@ -14,7 +14,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Button } from "@/components/ui/button";
 import { emitter } from "@/lib/emitter";
 import { sendGetRequest, toastError, uploadFile } from "@/lib/api";
-import { VersionContext } from "@/contexts/api-context";
+import { VersionContext, VersionRetryContext } from "@/contexts/api-context";
 import { DataTable } from "@/components/data-table";
 import { disabledPluginColumns, enabledPluginColumns } from "./columns";
 import { base64ToString, cn } from "@/lib/utils";
@@ -69,6 +69,8 @@ export default function Plugins() {
   type TabValueType = SettingsStorageType["state.plugins.tab"];
 
   const versionCtx = useContext(VersionContext);
+  const retryVersion = useContext(VersionRetryContext);
+  const versionFailed = retryVersion !== undefined;
   const [plugins, setPlugins] = useState<Plugin[]>([]);
   const [folderPath, setFolderPath] = useState("");
   const [currentTab, setCurrentTab] = useState<TabValueType>(getSettings("state.plugins.tab"));
@@ -165,6 +167,10 @@ export default function Plugins() {
   };
 
   useEffect(() => {
+    if(versionFailed) emitter.emit("loading-done");
+  }, [versionFailed]);
+
+  useEffect(() => {
     fetchPluginList();
 
     emitter.on("refresh-data", () => fetchPluginList());
@@ -209,6 +215,12 @@ export default function Plugins() {
         if(e.dataTransfer.files.length === 0) return;
         handleUpload(e.dataTransfer.files[0]);
       }}>
+      {retryVersion && (
+        <div className="flex items-center gap-2">
+          <p role="alert" className="text-muted-foreground">{$("common.error.server-info")}</p>
+          <Button variant="outline" size="sm" onClick={retryVersion}>{$("common.retry")}</Button>
+        </div>
+      )}
       {/* Drag and Drop Area */}
       <div className={cn("absolute top-0 left-0 right-0 bottom-0 z-50 flex flex-col justify-center items-center gap-4 bg-background/90 pointer-events-none", uploadVisible ? "" : "hidden")}>
         <div

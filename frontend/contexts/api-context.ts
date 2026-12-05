@@ -8,6 +8,7 @@ function getAPIContext<R>() {
 }
 
 export const VersionContext = getAPIContext<VersionResponse>();
+export const VersionRetryContext = React.createContext<(() => void) | undefined>(undefined);
 export const InfoContext = getAPIContext<InfoResponse>();
 
 export const ExtensionsContext = React.createContext<ExtensionPage[]>([]);
