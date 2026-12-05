@@ -39,12 +39,12 @@ import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 import { useRestartAlert } from "@/hooks/use-restart-alert";
 
-// RHF strips quotes/brackets from field paths and treats dots as nesting, so
-// encode the original key into a collision-free name without path-significant
-// characters
-const fieldNameOf = (key: string) => encodeURIComponent(key)
+// RHF strips quotes/brackets from field paths and treats dots as nesting, so turn
+// the original key into an injective name without path-significant characters.
+// The constant prefix also keeps the empty key from becoming an empty (falsy) path.
+const fieldNameOf = (key: string) => `k:${encodeURIComponent(key)
   .replaceAll(".", "%2E")
-  .replaceAll("'", "%27");
+  .replaceAll("'", "%27")}`;
 
 export function ServerSheet({
   children,
@@ -59,7 +59,6 @@ export function ServerSheet({
   const [hasChanged, setChanged] = useState<boolean>(false);
   const propertiesMap = useMemo(() => objectToMap(properties), [properties]);
   const fieldEntries = useMemo(() => Array.from(propertiesMap.entries()), [propertiesMap]);
-  // RHF treats dots in field names as nested paths, so use dot-free internal names
   const formValues = useMemo(
     () => Object.fromEntries(fieldEntries.map(([key, value]) => [fieldNameOf(key), value])),
     [fieldEntries]
