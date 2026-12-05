@@ -7,7 +7,7 @@ export async function fetchAvailableTiles(saveName: string, revalidate = false):
       `/api/map/${encodeURIComponent(saveName)}${revalidate ? `?t=${Date.now()}` : ""}`,
       true,
       // A hung index request would keep the worker's reload queue blocked forever
-      AbortSignal.timeout(10_000)
+      10_000
     );
     return tiles;
   } catch {

@@ -16,7 +16,7 @@ describe("fetchAvailableTiles", () => {
     vi.mocked(sendGetRequest).mockResolvedValue({ tiles: [[1, 2]] } as never);
 
     await expect(fetchAvailableTiles("world")).resolves.toEqual([[1, 2]]);
-    expect(sendGetRequest).toHaveBeenCalledWith("/api/map/world", true, expect.any(AbortSignal));
+    expect(sendGetRequest).toHaveBeenCalledWith("/api/map/world", true, 10_000);
   });
 
   it("appends a timestamp when revalidating", async () => {
@@ -26,7 +26,7 @@ describe("fetchAvailableTiles", () => {
     expect(sendGetRequest).toHaveBeenCalledWith(
       expect.stringMatching(/^\/api\/map\/world\?t=\d+$/),
       true,
-      expect.any(AbortSignal)
+      10_000
     );
   });
 
