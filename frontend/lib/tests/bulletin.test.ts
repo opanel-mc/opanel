@@ -1,10 +1,10 @@
+import { createHash } from "node:crypto";
+import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import axios from "axios";
-import nacl from "tweetnacl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type BulletinItem,
   type BulletinPayload,
-  BULLETIN_PUBLIC_KEY_PEM,
   checkBulletins,
   fetchVerifiedBulletinPayload,
   getBulletinBaseUrl,
@@ -13,23 +13,26 @@ import {
   isSafeBulletinUrl,
   markBulletinDismissed,
   normalizeOPanelVersion,
-  parseEd25519PublicKey,
   resetBulletinCheckState,
   resolveBulletinContent,
   resolveBulletinLocale,
   sortBulletinsByPriority,
-  verifyBulletinSignature,
 } from "../bulletin";
 import { getBulletinStorage } from "../bulletin/storage";
+import { BULLETIN_KEY_ID, BULLETIN_PUBLIC_KEY_PEM, parseMlDsa65PublicKey, verifyBulletinJws } from "../bulletin/verify";
 
-const NaclUint8Array = nacl.randomBytes(0).constructor as Uint8ArrayConstructor;
+const keyPair = ml_dsa65.keygen(new Uint8Array(32));
+const verificationOptions = {
+  publicKey: Buffer.from(keyPair.publicKey).toString("base64"),
+  expectedKeyId: "test-key-id",
+};
 
 function isBulletinDismissed(readKey: string): boolean {
   return getBulletinStorage().dismissedKeys.includes(readKey);
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
-  return Buffer.from(bytes).toString("base64");
+function encodeJws(jws: unknown): ArrayBuffer {
+  return Uint8Array.from(Buffer.from(JSON.stringify(jws))).buffer;
 }
 
 function createBulletinItem(overrides?: Partial<BulletinItem>): BulletinItem {
@@ -68,12 +71,9 @@ function createBulletinItem(overrides?: Partial<BulletinItem>): BulletinItem {
 
 function createSignedFixture(
   bulletins: BulletinItem[] = [createBulletinItem()],
-  payloadOverrides?: Partial<BulletinPayload>
+  payloadOverrides?: Partial<BulletinPayload>,
+  headerOverrides?: Record<string, unknown>
 ) {
-  const keyPair = nacl.sign.keyPair();
-  const publicKeyBase64 = bytesToBase64(keyPair.publicKey);
-  const keyId = "testkeyid1234567";
-
   const payload: BulletinPayload = {
     schemaVersion: 1,
     revision: "abc1234",
@@ -83,19 +83,22 @@ function createSignedFixture(
     ...payloadOverrides,
   };
 
-  const rawText = JSON.stringify(payload);
-  const rawBytes = new TextEncoder().encode(rawText);
-  const naclBytes = new NaclUint8Array(rawBytes);
-  const signature = bytesToBase64(nacl.sign.detached(naclBytes, keyPair.secretKey));
+  const header = {
+    typ: "vnd.opanel.bulletin.v2+jws",
+    kid: verificationOptions.expectedKeyId,
+    alg: "ML-DSA-65",
+    ...headerOverrides,
+  };
+  const protectedField = Buffer.from(JSON.stringify(header, null, 2)).toString("base64url");
+  const encodedPayload = Buffer.from(JSON.stringify(payload, null, 2)).toString("base64url");
+  const signingInput = new TextEncoder().encode(`${protectedField}.${encodedPayload}`);
+  const signature = ml_dsa65.sign(signingInput, keyPair.secretKey, { extraEntropy: false });
+  const jws = { protected: protectedField, payload: encodedPayload, signature: Buffer.from(signature).toString("base64url") };
 
   return {
-    keyPair,
-    publicKeyBase64,
-    keyId,
     payload,
-    rawText,
-    rawBytes,
-    signature,
+    jws,
+    response: { data: encodeJws(jws) },
   };
 }
 
@@ -109,29 +112,35 @@ describe("lib/bulletin", () => {
   });
 
   it("parses bundled SPKI PEM public key from frontend/assets/keys", () => {
-    const parsed = parseEd25519PublicKey(BULLETIN_PUBLIC_KEY_PEM);
-    expect(parsed).not.toBeNull();
-    expect(parsed?.length).toBe(32);
-    expect(bytesToBase64(parsed!)).toBe("qH7BrkiKTLCBMvs6ORij7eFe3a6ZVDENmd1X/ggNQjg=");
+    const der = Buffer.from(BULLETIN_PUBLIC_KEY_PEM.replace(/-----[^\n]+-----|\s+/g, ""), "base64");
+    expect(createHash("sha256").update(der).digest("base64url")).toBe(BULLETIN_KEY_ID);
+    expect(parseMlDsa65PublicKey(BULLETIN_PUBLIC_KEY_PEM)?.length).toBe(1952);
+
+    der[16] = 0x11; // ML-DSA-44 OID
+    expect(parseMlDsa65PublicKey(der.toString("base64"))).toBeNull();
   });
 
-  it("verifies valid Ed25519 signatures and rejects tampered or malformed inputs", () => {
-    const { rawBytes, signature, publicKeyBase64 } = createSignedFixture();
+  it("verifies the original JWS fields and rejects tampered or malformed inputs", () => {
+    const { jws, response } = createSignedFixture();
+    const data = verifyBulletinJws(response.data, verificationOptions);
+    expect(Buffer.from(data!).toString("base64url")).toBe(jws.payload);
 
-    expect(verifyBulletinSignature(rawBytes, signature, publicKeyBase64)).toBe(true);
+    const tampered = { ...jws, payload: Buffer.from("{}").toString("base64url") };
+    expect(verifyBulletinJws(encodeJws(tampered), verificationOptions)).toBeNull();
 
-    const tampered = new Uint8Array(rawBytes);
-    tampered[0] ^= 0xff;
-    expect(verifyBulletinSignature(tampered, signature, publicKeyBase64)).toBe(false);
+    const otherKey = ml_dsa65.keygen(new Uint8Array(32).fill(1)).publicKey;
+    expect(verifyBulletinJws(response.data, {
+      ...verificationOptions,
+      publicKey: Buffer.from(otherKey).toString("base64"),
+    })).toBeNull();
 
-    const otherKey = bytesToBase64(nacl.sign.keyPair().publicKey);
-    expect(verifyBulletinSignature(rawBytes, signature, otherKey)).toBe(false);
-    expect(verifyBulletinSignature(rawBytes, "not-valid-base64!!!", publicKeyBase64)).toBe(false);
-    expect(verifyBulletinSignature(rawBytes, bytesToBase64(new Uint8Array(10)), publicKeyBase64)).toBe(false);
+    for(const signature of ["not-valid-base64!!!", "AA", `${jws.signature}=`]) {
+      expect(verifyBulletinJws(encodeJws({ ...jws, signature }), verificationOptions)).toBeNull();
+    }
   });
 
   it("resolves base URL, locale fallback, version normalization, and safe URLs", () => {
-    expect(getBulletinBaseUrl()).toBe("https://data.opanel.cn/v1");
+    expect(getBulletinBaseUrl()).toBe("https://data.opanel.cn/v2");
 
     expect(resolveBulletinLocale("zh-cn")).toBe("zh-cn");
     expect(resolveBulletinLocale("zh-tw")).toBe("zh-cn");
@@ -211,18 +220,8 @@ describe("lib/bulletin", () => {
       },
     });
     const validFixture = createSignedFixture([validArrayItem]);
-    vi.spyOn(axios, "get").mockResolvedValueOnce({
-      data: validFixture.rawBytes.buffer,
-      headers: {
-        "x-bulletin-signature": validFixture.signature,
-        "x-bulletin-key-id": validFixture.keyId,
-      },
-    } as any);
-
-    const validResult = await fetchVerifiedBulletinPayload({
-      publicKey: validFixture.publicKeyBase64,
-      expectedKeyId: validFixture.keyId,
-    });
+    const getSpy = vi.spyOn(axios, "get").mockResolvedValueOnce(validFixture.response);
+    const validResult = await fetchVerifiedBulletinPayload(verificationOptions);
     expect(validResult).toEqual(validFixture.payload);
 
     // Reject array containing only whitespace lines
@@ -239,18 +238,8 @@ describe("lib/bulletin", () => {
       },
     });
     const invalidFixture = createSignedFixture([blankArrayItem]);
-    vi.spyOn(axios, "get").mockResolvedValueOnce({
-      data: invalidFixture.rawBytes.buffer,
-      headers: {
-        "x-bulletin-signature": invalidFixture.signature,
-        "x-bulletin-key-id": invalidFixture.keyId,
-      },
-    } as any);
-
-    const invalidResult = await fetchVerifiedBulletinPayload({
-      publicKey: invalidFixture.publicKeyBase64,
-      expectedKeyId: invalidFixture.keyId,
-    });
+    getSpy.mockResolvedValueOnce(invalidFixture.response);
+    const invalidResult = await fetchVerifiedBulletinPayload(verificationOptions);
     expect(invalidResult).toBeNull();
   });
 
@@ -291,73 +280,63 @@ describe("lib/bulletin", () => {
     expect(isBulletinActive(invalidRangeBulletin, { now: insideMs, currentVersion: "2.2.0" })).toBe(false);
   });
 
-  it("fetches and verifies payload from X-Bulletin-Signature header", async () => {
-    const { rawBytes, signature, publicKeyBase64, keyId, payload } = createSignedFixture();
-    const getSpy = vi.spyOn(axios, "get").mockResolvedValue({
-      data: rawBytes.buffer,
-      headers: {
-        "content-type": "application/json",
-        "x-bulletin-signature": signature,
-        "x-bulletin-key-id": keyId,
-        "x-bulletin-algorithm": "ed25519",
-      },
-    } as any);
-
-    const result = await fetchVerifiedBulletinPayload({
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
-    });
+  it("fetches the v2 JWS and verifies the embedded signature in a single request", async () => {
+    const { response, payload } = createSignedFixture();
+    const getSpy = vi.spyOn(axios, "get").mockResolvedValue(response);
+    const result = await fetchVerifiedBulletinPayload(verificationOptions);
 
     expect(result).toEqual(payload);
     expect(getSpy).toHaveBeenCalledTimes(1);
-    expect(getSpy.mock.calls[0]?.[0]).toBe("https://data.opanel.cn/v1/bulletin.json");
+    expect(getSpy.mock.calls[0]?.[0]).toBe("https://data.opanel.cn/v2/bulletin.json");
   });
 
-  it("falls back to /v1/bulletin.json.sig when signature header is stripped", async () => {
-    const { rawBytes, signature, publicKeyBase64, keyId, payload } = createSignedFixture();
-    const getSpy = vi.spyOn(axios, "get").mockImplementation(async (url: string) => {
-      if(url.endsWith(".sig")) {
-        return {
-          data: {
-            algorithm: "ed25519",
-            keyId,
-            signature,
-          },
-          headers: {},
-        } as any;
-      }
-      return {
-        data: rawBytes.buffer,
-        headers: {},
-      } as any;
-    });
+  it.each([
+    { alg: "EdDSA" },
+    { kid: "wrong-key-id" },
+    { typ: "unexpected-type" },
+    { crit: ["unexpected"] },
+  ])("rejects a signed JWS with an unsupported protected header %o", async (header) => {
+    const { response } = createSignedFixture(undefined, undefined, header);
+    vi.spyOn(axios, "get").mockResolvedValue(response);
 
-    const result = await fetchVerifiedBulletinPayload({
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
-    });
-
-    expect(result).toEqual(payload);
-    expect(getSpy).toHaveBeenCalledTimes(2);
-    expect(getSpy.mock.calls[1]?.[0]).toBe("https://data.opanel.cn/v1/bulletin.json.sig");
+    expect(await fetchVerifiedBulletinPayload(verificationOptions)).toBeNull();
   });
 
-  it("silently returns null when signature or keyId fails verification", async () => {
-    const { rawBytes, signature, publicKeyBase64, keyId } = createSignedFixture();
-    vi.spyOn(axios, "get").mockResolvedValue({
-      data: rawBytes.buffer,
-      headers: {
-        "x-bulletin-signature": signature,
-        "x-bulletin-key-id": "wrong-key-id",
-      },
-    } as any);
+  it("rejects a legacy bulletin response in a single request", async () => {
+    const { payload } = createSignedFixture();
+    const getSpy = vi.spyOn(axios, "get").mockResolvedValue({ data: encodeJws(payload) });
 
-    const result = await fetchVerifiedBulletinPayload({
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
+    expect(await fetchVerifiedBulletinPayload(verificationOptions)).toBeNull();
+    expect(getSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes legacy cached payloads and keeps their dismissal history", async () => {
+    const dismissed = createBulletinItem();
+    const fresh = createBulletinItem({ id: "fresh-bulletin" });
+    const legacy = createBulletinItem({ id: "legacy-bulletin", policy: "always" });
+    const { response, payload } = createSignedFixture([dismissed, fresh]);
+    const now = Date.parse("2026-11-27T12:00:00+08:00");
+    const dismissedKey = getBulletinReadKey(dismissed);
+    window.localStorage.setItem("opanel.bulletin", JSON.stringify({
+      baseUrl: getBulletinBaseUrl(),
+      lastCheckedAt: now,
+      pollIntervalSec: payload.pollIntervalSec,
+      dismissedKeys: [dismissedKey],
+      cachedPayload: { ...payload, updatedAt: "2026-11-28T00:00:00.000Z", bulletins: [legacy] },
+    }));
+    const getSpy = vi.spyOn(axios, "get").mockResolvedValue(response);
+
+    const result = await checkBulletins({
+      now,
+      currentVersion: "2.2.5",
+      locale: "zh-cn",
+      ...verificationOptions,
     });
 
-    expect(result).toBeNull();
+    expect(result.map((bulletin) => bulletin.id)).toEqual([fresh.id]);
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(isBulletinDismissed(dismissedKey)).toBe(true);
+    expect(getBulletinStorage().keyId).toBe(verificationOptions.expectedKeyId);
   });
 
   it("enforces always, once, and fetched display policies across cache hits and refreshes", async () => {
@@ -380,26 +359,19 @@ describe("lib/bulletin", () => {
       display: "toast",
     });
 
-    const { rawBytes, signature, publicKeyBase64, keyId } = createSignedFixture(
+    const { response } = createSignedFixture(
       [alwaysModal, onceModal, fetchedToast],
       { pollIntervalSec: 3600 }
     );
     const now = Date.parse("2026-11-27T12:00:00+08:00");
-    const getSpy = vi.spyOn(axios, "get").mockResolvedValue({
-      data: rawBytes.buffer,
-      headers: {
-        "x-bulletin-signature": signature,
-        "x-bulletin-key-id": keyId,
-      },
-    } as any);
+    const getSpy = vi.spyOn(axios, "get").mockResolvedValue(response);
 
     // 1. Fresh fetch: always + unread once + fetched are all returned
     const initial = await checkBulletins({
       now,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
+      ...verificationOptions,
     });
     expect(initial.map((b) => b.id)).toEqual(["always-modal", "once-modal", "fetched-toast"]);
     expect(getSpy).toHaveBeenCalledTimes(1);
@@ -413,8 +385,7 @@ describe("lib/bulletin", () => {
       now: now + 60_000,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
+      ...verificationOptions,
     });
     expect(cachedHit.map((b) => b.id)).toEqual(["always-modal"]);
     expect(getSpy).toHaveBeenCalledTimes(1);
@@ -424,8 +395,7 @@ describe("lib/bulletin", () => {
       now: now + 3600_000,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
+      ...verificationOptions,
     });
     expect(refreshed.map((b) => b.id)).toEqual(["always-modal", "fetched-toast"]);
     expect(getSpy).toHaveBeenCalledTimes(2);
@@ -453,28 +423,21 @@ describe("lib/bulletin", () => {
       target: { versions: "<1.5.0" },
     });
 
-    const { rawBytes, signature, publicKeyBase64, keyId } = createSignedFixture([
+    const { response } = createSignedFixture([
       lowModal,
       toastNotice,
       unmatchedVersion,
       highModal,
     ]);
     const now = Date.parse("2026-11-27T12:00:00+08:00");
-    const getSpy = vi.spyOn(axios, "get").mockResolvedValue({
-      data: rawBytes.buffer,
-      headers: {
-        "x-bulletin-signature": signature,
-        "x-bulletin-key-id": keyId,
-      },
-    } as any);
+    const getSpy = vi.spyOn(axios, "get").mockResolvedValue(response);
 
     // First fetch hits network and returns active items sorted by priority desc
     const first = await checkBulletins({
       now,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
+      ...verificationOptions,
     });
     expect(first.map((b) => b.id)).toEqual(["high-modal", "mid-toast", "low-modal"]);
     expect(getSpy).toHaveBeenCalledTimes(1);
@@ -484,8 +447,7 @@ describe("lib/bulletin", () => {
       now: now + 60_000,
       currentVersion: "2.2.5",
       locale: "en-us",
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
+      ...verificationOptions,
     });
     expect(second.map((b) => b.id)).toEqual(["high-modal", "mid-toast", "low-modal"]);
     expect(second[0]?.title).toBe("English Title");
@@ -497,8 +459,7 @@ describe("lib/bulletin", () => {
       now: now + 61_000,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
+      ...verificationOptions,
     });
     expect(getSpy).toHaveBeenCalledTimes(2);
 
@@ -513,8 +474,7 @@ describe("lib/bulletin", () => {
       now: now + 120_000,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
+      ...verificationOptions,
     });
     expect(afterDismiss.map((b) => b.id)).toEqual(["mid-toast", "low-modal"]);
     expect(getSpy).toHaveBeenCalledTimes(3);
@@ -526,23 +486,16 @@ describe("lib/bulletin", () => {
       revision: 1,
       policy: "once",
     });
-    const { rawBytes, signature, publicKeyBase64, keyId } = createSignedFixture([longLived]);
+    const { response } = createSignedFixture([longLived]);
     const now = Date.parse("2026-11-27T12:00:00+08:00");
-    vi.spyOn(axios, "get").mockResolvedValue({
-      data: rawBytes.buffer,
-      headers: {
-        "x-bulletin-signature": signature,
-        "x-bulletin-key-id": keyId,
-      },
-    } as any);
+    vi.spyOn(axios, "get").mockResolvedValue(response);
 
     // Fetch & cache payload containing the long-lived bulletin, then dismiss it
     const initial = await checkBulletins({
       now,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
+      ...verificationOptions,
     });
     expect(initial.map((b) => b.id)).toEqual(["long-lived-once"]);
 
@@ -567,8 +520,7 @@ describe("lib/bulletin", () => {
       now: now + 60_000,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: publicKeyBase64,
-      expectedKeyId: keyId,
+      ...verificationOptions,
     });
     expect(nextCheck).toEqual([]);
   });
@@ -589,41 +541,27 @@ describe("lib/bulletin", () => {
     const now = Date.parse("2026-11-27T12:00:00+08:00");
 
     const getSpy = vi.spyOn(axios, "get");
-    getSpy.mockResolvedValueOnce({
-      data: activeFixture.rawBytes.buffer,
-      headers: {
-        "x-bulletin-signature": activeFixture.signature,
-        "x-bulletin-key-id": activeFixture.keyId,
-      },
-    } as any);
+    getSpy.mockResolvedValueOnce(activeFixture.response);
 
     await checkBulletins({
       now,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: activeFixture.publicKeyBase64,
-      expectedKeyId: activeFixture.keyId,
+      ...verificationOptions,
     });
 
     const recentKey = getBulletinReadKey(recentOnce);
     markBulletinDismissed(recentKey);
 
     // Server temporarily withdraws the bulletin; pruning must drop old-1:1, NOT recent-once:1
-    getSpy.mockResolvedValueOnce({
-      data: withdrawnFixture.rawBytes.buffer,
-      headers: {
-        "x-bulletin-signature": withdrawnFixture.signature,
-        "x-bulletin-key-id": withdrawnFixture.keyId,
-      },
-    } as any);
+    getSpy.mockResolvedValueOnce(withdrawnFixture.response);
 
     await checkBulletins({
       force: true,
       now: now + 60_000,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: withdrawnFixture.publicKeyBase64,
-      expectedKeyId: withdrawnFixture.keyId,
+      ...verificationOptions,
     });
 
     expect(isBulletinDismissed(recentKey)).toBe(true);
@@ -632,21 +570,14 @@ describe("lib/bulletin", () => {
     expect(isBulletinDismissed("old-50:1")).toBe(true);
 
     // Server republishes the same revision; user must not see it again
-    getSpy.mockResolvedValueOnce({
-      data: activeFixture.rawBytes.buffer,
-      headers: {
-        "x-bulletin-signature": activeFixture.signature,
-        "x-bulletin-key-id": activeFixture.keyId,
-      },
-    } as any);
+    getSpy.mockResolvedValueOnce(activeFixture.response);
 
     const republished = await checkBulletins({
       force: true,
       now: now + 120_000,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: activeFixture.publicKeyBase64,
-      expectedKeyId: activeFixture.keyId,
+      ...verificationOptions,
     });
     expect(republished).toEqual([]);
   });
@@ -668,47 +599,33 @@ describe("lib/bulletin", () => {
     const tEarly = Date.parse("2026-11-27T12:00:00+08:00");
     const tLate = tEarly + 500;
 
-    let resolveEarly!: (value: any) => void;
-    const earlyPromise = new Promise((resolve) => {
+    let resolveEarly!: (value: typeof staleFixture.response) => void;
+    const earlyPromise = new Promise<typeof staleFixture.response>((resolve) => {
       resolveEarly = resolve;
     });
 
     const getSpy = vi.spyOn(axios, "get");
     getSpy
-      .mockImplementationOnce(() => earlyPromise as any)
-      .mockResolvedValueOnce({
-        data: newerEmptyFixture.rawBytes.buffer,
-        headers: {
-          "x-bulletin-signature": newerEmptyFixture.signature,
-          "x-bulletin-key-id": newerEmptyFixture.keyId,
-        },
-      } as any);
+      .mockImplementationOnce(() => earlyPromise)
+      .mockResolvedValueOnce(newerEmptyFixture.response);
 
     // Tab A starts first (stale updatedAt), Tab B resolves first with newer empty list
     const earlyCheck = checkBulletins({
       now: tEarly,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: staleFixture.publicKeyBase64,
-      expectedKeyId: staleFixture.keyId,
+      ...verificationOptions,
     });
     const lateResult = await checkBulletins({
       now: tLate,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: newerEmptyFixture.publicKeyBase64,
-      expectedKeyId: newerEmptyFixture.keyId,
+      ...verificationOptions,
     });
     expect(lateResult).toEqual([]);
 
     // Tab A's stale response arrives late and must neither overwrite cache nor return the withdrawn bulletin
-    resolveEarly({
-      data: staleFixture.rawBytes.buffer,
-      headers: {
-        "x-bulletin-signature": staleFixture.signature,
-        "x-bulletin-key-id": staleFixture.keyId,
-      },
-    });
+    resolveEarly(staleFixture.response);
     const earlyResult = await earlyCheck;
     expect(earlyResult).toEqual([]);
 
@@ -717,8 +634,7 @@ describe("lib/bulletin", () => {
       now: tLate + 10_000,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: newerEmptyFixture.publicKeyBase64,
-      expectedKeyId: newerEmptyFixture.keyId,
+      ...verificationOptions,
     });
     expect(cachedResult).toEqual([]);
     expect(getSpy).toHaveBeenCalledTimes(2);
@@ -739,27 +655,14 @@ describe("lib/bulletin", () => {
 
     const getSpy = vi.spyOn(axios, "get");
     getSpy
-      .mockResolvedValueOnce({
-        data: oldFixture.rawBytes.buffer,
-        headers: {
-          "x-bulletin-signature": oldFixture.signature,
-          "x-bulletin-key-id": oldFixture.keyId,
-        },
-      } as any)
-      .mockResolvedValueOnce({
-        data: withdrawnFixture.rawBytes.buffer,
-        headers: {
-          "x-bulletin-signature": withdrawnFixture.signature,
-          "x-bulletin-key-id": withdrawnFixture.keyId,
-        },
-      } as any);
+      .mockResolvedValueOnce(oldFixture.response)
+      .mockResolvedValueOnce(withdrawnFixture.response);
 
     const first = await checkBulletins({
       now: tInitial,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: oldFixture.publicKeyBase64,
-      expectedKeyId: oldFixture.keyId,
+      ...verificationOptions,
     });
     expect(first.map((b) => b.id)).toEqual(["old-bulletin"]);
 
@@ -768,8 +671,7 @@ describe("lib/bulletin", () => {
       now: tRolledBack,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: withdrawnFixture.publicKeyBase64,
-      expectedKeyId: withdrawnFixture.keyId,
+      ...verificationOptions,
     });
     expect(afterRollback).toEqual([]);
     expect(getSpy).toHaveBeenCalledTimes(2);
@@ -779,8 +681,7 @@ describe("lib/bulletin", () => {
       now: tRolledBack + 60_000,
       currentVersion: "2.2.5",
       locale: "zh-cn",
-      publicKey: withdrawnFixture.publicKeyBase64,
-      expectedKeyId: withdrawnFixture.keyId,
+      ...verificationOptions,
     });
     expect(cachedAfterRollback).toEqual([]);
     expect(getSpy).toHaveBeenCalledTimes(2);
@@ -807,20 +708,13 @@ describe("lib/bulletin", () => {
     const fixture = createSignedFixture(manyOnceBulletins);
     const now = Date.parse("2026-11-27T12:00:00+08:00");
 
-    vi.spyOn(axios, "get").mockResolvedValue({
-      data: fixture.rawBytes.buffer,
-      headers: {
-        "x-bulletin-signature": fixture.signature,
-        "x-bulletin-key-id": fixture.keyId,
-      },
-    } as any);
+    vi.spyOn(axios, "get").mockResolvedValue(fixture.response);
 
     // Seed cache first
     await checkBulletins({
       now,
       currentVersion: "2.2.5",
-      publicKey: fixture.publicKeyBase64,
-      expectedKeyId: fixture.keyId,
+      ...verificationOptions,
     });
 
     const getItemSpy = vi.spyOn(Storage.prototype, "getItem");
@@ -829,8 +723,7 @@ describe("lib/bulletin", () => {
     const cachedResult = await checkBulletins({
       now: now + 60_000,
       currentVersion: "2.2.5",
-      publicKey: fixture.publicKeyBase64,
-      expectedKeyId: fixture.keyId,
+      ...verificationOptions,
     });
 
     expect(cachedResult).toHaveLength(20);

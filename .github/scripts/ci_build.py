@@ -1,98 +1,91 @@
-# Retry the Gradle build once if a dependency download fails with a transient network error.
+# Retry a failed Gradle build once on the same CI runner.
 
 import os
-import random
-import re
+import signal
 import subprocess
 import sys
 import time
-from email.utils import parsedate_to_datetime
-from math import ceil
-from urllib.parse import urlsplit
 
 
-def transient_cause(lines):
-    """Identify the failed repository request in a Gradle 'What went wrong' section."""
-    first_cause = None
-    for index, line in enumerate(lines):
-        if re.match(r"\s*> Could not find \S", line):
-            return None
-        request = re.search(r"Could not (?:GET|HEAD) '(https?://[^']+)'\.?", line)
-        if not request:
-            continue
-        detail = line[request.end():]
-        indent = len(line) - len(line.lstrip())
-        for cause in lines[index + 1:]:
-            if not cause.startswith(" " * (indent + 1)):
-                break
-            detail += "\n" + cause
-        status = re.search(r"Received status code (\d{3})\b", detail)
-        if status:
-            if status[1] not in ("429", "502", "503", "504"):
-                return None
-            reason = f"HTTP {status[1]}"
-        else:
-            connection = re.search(r"\b(?:Connection reset|(?:Read|Connect|Connection) timed out)\b", detail, re.I)
-            if not connection:
-                return None
-            reason = connection[0]
-        if first_cause is None:
-            first_cause = f"{reason} from {urlsplit(request[1]).hostname}"
-    return first_cause
+DEFAULT_RETRY_DELAY_SECONDS = 60
+CANCELLATION_SIGNALS = (signal.SIGINT, signal.SIGTERM)
+CANCELLATION_GRACE_SECONDS = 5
 
 
-def retry_delay(report):
-    delay = random.randint(30, 90)
-    for value in re.findall(r"\bRetry-After:[ \t]*([^\r\n)]+)", report, re.I):
-        value = value.strip()
-        try:
-            if value.isdigit():
-                seconds = int(value)
-            else:
-                seconds = ceil(parsedate_to_datetime(value).timestamp() - time.time())
-        except (ValueError, OverflowError, TypeError):
-            continue
-        delay = max(delay, seconds)
-    return delay
+def retry_delay_seconds():
+    value = os.getenv("GRADLE_RETRY_DELAY_SECONDS", "").strip()
+    if not value:
+        return DEFAULT_RETRY_DELAY_SECONDS
+
+    try:
+        delay = int(value)
+        if delay >= 0:
+            return delay
+    except ValueError:
+        pass
+
+    print(f"GRADLE_RETRY_DELAY_SECONDS must be a non-negative integer. Using {DEFAULT_RETRY_DELAY_SECONDS}s.", flush=True)
+    return DEFAULT_RETRY_DELAY_SECONDS
+
+
+def run_gradle(command):
+    cancellation = None
+
+    def record_cancellation(signum, _frame):
+        nonlocal cancellation
+        if cancellation is None:
+            cancellation = signum
+
+    previous_handlers = {signum: signal.signal(signum, record_cancellation) for signum in CANCELLATION_SIGNALS}
+    try:
+        with subprocess.Popen(command) as process:
+            status = None
+            # Check for cancellation outside the signal handler, including signals received during launch.
+            while status is None and cancellation is None:
+                try:
+                    status = process.wait(timeout=0.25)
+                except subprocess.TimeoutExpired:
+                    continue
+
+            if status is None:
+                process.send_signal(signal.SIGTERM if os.name == "nt" else cancellation)
+                try:
+                    process.wait(timeout=CANCELLATION_GRACE_SECONDS)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+    finally:
+        for signum, handler in previous_handlers.items():
+            signal.signal(signum, handler)
+
+    if cancellation is not None:
+        return 128 + cancellation
+    # Represent a signal the same way whether Gradle or its wrapper received it.
+    return 128 - status if status < 0 else status
 
 
 def build(command):
-    sections = []
-    in_failure = False
-    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          encoding="utf-8", errors="replace") as process:
-        for line in process.stdout:
-            print(line, end="", flush=True)
-            if line.startswith("* "):
-                in_failure = line.rstrip() == "* What went wrong:"
-                if in_failure:
-                    sections.append([])
-            elif in_failure:
-                sections[-1].append(line)
-    if process.returncode <= 0:
-        return process.returncode
+    status = run_gradle(command)
+    if status in (0, 128 + signal.SIGINT, 128 + signal.SIGTERM):
+        return status
 
-    causes = [transient_cause(section) for section in sections]
-    if not causes or not all(causes):
-        return process.returncode
-    delay = retry_delay("".join(line for section in sections for line in section))
-    # Leave long rate limits to a later run instead of retrying before Retry-After.
-    if delay > 300:
-        print(f"Repository requested a {delay}s wait. Skipping the build retry.", flush=True)
-        return process.returncode
-
-    cause = causes[0]
-    print(f"Retrying Gradle once in {delay}s after {cause}.", flush=True)
+    delay = retry_delay_seconds()
+    print(f"Gradle exited with code {status}. Retrying once in {delay}s.", flush=True)
     time.sleep(delay)
-    result = subprocess.run(command).returncode
+    status = run_gradle(command)
+
     if summary := os.getenv("GITHUB_STEP_SUMMARY"):
-        outcome = "failed again" if result else "recovered"
+        target = os.environ["BUILD_TARGET"]
+        outcome = "recovered" if status == 0 else f"exited with code {status}"
         with open(summary, "a", encoding="utf-8") as output:
-            target = os.environ["BUILD_TARGET"]
-            print(f"- `{target}` {outcome} on retry after {cause} (waited {delay}s).", file=output)
-    return result
+            print(f"- `{target}` {outcome} on retry (waited {delay}s).", file=output)
+    return status
+
+
+def exit_on_cancel(signum, _frame):
+    sys.exit(128 + signum)
 
 
 if __name__ == "__main__":
-    status = build(sys.argv[1:])
-    sys.exit(128 - status if status < 0 else status)
+    for signum in CANCELLATION_SIGNALS:
+        signal.signal(signum, exit_on_cancel)
+    sys.exit(build(sys.argv[1:]))

@@ -19,6 +19,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import java.util.zip.ZipException;
@@ -82,40 +83,25 @@ public class SavesController extends BaseController {
         Path zipPath = OPanel.TMP_DIR_PATH.resolve(UUID.randomUUID() +".zip");
 
         try {
-            /*
-             * Paper separates nether and the end dimension from the save folder,
-             * so we need to put them together when processing the save files
-             */
+            Map<Path, Path> dimensionDirectories = new HashMap<>();
             if(server.getServerType().isPaperSeries() && save instanceof PaperDimensionFeature feat) {
-                Path netherDim = Paths.get("").resolve(saveName +"_nether").resolve(feat.getNetherPath());
-                Path theEndDim = Paths.get("").resolve(saveName +"_the_end").resolve(feat.getTheEndPath());
-                if(Files.exists(netherDim)) Utils.copyDirectoryRecursively(netherDim, savePath.resolve(feat.getNetherPath()));
-                if(Files.exists(theEndDim)) Utils.copyDirectoryRecursively(theEndDim, savePath.resolve(feat.getTheEndPath()));
+                Path nether = feat.getNetherPath();
+                Path theEnd = feat.getTheEndPath();
+                Path externalNether = savePath.resolveSibling(saveName +"_nether").resolve(nether);
+                Path externalEnd = savePath.resolveSibling(saveName +"_the_end").resolve(theEnd);
+                
+                if(!Files.notExists(externalNether)) dimensionDirectories.put(nether, externalNether);
+                if(!Files.notExists(externalEnd)) dimensionDirectories.put(theEnd, externalEnd);
             }
 
-            ZipUtility.zip(savePath, zipPath);
-
-            final String downloadId = downloadController.registerPath(zipPath, () -> {
-                Files.delete(zipPath);
-
-                // Finally, don't forget to delete the DIM-1 and DIM1 folders manually copied by us
-                if(server.getServerType().isPaperSeries() && save instanceof PaperDimensionFeature feat) {
-                    if(Files.exists(savePath.resolve(feat.getNetherPath()))) Utils.deleteDirectoryRecursively(savePath.resolve(feat.getNetherPath()));
-                    if(Files.exists(savePath.resolve(feat.getTheEndPath()))) Utils.deleteDirectoryRecursively(savePath.resolve(feat.getTheEndPath()));
-                }
-            });
+            ZipUtility.zip(savePath, zipPath, dimensionDirectories);
+            final String downloadId = downloadController.registerPath(zipPath, () -> Files.deleteIfExists(zipPath));
 
             HashMap<String, Object> obj = new HashMap<>();
             obj.put("download", downloadId);
             sendResponse(ctx, obj);
         } catch (Exception e) {
-            // Delete the files if some exceptions are thrown
-            if(Files.exists(zipPath)) Files.delete(zipPath);
-            if(server.getServerType().isPaperSeries() && save instanceof PaperDimensionFeature feat) {
-                if(Files.exists(savePath.resolve(feat.getNetherPath()))) Utils.deleteDirectoryRecursively(savePath.resolve(feat.getNetherPath()));
-                if(Files.exists(savePath.resolve(feat.getTheEndPath()))) Utils.deleteDirectoryRecursively(savePath.resolve(feat.getTheEndPath()));
-            }
-
+            Files.deleteIfExists(zipPath);
             e.printStackTrace();
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }

@@ -17,4 +17,4 @@ export const serverType = platformIdToServerType(
 /**
  * Default base URL of OPanel bulletin service
  */
-export const defaultBulletinBaseUrl = "https://data.opanel.cn/v1";
+export const defaultBulletinBaseUrl = "https://data.opanel.cn/v2";

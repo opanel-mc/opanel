@@ -50,12 +50,6 @@ export const bulletinPayloadSchema = z.object({
   bulletins: z.array(bulletinItemSchema).max(50),
 });
 
-export const bulletinSignatureEnvelopeSchema = z.object({
-  algorithm: z.literal("ed25519"),
-  keyId: z.string().min(1),
-  signature: z.string().min(1),
-});
-
 export type BulletinAction = z.infer<typeof bulletinActionSchema>;
 export type BulletinContent = z.infer<typeof bulletinContentSchema>;
 export type BulletinLocaleContent = z.infer<typeof bulletinLocaleContentSchema>;
@@ -64,7 +58,6 @@ export type BulletinLevel = z.infer<typeof bulletinLevelSchema>;
 export type BulletinDisplay = z.infer<typeof bulletinDisplaySchema>;
 export type BulletinItem = z.infer<typeof bulletinItemSchema>;
 export type BulletinPayload = z.infer<typeof bulletinPayloadSchema>;
-export type BulletinSignatureEnvelope = z.infer<typeof bulletinSignatureEnvelopeSchema>;
 export type BulletinLocale = "zh-cn" | "en-us";
 
 export interface ResolvedBulletin {

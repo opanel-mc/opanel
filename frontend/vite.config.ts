@@ -14,9 +14,8 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [texturesPlugin(resolveTextureVersions(env, production)), vinext()],
     ssr: {
-      // semver and tweetnacl are CommonJS. Keeping them external avoids Vite's dev SSR
-      // module runner applying an incompatible CommonJS transform to their internals.
-      external: ["semver", "tweetnacl"],
+      // Avoid Vite's dev SSR module runner applying an incompatible CommonJS transform to semver.
+      external: ["semver"],
     },
     build: {
       rolldownOptions: {
