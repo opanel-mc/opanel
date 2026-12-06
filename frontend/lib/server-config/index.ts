@@ -46,6 +46,7 @@ export function getServerPropertiesWikiUrl(language: LanguageCode): string {
   return translations[language]?.wikiUrl ?? enUS.wikiUrl;
 }
 
+/** Callers must pass RHF-safe field names without path-significant characters (see `fieldNameOf` in server-sheet.tsx). */
 export function generateFormSchema(properties: ServerProperties) {
   return z.object(Object.fromEntries(
     Object.entries(properties).map(([key, value]) => [

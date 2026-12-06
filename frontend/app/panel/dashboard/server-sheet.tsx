@@ -39,6 +39,13 @@ import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 import { useRestartAlert } from "@/hooks/use-restart-alert";
 
+// RHF strips quotes/brackets from field paths and treats dots as nesting, so turn
+// the original key into an injective name without path-significant characters.
+// The constant prefix also keeps the empty key from becoming an empty (falsy) path.
+const fieldNameOf = (key: string) => `k:${encodeURIComponent(key)
+  .replaceAll(".", "%2E")
+  .replaceAll("'", "%27")}`;
+
 export function ServerSheet({
   children,
   asChild
@@ -50,12 +57,16 @@ export function ServerSheet({
   const serverPropertiesPresets = useMemo(() => getServerPropertiesPresets(language), [language]);
   const [properties, setProperties] = useState<ServerProperties>({});
   const [hasChanged, setChanged] = useState<boolean>(false);
-  const propertiesMap = useMemo(() => objectToMap(properties), [properties]);
-  const formSchema = useMemo(() => generateFormSchema(properties), [properties]);
+  const fieldEntries = useMemo(() => Array.from(objectToMap(properties).entries()), [properties]);
+  const formValues = useMemo(
+    () => Object.fromEntries(fieldEntries.map(([key, value]) => [fieldNameOf(key), value])),
+    [fieldEntries]
+  );
+  const formSchema = useMemo(() => generateFormSchema(formValues), [formValues]);
   const formId = useId();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    values: properties
+    values: formValues
   });
 
   const fetchConfigFile = async () => {
@@ -84,16 +95,16 @@ export function ServerSheet({
   };
 
   const handleSubmit = async (data: z.infer<typeof formSchema>) => {
-    // Transform object to properties string
+    // Map the dot-free form field names back to the original property keys
     let rawProperties = "";
-    for(const key in data) {
-      const value = data[key];
+    fieldEntries.forEach(([key]) => {
+      const value = data[fieldNameOf(key)];
       if(typeof value === "string") {
         rawProperties += `${key}=${value.replaceAll("\n", "\\n")}\n`;
       } else {
         rawProperties += `${key}=${value}\n`;
       }
-    }
+    });
 
     try {
       await sendPostRequest(`/api/control/properties`, stringToBase64(rawProperties));
@@ -125,7 +136,8 @@ export function ServerSheet({
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-col overflow-y-auto o-scrollbar">
-            {Array.from(propertiesMap).map(([key, value]) => {
+            {fieldEntries.map(([key, value]) => {
+              const name = fieldNameOf(key);
               const preset = serverPropertiesPresets.find(({ id }) => id === key);
 
               if(key === "motd") {
@@ -136,7 +148,7 @@ export function ServerSheet({
                 <Controller
                   defaultValue={value}
                   control={form.control}
-                  name={key}
+                  name={name}
                   render={({ field, fieldState }) => (
                     <Field orientation="horizontal" data-invalid={fieldState.invalid} className="w-auto mx-1 p-4 gap-4 flex-wrap">
                       <FieldContent>
