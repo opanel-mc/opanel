@@ -57,8 +57,7 @@ export function ServerSheet({
   const serverPropertiesPresets = useMemo(() => getServerPropertiesPresets(language), [language]);
   const [properties, setProperties] = useState<ServerProperties>({});
   const [hasChanged, setChanged] = useState<boolean>(false);
-  const propertiesMap = useMemo(() => objectToMap(properties), [properties]);
-  const fieldEntries = useMemo(() => Array.from(propertiesMap.entries()), [propertiesMap]);
+  const fieldEntries = useMemo(() => Array.from(objectToMap(properties).entries()), [properties]);
   const formValues = useMemo(
     () => Object.fromEntries(fieldEntries.map(([key, value]) => [fieldNameOf(key), value])),
     [fieldEntries]
