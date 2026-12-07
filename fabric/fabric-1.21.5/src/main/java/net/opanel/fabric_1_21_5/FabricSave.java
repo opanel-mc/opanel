@@ -20,18 +20,16 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 public class FabricSave extends BaseFabricSave implements OPanelSave {
+    private NbtCompound rootNbt;
     private NbtCompound nbt;
 
     public FabricSave(MinecraftServer server, Path path) {
         super(server, path);
 
         try {
-            Optional<NbtCompound> optionalNbt = NbtIo.readCompressed(savePath.resolve("level.dat"), NbtSizeTracker.ofUnlimitedBytes())
-                    .get("Data").asCompound();
-            if(optionalNbt.isEmpty()) {
-                throw new IOException("Cannot find a valid level.dat");
-            }
-            nbt = optionalNbt.get();
+            rootNbt = NbtIo.readCompressed(savePath.resolve("level.dat"), NbtSizeTracker.ofUnlimitedBytes());
+            nbt = rootNbt.getCompound("Data")
+                    .orElseThrow(() -> new IOException("Cannot find a valid level.dat"));
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -39,9 +37,7 @@ public class FabricSave extends BaseFabricSave implements OPanelSave {
 
     @Override
     protected void saveNbt() throws IOException {
-        NbtCompound dataNbt = new NbtCompound();
-        dataNbt.put("Data", nbt);
-        NbtIo.writeCompressed(dataNbt, savePath.resolve("level.dat"));
+        NbtIo.writeCompressed(rootNbt, savePath.resolve("level.dat"));
     }
 
     @Override

@@ -1,7 +1,6 @@
 package net.opanel.paper_helper;
 
 import de.tr7zw.changeme.nbtapi.NBT;
-import de.tr7zw.changeme.nbtapi.handler.NBTHandlers;
 import de.tr7zw.changeme.nbtapi.iface.ReadWriteNBT;
 import net.opanel.common.OPanelDifficulty;
 import net.opanel.common.OPanelGameMode;
@@ -27,6 +26,7 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
     protected final TaskRunner runner;
     protected final Server server;
     protected final Path savePath;
+    private ReadWriteNBT rootNbt;
     protected ReadWriteNBT nbt;
 
     public BasePaperSave(JavaPlugin plugin, Server server, Path path) {
@@ -35,16 +35,15 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
         this.server = server;
         savePath = path;
         try {
-            nbt = NBT.readFile(savePath.resolve("level.dat").toFile()).getCompound("Data");
+            rootNbt = NBT.readFile(savePath.resolve("level.dat").toFile());
+            nbt = rootNbt.getCompound("Data");
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
 
     protected void saveNbt() throws IOException {
-        ReadWriteNBT dataNbt = NBT.createNBTObject();
-        dataNbt.set("Data", nbt, NBTHandlers.STORE_READWRITE_TAG);
-        NBT.writeFile(savePath.resolve("level.dat").toFile(), dataNbt);
+        NBT.writeFile(savePath.resolve("level.dat").toFile(), rootNbt);
     }
 
     protected World getCurrentWorld() {

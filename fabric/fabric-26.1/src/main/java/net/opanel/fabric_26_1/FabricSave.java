@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 public class FabricSave extends BaseFabricSave implements OPanelSave {
+    private CompoundTag rootNbt;
     private CompoundTag nbt;
     private CompoundTag difficultySettingsNbt;
 
@@ -31,12 +32,9 @@ public class FabricSave extends BaseFabricSave implements OPanelSave {
         super(server, path);
 
         try {
-            Optional<CompoundTag> optionalNbt = NbtIo.readCompressed(savePath.resolve("level.dat"), NbtAccounter.unlimitedHeap())
-                    .get("Data").asCompound();
-            if(optionalNbt.isEmpty()) {
-                throw new IOException("Cannot find a valid level.dat");
-            }
-            nbt = optionalNbt.get();
+            rootNbt = NbtIo.readCompressed(savePath.resolve("level.dat"), NbtAccounter.unlimitedHeap());
+            nbt = rootNbt.getCompound("Data")
+                    .orElseThrow(() -> new IOException("Cannot find a valid level.dat"));
 
             Optional<CompoundTag> optionalDifficultySettingsNbt = nbt.getCompound("difficulty_settings");
             if(optionalDifficultySettingsNbt.isEmpty()) {
@@ -50,9 +48,7 @@ public class FabricSave extends BaseFabricSave implements OPanelSave {
 
     @Override
     protected void saveNbt() throws IOException {
-        CompoundTag dataNbt = new CompoundTag();
-        dataNbt.put("Data", nbt);
-        NbtIo.writeCompressed(dataNbt, savePath.resolve("level.dat"));
+        NbtIo.writeCompressed(rootNbt, savePath.resolve("level.dat"));
     }
 
     @Override
