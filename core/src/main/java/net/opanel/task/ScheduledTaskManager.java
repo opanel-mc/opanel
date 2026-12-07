@@ -87,20 +87,21 @@ public class ScheduledTaskManager {
             OPanelServer server = plugin.getServer();
             if(server == null) return;
 
+            List<String> commands;
             readLock.lock();
             try {
-                // Prevent an already-started callback from executing
-                // after its future reference was replaced or removed
+                // Only the current schedule can take a command snapshot.
                 if(taskFutureRefs.get(task.getId()) != futureRef) return;
 
-                if(task.isEnabled()) {
-                    List<String> commands = new ArrayList<>(task.getCommands());
-
-                    TaskCommandExecutor.execute(server, commands);
-                }
+                commands = task.isEnabled() ? new ArrayList<>(task.getCommands()) : null;
             } finally {
                 readLock.unlock();
             }
+
+            if(commands != null) {
+                TaskCommandExecutor.execute(server, commands);
+            }
+            if(Thread.currentThread().isInterrupted()) return;
 
             ZonedDateTime rescheduleAfter = ZonedDateTime.now();
             // Prevent an early callback or clock rollback from scheduling the same occurrence again.

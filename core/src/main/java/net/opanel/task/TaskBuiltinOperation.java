@@ -23,8 +23,8 @@ public enum TaskBuiltinOperation {
         }
         try {
             Thread.sleep(ms);
-        } catch (Exception e) {
-            //
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }),
     RESTART_SERVER("restart", (args, server) -> {

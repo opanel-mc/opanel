@@ -13,14 +13,20 @@ public class TaskCommandExecutor {
     }
 
     public static void execute(OPanelServer server, TaskCommand.Root commandRoot) throws TaskExecutionFailureException {
+        Thread thread = Thread.currentThread();
+        if(thread.isInterrupted()) return;
+
         TaskBuiltinVariableInjector variableInjector = new TaskBuiltinVariableInjector(server);
         List<TaskCommand.Node<?>> nodes = commandRoot.getValue();
 //        Map<String, Integer> gotoSignMap = commandRoot.getGotoSignMap();
 
         for(int i = 0; i < nodes.size(); i++) {
+            if(thread.isInterrupted()) return;
+
             TaskCommand.Node<?> node = nodes.get(i);
             if(node instanceof TaskCommand.Loop loopNode) {
                 for(int j = 0; j < loopNode.getLoopTimes(); j++) {
+                    if(thread.isInterrupted()) return;
                     execute(server, loopNode.getValue());
                 }
             }
