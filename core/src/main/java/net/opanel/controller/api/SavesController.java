@@ -13,9 +13,8 @@ import net.opanel.controller.BaseController;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -108,6 +107,7 @@ public class SavesController extends BaseController {
     };
 
     public Handler uploadSave = ctx -> {
+        Path stagingPath = null;
         try {
             UploadedFile file = ctx.uploadedFile("file");
             if(file == null || file.size() <= 0) {
@@ -131,19 +131,21 @@ public class SavesController extends BaseController {
                 return;
             }
 
-            final Path targetPath = Paths.get("").resolve(saveName);
-            if(Files.exists(targetPath)) {
+            final Path targetPath = Path.of(saveName).toAbsolutePath();
+            if(Files.exists(targetPath, LinkOption.NOFOLLOW_LINKS)) {
                 sendResponse(ctx, HttpStatus.CONFLICT, "Save name conflict.");
                 return;
             }
 
             // Copy to tmp dir
-            final Path filePath = OPanel.TMP_DIR_PATH.resolve(fileName);
+            stagingPath = Files.createTempDirectory(OPanel.TMP_DIR_PATH.toAbsolutePath(), "save-upload-");
+            final Path filePath = stagingPath.resolve("upload.zip");
+            final Path extractedPath = stagingPath.resolve("extracted");
             try(InputStream is = file.content()) {
-                Files.copy(is, filePath, StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(is, filePath);
             }
             // Unzip
-            ZipUtility.unzip(filePath, targetPath);
+            ZipUtility.unzip(filePath, extractedPath);
             // Delete zip file
             Files.delete(filePath);
 
@@ -156,30 +158,38 @@ public class SavesController extends BaseController {
              * However, if the fucking user upload something we didn't expect,
              * then just ignore it as if nothing wrong happened.
              */
-            if(!Files.exists(targetPath.resolve("level.dat"))) {
-                Path folderInside = targetPath.resolve(targetPath.getFileName()).toAbsolutePath();
-                if(!Files.exists(folderInside)) {
-                    Utils.deleteDirectoryRecursively(targetPath);
+            if(!Files.isRegularFile(extractedPath.resolve("level.dat"))) {
+                Path wrappedSave = extractedPath.resolve(saveName);
+
+                // Check if the uploaded folder is a valid save
+                // If not, delete the uploaded folder in finally
+                if(!Files.isRegularFile(wrappedSave.resolve("level.dat"))) {
                     sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid save file.");
                     return;
                 }
-                try(Stream<Path> stream = Files.list(folderInside)) {
-                    stream.forEach(path -> {
-                        try {
-                            Utils.copyDirectoryRecursively(path, targetPath.resolve(path.getFileName()));
-                        } catch (IOException e) {
-                            e.printStackTrace();
-                        }
-                    });
+
+                // Move the wrapper aside before promoting children that may have the same name.
+                Path wrappedPath = Files.move(wrappedSave, stagingPath.resolve("wrapped"));
+                List<Path> children;
+                try(Stream<Path> stream = Files.list(wrappedPath)) {
+                    children = stream.toList();
                 }
-                Utils.deleteDirectoryRecursively(folderInside);
+                for(Path child : children) {
+                    Path destination = extractedPath.resolve(child.getFileName());
+                    if(Files.exists(destination)) {
+                        Utils.copyDirectoryRecursively(child, destination);
+                    } else {
+                        Files.move(child, destination);
+                    }
+                }
             }
 
-            // Check if the uploaded folder is a valid save
-            // If not, delete the uploaded folder
-            if(!Files.exists(targetPath.resolve("level.dat"))) {
-                Utils.deleteDirectoryRecursively(targetPath);
-                sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid save file.");
+            // Move to the final target path
+            try {
+                Files.move(extractedPath, targetPath);
+            } catch (IOException e) {
+                if(!Files.exists(targetPath, LinkOption.NOFOLLOW_LINKS)) throw e;
+                sendResponse(ctx, HttpStatus.CONFLICT, "Save name conflict.");
                 return;
             }
 
@@ -187,10 +197,18 @@ public class SavesController extends BaseController {
         } catch (ZipException e) {
             plugin.logger.warn("An illegal save zip is detected! This may cause a zip slip, so it is blocked from unzipping to the server.");
             sendResponse(ctx, HttpStatus.FORBIDDEN, "Invalid save file, zip slip detected.");
-            Utils.clearDirectoryRecursively(OPanel.TMP_DIR_PATH);
         } catch (Exception e) {
             e.printStackTrace();
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
+        } finally {
+            // Clean up tmp dir
+            if(stagingPath != null) {
+                try {
+                    Utils.deleteDirectoryRecursively(stagingPath);
+                } catch (IOException e) {
+                    plugin.logger.warn("Cannot clean up save upload directory "+ stagingPath +": "+ e.getMessage());
+                }
+            }
         }
     };
 

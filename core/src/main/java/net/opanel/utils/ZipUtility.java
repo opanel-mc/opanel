@@ -14,8 +14,6 @@ import java.util.Set;
 import java.util.zip.*;
 
 public class ZipUtility {
-    private static final int BUFFER_SIZE = 8192; // 8 KB
-
     public static void zip(Path sourceDirPath, Path zipPath) throws IOException {
         zip(sourceDirPath, zipPath, Map.of());
     }
@@ -97,45 +95,28 @@ public class ZipUtility {
         });
     }
 
-    public static void unzip(Path zipPath, Path targetDirPath) throws IOException, ZipException {
-        File targetDir = new File(targetDirPath.toString());
-        if(!targetDir.exists() && !targetDir.mkdir()) {
-            throw new IOException("Cannot create target directory.");
-        }
+    public static void unzip(Path zipPath, Path targetDirPath) throws IOException {
+        Path targetDir = targetDirPath.toAbsolutePath().normalize();
+        Files.createDirectories(targetDir);
 
-        try(ZipInputStream zin = new ZipInputStream(new FileInputStream(zipPath.toString()))) {
-            ZipEntry entry = zin.getNextEntry();
-            while(entry != null) {
-                Path filePath = targetDirPath.resolve(entry.getName());
-                if(!filePath.normalize().startsWith(targetDirPath.normalize())) {
-                    targetDir.delete();
+        try(ZipInputStream zin = new ZipInputStream(new BufferedInputStream(Files.newInputStream(zipPath)))) {
+            ZipEntry entry;
+            while((entry = zin.getNextEntry()) != null) {
+                Path entryPath = targetDir.getFileSystem().getPath(entry.getName());
+                Path filePath = targetDir.resolve(entryPath).normalize();
+                if(entryPath.getRoot() != null || !filePath.startsWith(targetDir)) {
                     throw new ZipException("Zip slip detected.");
                 }
-                if(!entry.isDirectory()) {
-                    /** @see https://baeldung.com/java-compress-and-uncompress#unzip */
-                    File parentDir = new File(filePath.toString()).getParentFile();
-                    if(!parentDir.exists() && !parentDir.mkdir()) {
-                        throw new IOException("Cannot create directory '"+ parentDir.getName() +"'.");
-                    }
-
-                    try(FileOutputStream fos = new FileOutputStream(filePath.toString())) {
-                        byte[] bytesIn = new byte[BUFFER_SIZE];
-                        int read;
-                        while((read = zin.read(bytesIn)) != -1) {
-                            fos.write(bytesIn, 0, read);
-                        }
-                    }
+                if(entry.isDirectory()) {
+                    Files.createDirectories(filePath);
                 } else {
-                    File dir = new File(filePath.toString());
-                    if(!dir.mkdir()) {
-                        throw new IOException("Cannot create directory '"+ entry.getName() +"'.");
+                    Files.createDirectories(filePath.getParent());
+                    try(OutputStream output = Files.newOutputStream(filePath)) {
+                        zin.transferTo(output);
                     }
                 }
                 zin.closeEntry();
-                entry = zin.getNextEntry();
             }
-        } catch (ZipException e) {
-            throw e;
         }
     }
 }
