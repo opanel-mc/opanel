@@ -19,14 +19,15 @@ import java.util.List;
 import java.util.stream.Stream;
 
 public class ForgeSave extends BaseForgeSave implements OPanelSave {
+    private CompoundTag rootNbt;
     private CompoundTag nbt;
 
     public ForgeSave(MinecraftServer server, Path path) {
         super(server, path);
 
         try {
-            nbt = NbtIo.readCompressed(savePath.resolve("level.dat"), NbtAccounter.unlimitedHeap())
-                    .getCompound("Data");
+            rootNbt = NbtIo.readCompressed(savePath.resolve("level.dat"), NbtAccounter.unlimitedHeap());
+            nbt = rootNbt.getCompound("Data");
             if(nbt.isEmpty()) {
                 throw new IOException("Cannot find a valid level.dat");
             }
@@ -37,9 +38,8 @@ public class ForgeSave extends BaseForgeSave implements OPanelSave {
 
     @Override
     protected void saveNbt() throws IOException {
-        CompoundTag dataNbt = new CompoundTag();
-        dataNbt.put("Data", nbt);
-        NbtIo.writeCompressed(dataNbt, savePath.resolve("level.dat"));
+        rootNbt.put("Data", nbt);
+        NbtIo.writeCompressed(rootNbt, savePath.resolve("level.dat"));
     }
 
     @Override
