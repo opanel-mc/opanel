@@ -9,6 +9,8 @@ import {
   type ConsoleLog,
   type TerminalClient,
   type ConsoleLogLevel,
+  type ConsoleLogType,
+  getConsoleLogType,
 } from "@/lib/ws/terminal";
 import { parseTextToANSI, secSign } from "@/lib/formatting-codes/text";
 
@@ -112,6 +114,8 @@ export function TerminalViewer({
   client,
   simple,
   levels = ["INFO", "WARN", "ERROR"],
+  logTypes = [],
+  supportedLogTypes = [],
   filter,
   filterCaseSensitive = false,
   className
@@ -119,6 +123,8 @@ export function TerminalViewer({
   client: TerminalClient | null
   simple?: boolean
   levels?: ConsoleLogLevel[]
+  logTypes?: ConsoleLogType[]
+  supportedLogTypes?: readonly ConsoleLogType[]
   filter?: RegExp | string
   filterCaseSensitive?: boolean
   className?: string
@@ -239,6 +245,13 @@ export function TerminalViewer({
     return () => clearLogs();
   }, [client]);
   
+  const isLogVisible = (log: ConsoleLog) => {
+    const type = getConsoleLogType(log, supportedLogTypes);
+    return type === "CHAT" || type === "COMMAND"
+      ? logTypes.includes(type)
+      : levels.includes(type);
+  };
+
   return (
     <div
       className={cn(className, "border rounded-sm bg-background overflow-auto o-scrollbar px-1 py-2")}
@@ -257,7 +270,7 @@ export function TerminalViewer({
             <Log
               {...log}
               simple={simple}
-              visible={levels.includes(log.level)}
+              visible={isLogVisible(log)}
               key={log.uuid}/>
           ))
       }
