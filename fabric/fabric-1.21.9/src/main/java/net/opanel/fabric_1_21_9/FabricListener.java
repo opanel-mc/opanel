@@ -1,5 +1,8 @@
 package net.opanel.fabric_1_21_9;
 
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import net.minecraft.network.message.MessageType;
+import net.opanel.fabric_helper.FabricChat;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -16,6 +19,11 @@ import net.opanel.fabric_helper.event.PlayerGameModeChangeEvent;
 public class FabricListener extends BaseFabricListener {
 
     public FabricListener() {
+        ServerMessageEvents.CHAT_MESSAGE.register((message, player, type) -> {
+            if(!message.filterMask().isPassThrough() || !type.type().matchesKey(MessageType.CHAT)) return;
+            FabricChat.emit(player.getName().getString(), player.getUuidAsString(), message.getContent().getString());
+        });
+
         ServerLifecycleEvents.SERVER_STARTED.register(this::registerListeners);
     }
 

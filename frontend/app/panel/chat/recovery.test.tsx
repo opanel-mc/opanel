@@ -1,0 +1,94 @@
+import type { ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { requestAuthCheck, sendGetRequest } from "@/lib/api";
+import { createMockVersionContext } from "@/test/contexts-helper";
+import PanelLayout from "../layout";
+import ChatPage from "./page";
+
+afterEach(() => cleanup());
+afterEach(() => vi.unstubAllGlobals());
+
+vi.mock("@/lib/api", () => ({ wsUrl: "ws://localhost", requestAuthCheck: vi.fn(async () => ({})), sendGetRequest: vi.fn() }));
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("@/components/app-sidebar", () => ({ AppSidebar: () => null }));
+vi.mock("@/components/bulletin", () => ({ Bulletin: () => null }));
+vi.mock("@/components/ui/sidebar", () => {
+  const wrapper = ({ children }: { children: ReactNode }) => <>{children}</>;
+  return { SidebarInset: wrapper, SidebarProvider: wrapper };
+});
+vi.mock("../sub-page", () => ({ SubPage: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
+
+function openPanel(chat: boolean, failFirst = false) {
+  const sockets: EventTarget[] = [];
+  vi.stubGlobal("WebSocket", class extends EventTarget {
+    constructor() { super(); sockets.push(this); }
+    close() {}
+  });
+  vi.mocked(sendGetRequest).mockImplementation(async (route) => {
+    if(route === "/api/extension-res") return { pages: [], code: 0, error: "" };
+    if(failFirst) {
+      failFirst = false;
+      throw new Error("Version temporarily unavailable");
+    }
+    return createMockVersionContext({ chat });
+  });
+  render(<PanelLayout><ChatPage/></PanelLayout>);
+  return sockets;
+}
+
+it.each([true, false])("recovers a failed version request with chat support %s", async (supported) => {
+  vi.mocked(sendGetRequest).mockClear();
+  const sockets = openPanel(supported, true);
+  fireEvent.click(await screen.findByRole("button", { name: /common.retry/ }));
+  if(supported) await screen.findByRole("textbox");
+  else await screen.findByText(/chat.unavailable/);
+  const versionRequests = vi.mocked(sendGetRequest).mock.calls.filter(([route]) => route === "/api/version");
+  expect(versionRequests.map(([, , timeout]) => timeout)).toEqual([10_000, 10_000]);
+  expect(sockets).toHaveLength(supported ? 1 : 0);
+});
+
+it.each(["timeout", "server error"])("can retry after an authentication %s", async (failure) => {
+  vi.mocked(requestAuthCheck).mockClear().mockRejectedValueOnce(
+    failure === "timeout" ? new Error("timeout") : { isAxiosError: true, response: { status: 500 } }
+  );
+  const sockets = openPanel(true);
+  fireEvent.click(await screen.findByRole("button", { name: /common.retry/ }));
+  await screen.findByRole("textbox");
+  expect(vi.mocked(requestAuthCheck).mock.calls).toEqual([[10_000], [10_000]]);
+  expect(push).not.toHaveBeenCalled();
+  expect(sockets).toHaveLength(1);
+});
+
+it("redirects a rejected session before opening chat", async () => {
+  vi.mocked(requestAuthCheck).mockRejectedValueOnce({ isAxiosError: true, response: { status: 401 } });
+  const sockets = openPanel(true);
+  await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/login"));
+  expect(sockets).toHaveLength(0);
+});
+
+it("offers login only for rejected sessions and preserves the draft during retry", async () => {
+  const sockets = openPanel(true);
+  const draft = await screen.findByRole("textbox");
+  fireEvent.change(draft, { target: { value: "draft" } });
+  act(() => sockets[0].dispatchEvent(new CloseEvent("close", { code: 1008, reason: "Unauthorized." })));
+  expect(screen.getByRole("link")).toHaveAttribute("href", "/login");
+  fireEvent.click(screen.getByRole("button", { name: /chat.reconnect/ }));
+  act(() => sockets[1].dispatchEvent(new CloseEvent("close", { code: 1006 })));
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /chat.reconnect/ })).toBeInTheDocument();
+  expect(draft).toHaveValue("draft");
+});
+
+it("leaves select-all to the focused draft or search field", async () => {
+  openPanel(true);
+  const draft = await screen.findByRole("textbox");
+  fireEvent.click(screen.getByRole("button", { name: /chat.search/ }));
+  const search = screen.getByRole("textbox", { name: /chat.search/ });
+  for(const input of [draft, search]) {
+    input.focus();
+    expect(fireEvent.keyDown(input, { key: "a", ctrlKey: true })).toBe(true);
+    expect(input).toHaveFocus();
+  }
+});

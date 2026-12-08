@@ -1,11 +1,13 @@
 package net.opanel.fabric_1_21_5;
 
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import com.cozooo.dlc_fileops_helper.FileOpsHelperBootstrap;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
+import net.opanel.fabric_helper.FabricChat;
 import net.opanel.*;
 import net.opanel.fabric_1_21_5.command.OPanelCommand;
 import net.opanel.fabric_1_21_5.terminal.LogListenerManagerImpl;
@@ -25,6 +27,7 @@ public class Main implements DedicatedServerModInitializer {
 
     @Override
     public void onInitializeServer() {
+        ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> FabricChat.confirmBroadcast(message));
         FileOpsHelperBootstrap.initialize(Paths.get(""), OPanel.TMP_DIR_PATH);
 
         instance = new OPanel(new ConfigManagerImpl(), new LoggerImpl(LOGGER));

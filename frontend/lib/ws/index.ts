@@ -10,8 +10,8 @@ interface Packet<M extends string, D> {
 export abstract class WebSocketClient<M extends string> {
   private socket: WebSocket | null = null;
 
-  constructor(route: string) {
-    checkAuth().then((res) => {
+  constructor(route: string, checkSession = true) {
+    if(checkSession) checkAuth().then((res) => {
       if(!res) {
         if(this.socket !== null) {
           this.socket.close();
@@ -41,8 +41,8 @@ export abstract class WebSocketClient<M extends string> {
       this.onError(err);
     });
 
-    this.socket.addEventListener("close", () => {
-      this.onClose();
+    this.socket.addEventListener("close", (event) => {
+      this.onClose(event);
     });
   }
 
@@ -60,8 +60,12 @@ export abstract class WebSocketClient<M extends string> {
   }
 
   protected abstract onOpen(): void;
-  protected abstract onClose(): void;
+  protected abstract onClose(event: CloseEvent): void;
   protected abstract onError(err: any): void;
+
+  public isOpen() {
+    return this.socket?.readyState === WebSocket.OPEN;
+  }
 
   public send<D>(type: MessageType<M>, data: D) {
     if(!this.socket) {

@@ -23,6 +23,8 @@ public class FabricListener extends BaseFabricListener {
     private final Set<UUID> playersInPortal = new HashSet<>();
 
     public FabricListener() {
+        FabricChat.register();
+
         ServerLifecycleEvents.SERVER_STARTED.register(this::registerListeners);
     }
 

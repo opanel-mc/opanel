@@ -13,6 +13,9 @@ description='''
 A Minecraft server management panel
 '''
 
+[[mixins]]
+config="opanel.neoforge.chat.mixins.json"
+
 [[dependencies.opanel]]
     modId="neoforge"
     type="required"

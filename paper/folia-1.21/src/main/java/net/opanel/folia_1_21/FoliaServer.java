@@ -6,6 +6,8 @@ import com.mojang.brigadier.tree.CommandNode;
 import net.kyori.adventure.text.Component;
 import net.opanel.annotation.Rewrite;
 import net.opanel.paper_helper.BasePaperServer;
+import net.opanel.paper_helper.FoliaChat;
+import net.opanel.common.features.ChatFeature;
 import net.opanel.paper_helper.utils.PaperUtils;
 import net.opanel.common.*;
 import net.opanel.exception.MissingPlayerCacheException;
@@ -25,8 +27,10 @@ import java.nio.file.Paths;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
-public class FoliaServer extends BasePaperServer implements OPanelServer, PaperConfigFeature {
+public class FoliaServer extends BasePaperServer implements OPanelServer, PaperConfigFeature, ChatFeature {
     private final FoliaChunkAccessor chunkAccessor;
 
     public FoliaServer(Main plugin, Server server) {
@@ -156,6 +160,16 @@ public class FoliaServer extends BasePaperServer implements OPanelServer, PaperC
                 //
             }
         });
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        FoliaChat.broadcast(plugin, text, sessionActive, completed);
+    }
+
+    @Override
+    public boolean canCapturePlayerChat() {
+        return FoliaChat.canCapturePlayerChat();
     }
 
     @Override
