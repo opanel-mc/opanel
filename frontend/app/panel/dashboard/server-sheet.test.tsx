@@ -327,6 +327,41 @@ describe("server sheet", () => {
     expect(submitted).toContain("server-port=25566");
   });
 
+  it.each(["NaN", "Infinity", "-Infinity"])("preserves %s in numeric properties when saving other edits", async (value) => {
+    const user = userEvent.setup();
+    vi.mocked(sendGetRequest).mockResolvedValueOnce({
+      properties: stringToBase64([
+        "motd=A Minecraft Server",
+        `max-tick-time=${value}`,
+        "server-port=25565"
+      ].join("\n"))
+    } as never);
+
+    render(
+      <ServerSheet asChild>
+        <button type="button">open properties</button>
+      </ServerSheet>
+    );
+
+    await user.click(screen.getByRole("button", { name: "open properties" }));
+
+    const serverPort = await screen.findByLabelText("server-port");
+    await user.clear(serverPort);
+    await user.type(serverPort, "25566");
+
+    await user.click(screen.getByRole("button", { name: "[dialog.save]" }));
+
+    await waitFor(() => expect(sendPostRequest).toHaveBeenCalledTimes(1));
+
+    const [route, body] = vi.mocked(sendPostRequest).mock.calls[0];
+    expect(route).toBe("/api/control/properties");
+    expect(base64ToString(body as string)).toBe([
+      "motd=A Minecraft Server",
+      `max-tick-time=${value}`,
+      "server-port=25566"
+    ].join("\n") + "\n");
+  });
+
   it("keeps undeclared and non-canonical values intact on a full rewrite", async () => {
     const user = userEvent.setup();
     vi.mocked(sendGetRequest).mockResolvedValueOnce({

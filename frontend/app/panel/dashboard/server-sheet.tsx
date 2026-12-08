@@ -82,7 +82,7 @@ export function ServerSheet({
         const type = serverPropertiesPresets.find(({ id }) => id === key)?.type;
         if(type === "boolean" && (value === "true" || value === "false")) {
           propertiesObj[key] = value === "true";
-        } else if(type === "number" && String(Number(value)) === value) {
+        } else if(type === "number" && Number.isFinite(Number(value)) && String(Number(value)) === value) {
           propertiesObj[key] = Number(value);
         } else {
           propertiesObj[key] = value.replaceAll("\n", "\\n");
