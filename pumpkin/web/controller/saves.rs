@@ -21,7 +21,7 @@ use zip::ZipArchive;
 
 use crate::{
     opanel::OPanel,
-    save::{LEVEL_DATA_FILE, Save, SaveEdit, SaveError, SaveSnapshot},
+    save::{LEVEL_DATA_FILE, LOCAL_HARDCORE_FILE, Save, SaveEdit, SaveError, SaveSnapshot},
     utils::file::{is_safe_file_name, random_temporary_path},
     web::{
         controller::control::EmptyPayload,
@@ -363,6 +363,12 @@ fn extract_save_archive_inner(
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index)?;
         let enclosed = entry.enclosed_name().ok_or(ArchiveError::UnsafePath)?;
+        if enclosed
+            .components()
+            .any(|part| part.as_os_str().eq_ignore_ascii_case(LOCAL_HARDCORE_FILE))
+        {
+            continue;
+        }
         let output_path = target.join(enclosed);
         if entry.is_dir() {
             fs::create_dir_all(&output_path)?;
@@ -441,12 +447,20 @@ mod tests {
             .start_file("world/notes.txt", SimpleFileOptions::default())
             .unwrap();
         writer.write_all(b"hello").unwrap();
+        writer
+            .start_file(
+                format!("world/{LOCAL_HARDCORE_FILE}"),
+                SimpleFileOptions::default(),
+            )
+            .unwrap();
+        writer.write_all(b"true").unwrap();
         writer.finish().unwrap();
         let target = directory.join("world");
 
         extract_save_archive(&archive_path, &target, "world").unwrap();
 
         assert!(target.join(LEVEL_DATA_FILE).is_file());
+        assert!(!target.join(LOCAL_HARDCORE_FILE).exists());
         assert_eq!(
             fs::read_to_string(target.join("notes.txt")).unwrap(),
             "hello"

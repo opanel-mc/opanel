@@ -24,7 +24,7 @@ use crate::utils::{
 };
 
 pub(crate) const LEVEL_DATA_FILE: &str = "level.dat";
-const PANEL_HARDCORE_TAG: &str = "OPanelPumpkinHardcore";
+pub(crate) const LOCAL_HARDCORE_FILE: &str = ".opanel-pumpkin-hardcore";
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SaveSettings {
@@ -456,8 +456,7 @@ fn read_save_metadata(path: &Path, fallback: SaveSettings) -> Result<SaveMetadat
         .or_else(|| data.get_bool("DifficultyLocked"))
         .unwrap_or(fallback.difficulty_locked);
     // Pumpkin rewrites difficulty_settings.hardcore to false on world saves.
-    let hardcore = data
-        .get_bool(PANEL_HARDCORE_TAG)
+    let hardcore = read_local_hardcore(path)?
         .or_else(|| modern_difficulty.and_then(|settings| settings.get_bool("hardcore")))
         .or_else(|| data.get_bool("hardcore"))
         .unwrap_or(fallback.hardcore);
@@ -480,6 +479,26 @@ fn read_save_metadata(path: &Path, fallback: SaveSettings) -> Result<SaveMetadat
     })
 }
 
+fn read_local_hardcore(path: &Path) -> io::Result<Option<bool>> {
+    match fs::read_to_string(path.join(LOCAL_HARDCORE_FILE)) {
+        Ok(value) => match value.trim() {
+            "true" => Ok(Some(true)),
+            "false" => Ok(Some(false)),
+            _ => Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid local hardcore setting",
+            )),
+        },
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn write_hardcore(data: &mut NbtCompound, modern: &mut NbtCompound, hardcore: bool) {
+    data.put_bool("hardcore", hardcore);
+    modern.put_bool("hardcore", hardcore);
+}
+
 fn edit_save_metadata(
     path: &Path,
     edit: &SaveEdit,
@@ -489,8 +508,6 @@ fn edit_save_metadata(
     let data = data_compound_mut(&mut root)?;
     data.put_string("LevelName", edit.display_name.clone());
     data.put_int("GameType", edit.settings.game_mode as i32);
-    data.put_bool("hardcore", edit.settings.hardcore);
-    data.put_bool(PANEL_HARDCORE_TAG, edit.settings.hardcore);
     let mut modern = data
         .get_compound("difficulty_settings")
         .cloned()
@@ -501,9 +518,14 @@ fn edit_save_metadata(
         modern.put_string("difficulty", edit.settings.difficulty.name().to_string());
         modern.put_bool("locked", edit.settings.difficulty_locked);
     }
-    modern.put_bool("hardcore", edit.settings.hardcore);
+    write_hardcore(data, &mut modern, edit.settings.hardcore);
     data.put_compound("difficulty_settings", modern);
-    write_level_data(path, root)
+    write_level_data(path, root)?;
+    fs::write(
+        path.join(LOCAL_HARDCORE_FILE),
+        edit.settings.hardcore.to_string(),
+    )?;
+    Ok(())
 }
 
 fn toggle_datapack_metadata(path: &Path, datapack: &str, enable: bool) -> Result<bool, SaveError> {
@@ -620,7 +642,7 @@ fn add_directory_to_archive(
         let Some(name) = name.to_str() else {
             continue;
         };
-        if name.ends_with("session.lock") {
+        if name.ends_with("session.lock") || name.eq_ignore_ascii_case(LOCAL_HARDCORE_FILE) {
             continue;
         }
         let metadata = fs::symlink_metadata(entry.path())?;
@@ -633,6 +655,21 @@ fn add_directory_to_archive(
             add_directory_to_archive(writer, &entry.path(), &archive_name)?;
         } else if metadata.is_file() {
             writer.start_file(archive_name, options)?;
+            if name == LEVEL_DATA_FILE {
+                if let Some(hardcore) = read_local_hardcore(directory)? {
+                    let mut root = read_level_data(directory)?;
+                    let data = data_compound_mut(&mut root)?;
+                    let mut modern = data
+                        .get_compound("difficulty_settings")
+                        .cloned()
+                        .unwrap_or_default();
+                    write_hardcore(data, &mut modern, hardcore);
+                    data.put_compound("difficulty_settings", modern);
+                    write_gzip_compound_tag(root, &mut *writer)
+                        .map_err(|error| SaveError::InvalidLevelData(error.to_string()))?;
+                    continue;
+                }
+            }
             let mut input = File::open(entry.path())?;
             io::copy(&mut input, writer)?;
         }
@@ -934,12 +971,13 @@ mod tests {
     }
 
     #[test]
-    fn archive_skips_session_lock() {
+    fn archive_exports_hardcore_without_local_settings() {
         let parent = temporary_directory("archive-source");
         let source = parent.join("world");
         write_test_level_data(&source);
         fs::write(source.join("notes.txt"), "hello").unwrap();
         fs::write(source.join("session.lock"), "locked").unwrap();
+        fs::write(source.join(LOCAL_HARDCORE_FILE), "true").unwrap();
         let archive_path = parent.join("world.zip");
 
         create_save_archive(&source, &archive_path).unwrap();
@@ -958,6 +996,17 @@ mod tests {
         assert!(entries.contains(&"world/level.dat".to_string()));
         assert!(entries.contains(&"world/notes.txt".to_string()));
         assert!(!entries.contains(&"world/session.lock".to_string()));
+        assert!(!entries.contains(&format!("world/{LOCAL_HARDCORE_FILE}")));
+        let mut bytes = Vec::new();
+        io::copy(&mut archive.by_name("world/level.dat").unwrap(), &mut bytes).unwrap();
+        let root = read_gzip_compound_tag(io::Cursor::new(bytes)).unwrap();
+        let data = root.get_compound("Data").unwrap();
+        assert_eq!(
+            data.get_compound("difficulty_settings")
+                .unwrap()
+                .get_bool("hardcore"),
+            Some(true)
+        );
         fs::remove_dir_all(parent).unwrap();
     }
 
