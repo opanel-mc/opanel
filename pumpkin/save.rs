@@ -242,7 +242,7 @@ impl Save {
     }
 
     pub(crate) async fn apply_edit(&self, edit: SaveEdit) -> Result<(), SaveError> {
-        let _guard = pumpkin_config::WRITE_LOCK.lock().await;
+        let guard = pumpkin_config::WRITE_LOCK.lock().await;
         let configuration = SaveConfiguration::read(&self.server).await?;
         let is_running = self.is_running();
         if is_running {
@@ -254,8 +254,11 @@ impl Save {
 
         let path = self.path.clone();
         let file_edit = edit.clone();
-        tokio::task::spawn_blocking(move || edit_save_metadata(&path, &file_edit, !is_running))
-            .await??;
+        let _guard = tokio::task::spawn_blocking(move || {
+            edit_save_metadata(&path, &file_edit, !is_running)?;
+            Ok::<_, SaveError>(guard)
+        })
+        .await??;
 
         if configuration.current_name.as_ref() == self.name() {
             update_save_configuration(None, edit.settings).await?;
@@ -324,10 +327,11 @@ impl Save {
         enable: bool,
     ) -> Result<(), SaveError> {
         let path = self.path.clone();
-        let _guard = pumpkin_config::WRITE_LOCK.lock().await;
+        let guard = pumpkin_config::WRITE_LOCK.lock().await;
         let metadata_datapack = datapack.clone();
-        let changed = tokio::task::spawn_blocking(move || {
-            toggle_datapack_metadata(&path, &metadata_datapack, enable)
+        let (_guard, changed) = tokio::task::spawn_blocking(move || {
+            let changed = toggle_datapack_metadata(&path, &metadata_datapack, enable)?;
+            Ok::<_, SaveError>((guard, changed))
         })
         .await??;
 
