@@ -34,7 +34,7 @@ pub(crate) async fn lock_save(name: &str) -> OwnedMutexGuard<()> {
     let lock = {
         let mut locks = SAVE_LOCKS.lock().await;
         locks.retain(|_, lock| lock.strong_count() > 0);
-        let key = if cfg!(windows) {
+        let key = if cfg!(any(windows, target_os = "macos")) {
             name.to_lowercase()
         } else {
             name.to_owned()
@@ -575,6 +575,15 @@ pub(crate) async fn replace_save_configuration(
         &server.basic_config.default_level_name,
         SaveSettings::from_server(server),
     )?;
+    let config_guard = pumpkin_config::WRITE_LOCK.lock().await;
+    if let Ok(previous) = SaveConfiguration::read(server).await
+        && previous.current_name == next.current_name
+    {
+        pumpkin_config::write(contents).await?;
+        return Ok(());
+    }
+    drop(config_guard);
+
     let save_guard = lock_save(&next.current_name).await;
     let config_guard = pumpkin_config::WRITE_LOCK.lock().await;
     let (_save_guard, _config_guard) = match SaveConfiguration::read(server).await {
@@ -928,7 +937,7 @@ mod tests {
         drop((second, config, resumed));
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     #[tokio::test]
     async fn save_locks_share_case_insensitive_names() {
         let first = lock_save("Case-Insensitive-Save").await;
