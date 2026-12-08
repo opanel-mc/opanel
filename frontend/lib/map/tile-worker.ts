@@ -325,10 +325,16 @@ class TileWorker {
         return;
       }
 
+      let stamped: boolean;
+      try {
+        stamped = this.stampTileIntoMacro(x, z, bitmap);
+      } finally {
+        // drawImage copies the pixels into the macro canvas, so the GPU bitmap can be released now
+        bitmap.close();
+      }
+      if(!stamped) continue;
+
       this.tileCache.add(key);
-      this.stampTileIntoMacro(x, z, bitmap);
-      // drawImage copies the pixels into the macro canvas, so the GPU bitmap can be released now
-      bitmap.close();
       self.postMessage({ type: "tilesLoaded", value: this.tileCache.size } satisfies WorkerToMain);
       if(this.currentViewport && TileWorker.inBounds(this.currentViewport, x, z)) {
         this.render(this.currentViewport);
@@ -388,18 +394,19 @@ class TileWorker {
     return macro;
   }
 
-  private stampTileIntoMacro(x: number, z: number, bitmap: ImageBitmap) {
+  private stampTileIntoMacro(x: number, z: number, bitmap: ImageBitmap): boolean {
     const mx = Math.floor(x / MACRO_BLOCKS_PER_TILE);
     const mz = Math.floor(z / MACRO_BLOCKS_PER_TILE);
     const localX = x - mx * MACRO_BLOCKS_PER_TILE;
     const localZ = z - mz * MACRO_BLOCKS_PER_TILE;
     const macro = this.getOrCreateMacro(mx, mz);
     const mctx = macro.getContext("2d");
-    if(!mctx) return;
+    if(!mctx) return false;
 
     mctx.fillStyle = BASE_COLOR;
     mctx.fillRect(localX * TILE_BLOCKS, localZ * TILE_BLOCKS, TILE_BLOCKS, TILE_BLOCKS);
     mctx.drawImage(bitmap, localX * TILE_BLOCKS, localZ * TILE_BLOCKS);
+    return true;
   }
 
   private reportFps() {
