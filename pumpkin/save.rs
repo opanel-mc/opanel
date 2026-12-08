@@ -290,11 +290,7 @@ impl Save {
         save.fallback = configuration.settings;
         let settings = tokio::task::spawn_blocking(move || {
             let settings = save.settings_sync()?;
-            match validate_save_path(save.current_name.as_ref()) {
-                Ok(previous) => write_local_hardcore(&previous, save.fallback.hardcore)?,
-                Err(SaveError::NotFound | SaveError::InvalidName) => {}
-                Err(error) => return Err(error),
-            }
+            preserve_local_hardcore(&save.current_name, save.fallback.hardcore)?;
             Ok::<_, SaveError>(settings)
         })
         .await??;
@@ -302,19 +298,24 @@ impl Save {
     }
 
     pub(crate) async fn archive_to(&self, target: &Path) -> Result<(), SaveError> {
-        if self.is_running() {
-            self.server
-                .save_all()
-                .await
-                .map_err(|error| SaveError::Server(error.to_string()))?;
-        }
         let source = self.path.clone();
+        let root_data = {
+            let _guard = pumpkin_config::WRITE_LOCK.lock().await;
+            if self.is_running() {
+                self.server
+                    .save_all()
+                    .await
+                    .map_err(|error| SaveError::Server(error.to_string()))?;
+            }
+            let configuration = SaveConfiguration::read(&self.server).await?;
+            let configured = (configuration.current_name.as_ref() == self.name())
+                .then_some(configuration.settings.hardcore);
+            let source = source.clone();
+            tokio::task::spawn_blocking(move || archive_level_data(&source, configured)).await??
+        };
         let target = target.to_path_buf();
-        let configured_hardcore = self.is_current().then_some(self.fallback.hardcore);
-        tokio::task::spawn_blocking(move || {
-            create_save_archive(&source, &target, configured_hardcore)
-        })
-        .await?
+        tokio::task::spawn_blocking(move || create_save_archive(&source, &target, &root_data))
+            .await?
     }
 
     pub(crate) async fn toggle_datapack(
@@ -323,6 +324,7 @@ impl Save {
         enable: bool,
     ) -> Result<(), SaveError> {
         let path = self.path.clone();
+        let _guard = pumpkin_config::WRITE_LOCK.lock().await;
         let metadata_datapack = datapack.clone();
         let changed = tokio::task::spawn_blocking(move || {
             toggle_datapack_metadata(&path, &metadata_datapack, enable)
@@ -352,7 +354,9 @@ impl Save {
     }
 
     pub(crate) async fn delete(self) -> Result<(), SaveError> {
-        if self.is_running() || self.is_current() {
+        let _guard = pumpkin_config::WRITE_LOCK.lock().await;
+        let configuration = SaveConfiguration::read(&self.server).await?;
+        if self.is_running() || configuration.current_name.as_ref() == self.name() {
             return Err(SaveError::ActiveSave);
         }
         tokio::task::spawn_blocking(move || fs::remove_dir_all(self.path)).await??;
@@ -516,6 +520,43 @@ fn read_local_hardcore(path: &Path) -> io::Result<Option<bool>> {
     }
 }
 
+fn preserve_local_hardcore(name: &str, hardcore: bool) -> Result<(), SaveError> {
+    match validate_save_path(name) {
+        Ok(path) => Ok(write_local_hardcore(&path, hardcore)?),
+        Err(SaveError::NotFound | SaveError::InvalidName) => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+pub(crate) async fn replace_save_configuration(
+    server: &Server,
+    contents: String,
+) -> Result<(), SaveError> {
+    let _guard = pumpkin_config::WRITE_LOCK.lock().await;
+    let next = parse_save_configuration(
+        contents.as_str(),
+        &server.basic_config.default_level_name,
+        SaveSettings::from_server(server),
+    )?;
+    match SaveConfiguration::read(server).await {
+        Ok(previous) if previous.current_name != next.current_name => {
+            tokio::task::spawn_blocking(move || {
+                preserve_local_hardcore(&previous.current_name, previous.settings.hardcore)
+            })
+            .await??;
+        }
+        Ok(_) => {}
+        Err(SaveError::Io(error))
+            if matches!(
+                error.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::InvalidData
+            ) => {}
+        Err(error) => return Err(error),
+    }
+    pumpkin_config::write(contents).await?;
+    Ok(())
+}
+
 fn write_local_hardcore(path: &Path, hardcore: bool) -> io::Result<()> {
     let mut random = [0; 8];
     getrandom::fill(&mut random).map_err(|error| io::Error::other(error.to_string()))?;
@@ -650,22 +691,49 @@ fn directory_size(path: &Path) -> io::Result<u64> {
     Ok(size)
 }
 
-fn create_save_archive(
-    source: &Path,
-    target: &Path,
-    configured_hardcore: Option<bool>,
-) -> Result<(), SaveError> {
+fn archive_level_data(source: &Path, configured: Option<bool>) -> Result<Vec<u8>, SaveError> {
+    let hardcore = match configured {
+        Some(value) => Some(value),
+        None => read_local_hardcore(source)?,
+    };
+    let Some(hardcore) = hardcore else {
+        return Ok(fs::read(source.join(LEVEL_DATA_FILE))?);
+    };
+    let mut root = read_level_data(source)?;
+    let data = data_compound_mut(&mut root)?;
+    let mut modern = data
+        .get_compound("difficulty_settings")
+        .cloned()
+        .unwrap_or_default();
+    if modern.get_string("difficulty").is_none() {
+        if let Some(difficulty) = data
+            .get_byte("Difficulty")
+            .and_then(|value| difficulty_from_id(value).ok())
+        {
+            modern.put_string("difficulty", difficulty.name().to_string());
+        }
+    }
+    if modern.get_bool("locked").is_none() {
+        if let Some(locked) = data.get_bool("DifficultyLocked") {
+            modern.put_bool("locked", locked);
+        }
+    }
+    write_hardcore(data, &mut modern, hardcore);
+    data.put_compound("difficulty_settings", modern);
+    let mut bytes = Vec::new();
+    write_gzip_compound_tag(root, &mut bytes)
+        .map_err(|error| SaveError::InvalidLevelData(error.to_string()))?;
+    Ok(bytes)
+}
+
+fn create_save_archive(source: &Path, target: &Path, root_data: &[u8]) -> Result<(), SaveError> {
     let root_name = source
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or_else(|| SaveError::InvalidLevelData("invalid save directory name".to_string()))?;
     let file = File::create(target)?;
     let mut writer = ZipWriter::new(file);
-    let hardcore = match configured_hardcore {
-        Some(value) => Some(value),
-        None => read_local_hardcore(source)?,
-    };
-    add_directory_to_archive(&mut writer, source, root_name, hardcore)?;
+    add_directory_to_archive(&mut writer, source, root_name, Some(root_data))?;
     writer.finish()?;
     Ok(())
 }
@@ -674,7 +742,7 @@ fn add_directory_to_archive(
     writer: &mut ZipWriter<File>,
     directory: &Path,
     archive_prefix: &str,
-    hardcore: Option<bool>,
+    root_data: Option<&[u8]>,
 ) -> Result<(), SaveError> {
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     for entry in fs::read_dir(directory)? {
@@ -700,17 +768,8 @@ fn add_directory_to_archive(
         } else if metadata.is_file() {
             writer.start_file(archive_name, options)?;
             if name == LEVEL_DATA_FILE {
-                if let Some(hardcore) = hardcore {
-                    let mut root = read_level_data(directory)?;
-                    let data = data_compound_mut(&mut root)?;
-                    let mut modern = data
-                        .get_compound("difficulty_settings")
-                        .cloned()
-                        .unwrap_or_default();
-                    write_hardcore(data, &mut modern, hardcore);
-                    data.put_compound("difficulty_settings", modern);
-                    write_gzip_compound_tag(root, &mut *writer)
-                        .map_err(|error| SaveError::InvalidLevelData(error.to_string()))?;
+                if let Some(bytes) = root_data {
+                    io::copy(&mut io::Cursor::new(bytes), writer)?;
                     continue;
                 }
             }
@@ -1059,7 +1118,14 @@ mod tests {
 
         let archive_path = parent.join("world.zip");
 
-        create_save_archive(&source, &archive_path, Some(true)).unwrap();
+        let mut root = read_level_data(&source).unwrap();
+        let data = data_compound_mut(&mut root).unwrap();
+        data.put_byte("Difficulty", Difficulty::Hard as i8);
+        data.put_bool("DifficultyLocked", true);
+        write_level_data(&source, root).unwrap();
+        let snapshot = archive_level_data(&source, Some(true)).unwrap();
+        write_test_level_data(&source);
+        create_save_archive(&source, &archive_path, &snapshot).unwrap();
 
         let mut archive = zip::ZipArchive::new(File::open(archive_path).unwrap()).unwrap();
         let entries = (0..archive.len())
@@ -1086,6 +1152,9 @@ mod tests {
                 .get_bool("hardcore"),
             Some(true)
         );
+        let difficulty = data.get_compound("difficulty_settings").unwrap();
+        assert_eq!(difficulty.get_string("difficulty"), Some("hard"));
+        assert_eq!(difficulty.get_bool("locked"), Some(true));
         fs::remove_dir_all(parent).unwrap();
     }
 
