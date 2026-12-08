@@ -49,7 +49,8 @@ class TileWorker {
   private latestIndexLoading = false;
   private settings!: RenderSettings;
 
-  private readonly tileCache = new Map<string, ImageBitmap>();
+  // Keys of tiles already drawn into macroCanvases; bitmaps are closed once stamped
+  private readonly tileCache = new Set<string>();
   private readonly macroCanvases = new Map<string, OffscreenCanvas>();
   private readonly inflight = new Set<string>();
   private readonly inflightBundles = new Set<string>();
@@ -102,9 +103,6 @@ class TileWorker {
   private handleSetSettings({ settings }: SetSettingsMessage) {
     this.settings = settings;
 
-    for(const bitmap of this.tileCache.values()) {
-      bitmap.close();
-    }
     this.tileCache.clear();
     this.macroCanvases.clear();
     self.postMessage({ type: "tilesLoaded", value: this.tileCache.size } satisfies WorkerToMain);
@@ -145,9 +143,6 @@ class TileWorker {
     }
 
     this.cacheGeneration++;
-    for(const bitmap of this.tileCache.values()) {
-      bitmap.close();
-    }
     this.tileCache.clear();
     this.macroCanvases.clear();
     this.inflight.clear();
@@ -330,8 +325,10 @@ class TileWorker {
         return;
       }
 
-      this.tileCache.set(key, bitmap);
+      this.tileCache.add(key);
       this.stampTileIntoMacro(x, z, bitmap);
+      // drawImage copies the pixels into the macro canvas, so the GPU bitmap can be released now
+      bitmap.close();
       self.postMessage({ type: "tilesLoaded", value: this.tileCache.size } satisfies WorkerToMain);
       if(this.currentViewport && TileWorker.inBounds(this.currentViewport, x, z)) {
         this.render(this.currentViewport);
