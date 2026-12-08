@@ -49,8 +49,7 @@ class TileWorker {
   private latestIndexLoading = false;
   private settings!: RenderSettings;
 
-  // Keys of tiles already drawn into macroCanvases; bitmaps are closed once stamped
-  private readonly tileCache = new Set<string>();
+  private readonly loadedTiles = new Set<string>();
   private readonly macroCanvases = new Map<string, OffscreenCanvas>();
   private readonly inflight = new Set<string>();
   private readonly inflightBundles = new Set<string>();
@@ -103,9 +102,9 @@ class TileWorker {
   private handleSetSettings({ settings }: SetSettingsMessage) {
     this.settings = settings;
 
-    this.tileCache.clear();
+    this.loadedTiles.clear();
     this.macroCanvases.clear();
-    self.postMessage({ type: "tilesLoaded", value: this.tileCache.size } satisfies WorkerToMain);
+    self.postMessage({ type: "tilesLoaded", value: this.loadedTiles.size } satisfies WorkerToMain);
 
     if(this.currentViewport) {
       this.render(this.currentViewport);
@@ -143,7 +142,7 @@ class TileWorker {
     }
 
     this.cacheGeneration++;
-    this.tileCache.clear();
+    this.loadedTiles.clear();
     this.macroCanvases.clear();
     this.inflight.clear();
     this.inflightBundles.clear();
@@ -199,7 +198,7 @@ class TileWorker {
       for(let x = xMin; x <= xMax; x++) {
         const key = getTileKey(this.saveName, x, z);
         if(!this.availableTiles.has(key)) continue;
-        if(this.tileCache.has(key) || this.inflight.has(key)) continue;
+        if(this.loadedTiles.has(key) || this.inflight.has(key)) continue;
 
         pendingKeys.push(key);
       }
@@ -314,7 +313,7 @@ class TileWorker {
       const x = bundle.x_at(i);
       const z = bundle.z_at(i);
       const key = getTileKey(this.saveName, x, z);
-      if(useCache && this.tileCache.has(key)) continue;
+      if(useCache && this.loadedTiles.has(key)) continue;
 
       const rgba = bundle.rgba_at(i);
       const clamped = new Uint8ClampedArray(rgba);
@@ -334,8 +333,8 @@ class TileWorker {
       }
       if(!stamped) continue;
 
-      this.tileCache.add(key);
-      self.postMessage({ type: "tilesLoaded", value: this.tileCache.size } satisfies WorkerToMain);
+      this.loadedTiles.add(key);
+      self.postMessage({ type: "tilesLoaded", value: this.loadedTiles.size } satisfies WorkerToMain);
       if(this.currentViewport && TileWorker.inBounds(this.currentViewport, x, z)) {
         this.render(this.currentViewport);
       }
