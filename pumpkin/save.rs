@@ -242,6 +242,8 @@ impl Save {
     }
 
     pub(crate) async fn apply_edit(&self, edit: SaveEdit) -> Result<(), SaveError> {
+        let _guard = pumpkin_config::WRITE_LOCK.lock().await;
+        let configuration = SaveConfiguration::read(&self.server).await?;
         let is_running = self.is_running();
         if is_running {
             self.server
@@ -255,7 +257,7 @@ impl Save {
         tokio::task::spawn_blocking(move || edit_save_metadata(&path, &file_edit, !is_running))
             .await??;
 
-        if self.is_current() {
+        if configuration.current_name.as_ref() == self.name() {
             update_save_configuration(None, edit.settings).await?;
         }
 
@@ -278,11 +280,24 @@ impl Save {
     }
 
     pub(crate) async fn set_current(&self) -> Result<(), SaveError> {
-        if self.is_current() {
+        let _guard = pumpkin_config::WRITE_LOCK.lock().await;
+        let configuration = SaveConfiguration::read(&self.server).await?;
+        if configuration.current_name.as_ref() == self.name() {
             return Ok(());
         }
-        let save = self.clone();
-        let settings = tokio::task::spawn_blocking(move || save.settings_sync()).await??;
+        let mut save = self.clone();
+        save.current_name = configuration.current_name;
+        save.fallback = configuration.settings;
+        let settings = tokio::task::spawn_blocking(move || {
+            let settings = save.settings_sync()?;
+            match validate_save_path(save.current_name.as_ref()) {
+                Ok(previous) => write_local_hardcore(&previous, save.fallback.hardcore)?,
+                Err(SaveError::NotFound | SaveError::InvalidName) => {}
+                Err(error) => return Err(error),
+            }
+            Ok::<_, SaveError>(settings)
+        })
+        .await??;
         update_save_configuration(Some(self.name()), settings).await
     }
 
@@ -295,7 +310,11 @@ impl Save {
         }
         let source = self.path.clone();
         let target = target.to_path_buf();
-        tokio::task::spawn_blocking(move || create_save_archive(&source, &target)).await?
+        let configured_hardcore = self.is_current().then_some(self.fallback.hardcore);
+        tokio::task::spawn_blocking(move || {
+            create_save_archive(&source, &target, configured_hardcore)
+        })
+        .await?
     }
 
     pub(crate) async fn toggle_datapack(
@@ -417,6 +436,9 @@ fn parse_save_configuration(
 }
 
 fn validate_save_path(save_name: &str) -> Result<PathBuf, SaveError> {
+    if !is_safe_file_name(save_name) {
+        return Err(SaveError::InvalidName);
+    }
     let path = PathBuf::from(save_name);
     let valid = fs::symlink_metadata(&path)
         .map(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
@@ -494,6 +516,19 @@ fn read_local_hardcore(path: &Path) -> io::Result<Option<bool>> {
     }
 }
 
+fn write_local_hardcore(path: &Path, hardcore: bool) -> io::Result<()> {
+    let mut random = [0; 8];
+    getrandom::fill(&mut random).map_err(|error| io::Error::other(error.to_string()))?;
+    let suffix = u64::from_ne_bytes(random);
+    let temporary = path.join(format!("{LOCAL_HARDCORE_FILE}.{suffix:016x}.tmp"));
+    let result = fs::write(&temporary, hardcore.to_string())
+        .and_then(|()| fs::rename(&temporary, path.join(LOCAL_HARDCORE_FILE)));
+    if result.is_err() {
+        let _ = fs::remove_file(temporary);
+    }
+    result
+}
+
 fn write_hardcore(data: &mut NbtCompound, modern: &mut NbtCompound, hardcore: bool) {
     data.put_bool("hardcore", hardcore);
     modern.put_bool("hardcore", hardcore);
@@ -521,10 +556,7 @@ fn edit_save_metadata(
     write_hardcore(data, &mut modern, edit.settings.hardcore);
     data.put_compound("difficulty_settings", modern);
     write_level_data(path, root)?;
-    fs::write(
-        path.join(LOCAL_HARDCORE_FILE),
-        edit.settings.hardcore.to_string(),
-    )?;
+    write_local_hardcore(path, edit.settings.hardcore)?;
     Ok(())
 }
 
@@ -618,14 +650,22 @@ fn directory_size(path: &Path) -> io::Result<u64> {
     Ok(size)
 }
 
-fn create_save_archive(source: &Path, target: &Path) -> Result<(), SaveError> {
+fn create_save_archive(
+    source: &Path,
+    target: &Path,
+    configured_hardcore: Option<bool>,
+) -> Result<(), SaveError> {
     let root_name = source
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or_else(|| SaveError::InvalidLevelData("invalid save directory name".to_string()))?;
     let file = File::create(target)?;
     let mut writer = ZipWriter::new(file);
-    add_directory_to_archive(&mut writer, source, root_name)?;
+    let hardcore = match configured_hardcore {
+        Some(value) => Some(value),
+        None => read_local_hardcore(source)?,
+    };
+    add_directory_to_archive(&mut writer, source, root_name, hardcore)?;
     writer.finish()?;
     Ok(())
 }
@@ -634,6 +674,7 @@ fn add_directory_to_archive(
     writer: &mut ZipWriter<File>,
     directory: &Path,
     archive_prefix: &str,
+    hardcore: Option<bool>,
 ) -> Result<(), SaveError> {
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     for entry in fs::read_dir(directory)? {
@@ -642,7 +683,10 @@ fn add_directory_to_archive(
         let Some(name) = name.to_str() else {
             continue;
         };
-        if name.ends_with("session.lock") || name.eq_ignore_ascii_case(LOCAL_HARDCORE_FILE) {
+        if name.ends_with("session.lock")
+            || name.eq_ignore_ascii_case(LOCAL_HARDCORE_FILE)
+            || name.starts_with(LOCAL_HARDCORE_FILE) && name.ends_with(".tmp")
+        {
             continue;
         }
         let metadata = fs::symlink_metadata(entry.path())?;
@@ -652,11 +696,11 @@ fn add_directory_to_archive(
         let archive_name = format!("{archive_prefix}/{name}");
         if metadata.is_dir() {
             writer.add_directory(format!("{archive_name}/"), options)?;
-            add_directory_to_archive(writer, &entry.path(), &archive_name)?;
+            add_directory_to_archive(writer, &entry.path(), &archive_name, None)?;
         } else if metadata.is_file() {
             writer.start_file(archive_name, options)?;
             if name == LEVEL_DATA_FILE {
-                if let Some(hardcore) = read_local_hardcore(directory)? {
+                if let Some(hardcore) = hardcore {
                     let mut root = read_level_data(directory)?;
                     let data = data_compound_mut(&mut root)?;
                     let mut modern = data
@@ -860,6 +904,41 @@ mod tests {
     }
 
     #[test]
+    fn switching_away_from_legacy_save_preserves_configured_hardcore() {
+        let path = temporary_directory("switch-legacy-hardcore");
+        write_test_level_data(&path);
+        let mut config = DocumentMut::new();
+        let original = SaveSettings::normalized(GameMode::Survival, Difficulty::Hard, true, true);
+        let other = SaveSettings::normalized(GameMode::Survival, Difficulty::Normal, false, false);
+        set_save_configuration(&mut config, Some("A"), original);
+        assert_eq!(read_local_hardcore(&path).unwrap(), None);
+
+        write_local_hardcore(&path, config["hardcore"].as_bool().unwrap()).unwrap();
+        set_save_configuration(&mut config, Some("B"), other);
+        assert_eq!(config["hardcore"].as_bool(), Some(false));
+        let original_metadata = read_save_metadata(&path, other).unwrap();
+        set_save_configuration(
+            &mut config,
+            Some("A"),
+            resolve_save_settings(&original_metadata, None, None),
+        );
+        assert_eq!(config["hardcore"].as_bool(), Some(true));
+        fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
+    fn writes_missing_local_hardcore_and_replaces_existing_value() {
+        let path = temporary_directory("local-hardcore");
+        fs::create_dir_all(&path).unwrap();
+        assert_eq!(read_local_hardcore(&path).unwrap(), None);
+        write_local_hardcore(&path, true).unwrap();
+        assert_eq!(read_local_hardcore(&path).unwrap(), Some(true));
+        write_local_hardcore(&path, false).unwrap();
+        assert_eq!(read_local_hardcore(&path).unwrap(), Some(false));
+        fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
     fn invalid_save_configuration_fails_closed() {
         let error = match parse_save_configuration(
             "default_level_name = [",
@@ -971,16 +1050,16 @@ mod tests {
     }
 
     #[test]
-    fn archive_exports_hardcore_without_local_settings() {
+    fn archive_exports_configured_hardcore_without_local_settings() {
         let parent = temporary_directory("archive-source");
         let source = parent.join("world");
         write_test_level_data(&source);
         fs::write(source.join("notes.txt"), "hello").unwrap();
         fs::write(source.join("session.lock"), "locked").unwrap();
-        fs::write(source.join(LOCAL_HARDCORE_FILE), "true").unwrap();
+
         let archive_path = parent.join("world.zip");
 
-        create_save_archive(&source, &archive_path).unwrap();
+        create_save_archive(&source, &archive_path, Some(true)).unwrap();
 
         let mut archive = zip::ZipArchive::new(File::open(archive_path).unwrap()).unwrap();
         let entries = (0..archive.len())

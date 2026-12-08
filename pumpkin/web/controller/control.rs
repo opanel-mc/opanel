@@ -93,6 +93,7 @@ pub(super) async fn set_server_properties(
             .into_response();
     }
 
+    let _guard = pumpkin_config::WRITE_LOCK.lock().await;
     match pumpkin_config::write(configuration).await {
         Ok(()) => ApiResponse::ok(EmptyPayload {}).into_response(),
         Err(error) => {
