@@ -9,12 +9,15 @@ import net.minecraft.server.ServerMetadata;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.world.GameRules;
 import net.opanel.common.*;
+import net.opanel.common.features.ChatFeature;
 import net.opanel.exception.MissingPlayerCacheException;
 import net.opanel.common.features.CodeOfConductFeature;
 import net.opanel.fabric_helper.BaseFabricServer;
+import net.opanel.fabric_helper.FabricChat;
 import net.opanel.fabric_helper.utils.FabricUtils;
 import net.opanel.utils.Utils;
 
@@ -24,15 +27,23 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-public class FabricServer extends BaseFabricServer implements OPanelServer, CodeOfConductFeature {
+public class FabricServer extends BaseFabricServer implements OPanelServer, CodeOfConductFeature, ChatFeature {
     private final FabricChunkAccessor chunkAccessor;
 
     public FabricServer(MinecraftServer server) {
         super(server);
 
         chunkAccessor = new FabricChunkAccessor(server);
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        Text message = Text.translatable("chat.type.announcement", "Server", text);
+        FabricChat.broadcast(server, message, () -> server.getPlayerManager().broadcast(message, false), sessionActive, completed);
     }
 
     @Override

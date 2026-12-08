@@ -2,16 +2,20 @@
 
 import type { APIResponse, ExtensionPage, ExtensionPagesResponse, VersionResponse } from "@/lib/types";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { isAxiosError } from "axios";
+import { Button } from "@/components/ui/button";
+import { $ } from "@/lib/i18n";
+import { emitter } from "@/lib/emitter";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Bulletin } from "@/components/bulletin";
 import {
   SidebarInset,
   SidebarProvider
 } from "@/components/ui/sidebar";
-import { ExtensionsContext, VersionContext } from "@/contexts/api-context";
-import { sendGetRequest } from "@/lib/api";
+import { ExtensionsContext, RetryVersionContext, VersionContext } from "@/contexts/api-context";
+import { requestAuthCheck, sendGetRequest } from "@/lib/api";
 import { useKeydown } from "@/hooks/use-keydown";
-import { useCheckAuth } from "@/hooks/use-check-auth";
 import { changeSettings, getSettings } from "@/lib/settings";
 
 export default function PanelLayout({
@@ -19,20 +23,26 @@ export default function PanelLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const { push } = useRouter();
+  const [authAttempt, setAuthAttempt] = useState(0);
+  const [authFailed, setAuthFailed] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [versionInfo, setVersionInfo] = useState<APIResponse<VersionResponse>>();
+  const [versionFailed, setVersionFailed] = useState(false);
   const [extensionPages, setExtensionPages] = useState<ExtensionPage[]>([]);
 
   const fetchVersionInfo = async () => {
+    setVersionFailed(false);
     try {
-      const res = await sendGetRequest<VersionResponse>("/api/version");
+      const res = await sendGetRequest<VersionResponse>("/api/version", true, 10_000);
       if(res.version.split(".").length === 2) {
         res.version += ".0";
       }
       setVersionInfo(res);
     } catch (error) {
+      setVersionFailed(true);
       console.error("Error fetching version info:", error);
     }
   };
@@ -55,13 +65,33 @@ export default function PanelLayout({
     changeSettings("state.sidebar.open", sidebarOpen);
   }, [sidebarOpen]);
 
-  useCheckAuth(() => {
-    setAuthenticated(true);
-    fetchVersionInfo();
-    fetchExtensionPages();
-  });
+  useEffect(() => {
+    let active = true;
+    requestAuthCheck(10_000).then(() => {
+      if(!active) return;
+      setAuthenticated(true);
+      fetchVersionInfo();
+      fetchExtensionPages();
+    }, (error) => {
+      if(!active) return;
+      if(isAxiosError(error) && error.response?.status === 401) push("/login");
+      else {
+        setAuthFailed(true);
+        emitter.emit("loading-done");
+      }
+    });
+    return () => { active = false; };
+  }, [authAttempt, push]);
 
-  useKeydown("a", { ctrl: true }, (e) => e.preventDefault());
+  const retryAuth = () => {
+    setAuthFailed(false);
+    setAuthAttempt((attempt) => attempt + 1);
+  };
+
+  useKeydown("a", { ctrl: true }, (e) => {
+    if(e.target instanceof HTMLElement && (e.target.matches("input, textarea") || e.target.isContentEditable)) return;
+    e.preventDefault();
+  });
   useKeydown("p", { ctrl: true }, (e) => e.preventDefault());
   useKeydown("s", { ctrl: true }, (e) => e.preventDefault());
 
@@ -74,7 +104,14 @@ export default function PanelLayout({
         <ExtensionsContext value={extensionPages}>
           <AppSidebar />
           <SidebarInset className="min-w-0" suppressHydrationWarning>
-            {mounted ? children : <></>}
+            <RetryVersionContext value={versionFailed ? fetchVersionInfo : undefined}>
+              {authFailed ? (
+                <div role="alert" className="flex items-center gap-2 p-4">
+                  {$("common.error.server-info")}
+                  <Button variant="outline" size="sm" onClick={retryAuth}>{$("common.retry")}</Button>
+                </div>
+              ) : mounted ? children : <></>}
+            </RetryVersionContext>
           </SidebarInset>
           <Bulletin enabled={authenticated}/>
         </ExtensionsContext>

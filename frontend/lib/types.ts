@@ -205,6 +205,7 @@ export interface VersionResponse {
   version: string
   map: boolean
   mcdr: boolean
+  chat?: boolean
   monitorHistoryEnabled: boolean
   codeOfConduct: boolean
 }

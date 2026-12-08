@@ -7,8 +7,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.storage.LevelResource;
 import net.opanel.common.*;
+import net.opanel.common.features.ChatFeature;
 import net.opanel.exception.MissingPlayerCacheException;
 import net.opanel.neoforge_helper.BaseNeoServer;
+import net.opanel.neoforge_helper.NeoChat;
 import net.opanel.neoforge_helper.utils.NeoUtils;
 import net.opanel.utils.Utils;
 
@@ -18,15 +20,22 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-public class NeoServer extends BaseNeoServer implements OPanelServer {
+public class NeoServer extends BaseNeoServer implements OPanelServer, ChatFeature {
     private final NeoChunkAccessor chunkAccessor;
 
     public NeoServer(MinecraftServer server) {
         super(server);
 
         chunkAccessor = new NeoChunkAccessor(server);
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        NeoChat.broadcast(server, text, sessionActive, completed);
     }
 
     @Override

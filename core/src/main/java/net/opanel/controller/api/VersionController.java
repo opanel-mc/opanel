@@ -2,6 +2,7 @@ package net.opanel.controller.api;
 
 import io.javalin.http.Handler;
 import net.opanel.OPanel;
+import net.opanel.common.features.ChatFeature;
 import net.opanel.common.OPanelServer;
 import net.opanel.common.features.CodeOfConductFeature;
 import net.opanel.config.MapConfiguration;
@@ -27,6 +28,7 @@ public class VersionController extends BaseController {
         obj.put("serverType", server.getServerType().getName());
         obj.put("version", server.getVersion());
         obj.put("map", mapConfig.enabled);
+        obj.put("chat", server instanceof ChatFeature);
         obj.put("mcdr", OPanel.isMCDRBridgeActive());
         obj.put("monitorHistoryEnabled", plugin.getMonitorManager().isHistoryAvailable());
         if(server instanceof CodeOfConductFeature) {

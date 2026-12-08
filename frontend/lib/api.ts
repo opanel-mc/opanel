@@ -54,7 +54,7 @@ export async function sendGetBlobRequest(route: string, withCredentials = true, 
   })).data;
 }
 
-export async function sendPostRequest<R, T = any>(route: string, body?: T, withCredentials = true): Promise<APIResponse<R>> {
+export async function sendPostRequest<R, T = any>(route: string, body?: T, withCredentials = true, timeout?: number): Promise<APIResponse<R>> {
   const data = body ? (
     typeof body === "string"
     ? body
@@ -63,6 +63,7 @@ export async function sendPostRequest<R, T = any>(route: string, body?: T, withC
   
   return (await axios.request({
     method: "post",
+    timeout,
     maxBodyLength: Infinity,
     url: apiUrl + route,
     withCredentials,
@@ -137,9 +138,13 @@ export async function uploadFile(route: string, file: File, onProgress?: (progre
   })).data as APIResponse<never>;
 }
 
+export function requestAuthCheck(timeout?: number) {
+  return sendPostRequest("/api/auth/check", undefined, true, timeout);
+}
+
 export async function checkAuth(): Promise<boolean> {
   try {
-    await sendPostRequest("/api/auth/check");
+    await requestAuthCheck();
     return true;
   } catch (e: any) {
     return false;

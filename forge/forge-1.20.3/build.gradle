@@ -70,6 +70,7 @@ tasks.named('processResources', ProcessResources) {
 }
 
 shadowJar {
+    manifest.attributes('MixinConfigs': 'opanel.forge.chat.mixins.json')
     configurations = [project.configurations.shadowImplementation]
     mergeServiceFiles()
 
