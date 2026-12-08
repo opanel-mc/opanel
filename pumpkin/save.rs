@@ -242,7 +242,10 @@ impl Save {
 
     fn settings_sync(&self) -> Result<SaveSettings, SaveError> {
         let metadata = read_save_metadata(self.path(), self.fallback)?;
-        Ok(self.resolved_settings(&metadata))
+        Ok(SaveSettings {
+            hardcore: metadata.hardcore,
+            ..self.resolved_settings(&metadata)
+        })
     }
 
     pub(crate) async fn apply_edit(&self, edit: SaveEdit) -> Result<(), SaveError> {
