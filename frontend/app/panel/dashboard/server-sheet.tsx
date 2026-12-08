@@ -76,9 +76,12 @@ export function ServerSheet({
       const propertiesObj: ServerProperties = new Properties(rawProperties).toObject();
       for(const key in propertiesObj) {
         const value = propertiesObj[key] as string;
-        if(value === "true" || value === "false") {
+        // Only convert values whose preset declares a non-string type, so long
+        // numeric strings (seeds) and leading zeros stay intact
+        const type = serverPropertiesPresets.find(({ id }) => id === key)?.type;
+        if(type === "boolean" && (value === "true" || value === "false")) {
           propertiesObj[key] = value === "true";
-        } else if(isNumeric(value)) {
+        } else if(type === "number" && isNumeric(value)) {
           propertiesObj[key] = Number(value);
         } else {
           propertiesObj[key] = value.replaceAll("\n", "\\n");

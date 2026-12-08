@@ -290,4 +290,40 @@ describe("server sheet", () => {
     expect(submitted).toContain("server-port=25565");
     expect(submitted).not.toContain("server-port=25566");
   });
+
+  it("keeps large numeric seeds and leading zeros intact", async () => {
+    const user = userEvent.setup();
+    vi.mocked(sendGetRequest).mockResolvedValueOnce({
+      properties: stringToBase64([
+        "motd=A Minecraft Server",
+        "level-name=001",
+        "level-seed=9223372036854775807",
+        "rcon.password=012345",
+        "server-port=25565"
+      ].join("\n"))
+    } as never);
+
+    render(
+      <ServerSheet asChild>
+        <button type="button">open properties</button>
+      </ServerSheet>
+    );
+
+    await user.click(screen.getByRole("button", { name: "open properties" }));
+
+    const serverPort = await screen.findByLabelText("server-port");
+    await user.clear(serverPort);
+    await user.type(serverPort, "25566");
+
+    await user.click(screen.getByRole("button", { name: "[dialog.save]" }));
+
+    await waitFor(() => expect(sendPostRequest).toHaveBeenCalledTimes(1));
+
+    const [, body] = vi.mocked(sendPostRequest).mock.calls[0];
+    const submitted = base64ToString(body as string);
+    expect(submitted).toContain("level-seed=9223372036854775807");
+    expect(submitted).toContain("level-name=001");
+    expect(submitted).toContain("rcon.password=012345");
+    expect(submitted).toContain("server-port=25566");
+  });
 });
