@@ -298,24 +298,24 @@ impl Save {
     }
 
     pub(crate) async fn archive_to(&self, target: &Path) -> Result<(), SaveError> {
+        let guard = pumpkin_config::WRITE_LOCK.lock().await;
+        if self.is_running() {
+            self.server
+                .save_all()
+                .await
+                .map_err(|error| SaveError::Server(error.to_string()))?;
+        }
+        let configuration = SaveConfiguration::read(&self.server).await?;
+        let configured = (configuration.current_name.as_ref() == self.name())
+            .then_some(configuration.settings.hardcore);
         let source = self.path.clone();
-        let root_data = {
-            let _guard = pumpkin_config::WRITE_LOCK.lock().await;
-            if self.is_running() {
-                self.server
-                    .save_all()
-                    .await
-                    .map_err(|error| SaveError::Server(error.to_string()))?;
-            }
-            let configuration = SaveConfiguration::read(&self.server).await?;
-            let configured = (configuration.current_name.as_ref() == self.name())
-                .then_some(configuration.settings.hardcore);
-            let source = source.clone();
-            tokio::task::spawn_blocking(move || archive_level_data(&source, configured)).await??
-        };
         let target = target.to_path_buf();
-        tokio::task::spawn_blocking(move || create_save_archive(&source, &target, &root_data))
-            .await?
+        tokio::task::spawn_blocking(move || {
+            let _guard = guard;
+            let root_data = archive_level_data(&source, configured)?;
+            create_save_archive(&source, &target, root_data.as_deref())
+        })
+        .await?
     }
 
     pub(crate) async fn toggle_datapack(
@@ -354,12 +354,16 @@ impl Save {
     }
 
     pub(crate) async fn delete(self) -> Result<(), SaveError> {
-        let _guard = pumpkin_config::WRITE_LOCK.lock().await;
+        let guard = pumpkin_config::WRITE_LOCK.lock().await;
         let configuration = SaveConfiguration::read(&self.server).await?;
         if self.is_running() || configuration.current_name.as_ref() == self.name() {
             return Err(SaveError::ActiveSave);
         }
-        tokio::task::spawn_blocking(move || fs::remove_dir_all(self.path)).await??;
+        tokio::task::spawn_blocking(move || {
+            let _guard = guard;
+            fs::remove_dir_all(self.path)
+        })
+        .await??;
         Ok(())
     }
 }
@@ -691,13 +695,16 @@ fn directory_size(path: &Path) -> io::Result<u64> {
     Ok(size)
 }
 
-fn archive_level_data(source: &Path, configured: Option<bool>) -> Result<Vec<u8>, SaveError> {
+fn archive_level_data(
+    source: &Path,
+    configured: Option<bool>,
+) -> Result<Option<Vec<u8>>, SaveError> {
     let hardcore = match configured {
         Some(value) => Some(value),
         None => read_local_hardcore(source)?,
     };
     let Some(hardcore) = hardcore else {
-        return Ok(fs::read(source.join(LEVEL_DATA_FILE))?);
+        return Ok(None);
     };
     let mut root = read_level_data(source)?;
     let data = data_compound_mut(&mut root)?;
@@ -723,17 +730,21 @@ fn archive_level_data(source: &Path, configured: Option<bool>) -> Result<Vec<u8>
     let mut bytes = Vec::new();
     write_gzip_compound_tag(root, &mut bytes)
         .map_err(|error| SaveError::InvalidLevelData(error.to_string()))?;
-    Ok(bytes)
+    Ok(Some(bytes))
 }
 
-fn create_save_archive(source: &Path, target: &Path, root_data: &[u8]) -> Result<(), SaveError> {
+fn create_save_archive(
+    source: &Path,
+    target: &Path,
+    root_data: Option<&[u8]>,
+) -> Result<(), SaveError> {
     let root_name = source
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or_else(|| SaveError::InvalidLevelData("invalid save directory name".to_string()))?;
     let file = File::create(target)?;
     let mut writer = ZipWriter::new(file);
-    add_directory_to_archive(&mut writer, source, root_name, Some(root_data))?;
+    add_directory_to_archive(&mut writer, source, root_name, root_data)?;
     writer.finish()?;
     Ok(())
 }
@@ -1109,6 +1120,23 @@ mod tests {
     }
 
     #[test]
+    fn archive_copies_unmodified_level_data_as_is() {
+        let parent = temporary_directory("archive-unmodified");
+        let source = parent.join("world");
+        write_test_level_data(&source);
+        let archive_path = parent.join("world.zip");
+
+        assert!(archive_level_data(&source, None).unwrap().is_none());
+        create_save_archive(&source, &archive_path, None).unwrap();
+        let mut archive = zip::ZipArchive::new(File::open(&archive_path).unwrap()).unwrap();
+        let mut bytes = Vec::new();
+        io::copy(&mut archive.by_name("world/level.dat").unwrap(), &mut bytes).unwrap();
+        assert_eq!(bytes, fs::read(source.join(LEVEL_DATA_FILE)).unwrap());
+        drop(archive);
+        fs::remove_dir_all(parent).unwrap();
+    }
+
+    #[test]
     fn archive_exports_configured_hardcore_without_local_settings() {
         let parent = temporary_directory("archive-source");
         let source = parent.join("world");
@@ -1125,7 +1153,7 @@ mod tests {
         write_level_data(&source, root).unwrap();
         let snapshot = archive_level_data(&source, Some(true)).unwrap();
         write_test_level_data(&source);
-        create_save_archive(&source, &archive_path, &snapshot).unwrap();
+        create_save_archive(&source, &archive_path, snapshot.as_deref()).unwrap();
 
         let mut archive = zip::ZipArchive::new(File::open(archive_path).unwrap()).unwrap();
         let entries = (0..archive.len())

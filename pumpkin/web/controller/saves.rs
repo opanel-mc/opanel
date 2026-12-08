@@ -226,7 +226,9 @@ pub(super) async fn upload_save(
         let archive = temporary_archive.clone();
         let extraction_target = target.clone();
         let extraction_name = save_name.clone();
+        let guard = crate::utils::pumpkin_config::WRITE_LOCK.lock().await;
         let result = tokio::task::spawn_blocking(move || {
+            let _guard = guard;
             extract_save_archive(&archive, &extraction_target, &extraction_name)
         })
         .await;
