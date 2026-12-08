@@ -224,7 +224,16 @@ impl Save {
     fn resolved_settings(&self, metadata: &SaveMetadata) -> SaveSettings {
         let runtime = if self.is_running() {
             let level_info = self.server.level_info.load();
-            Some((level_info.difficulty, level_info.difficulty_locked))
+            let hardcore = if self.is_current() {
+                self.fallback.hardcore
+            } else {
+                self.server.basic_config.hardcore
+            };
+            Some((
+                level_info.difficulty,
+                level_info.difficulty_locked,
+                hardcore,
+            ))
         } else {
             None
         };
@@ -362,15 +371,18 @@ struct SaveMetadata {
 
 fn resolve_save_settings(
     metadata: &SaveMetadata,
-    runtime: Option<(Difficulty, bool)>,
+    runtime: Option<(Difficulty, bool, bool)>,
 ) -> SaveSettings {
-    let (difficulty, difficulty_locked) =
-        runtime.unwrap_or((metadata.difficulty, metadata.difficulty_locked));
+    let (difficulty, difficulty_locked, hardcore) = runtime.unwrap_or((
+        metadata.difficulty,
+        metadata.difficulty_locked,
+        metadata.hardcore,
+    ));
     SaveSettings {
         game_mode: metadata.game_mode,
         difficulty,
         difficulty_locked,
-        hardcore: metadata.hardcore,
+        hardcore,
     }
 }
 
@@ -719,13 +731,13 @@ mod tests {
     }
 
     #[test]
-    fn runtime_snapshot_replaces_only_file_difficulty_fields() {
+    fn running_snapshot_uses_configured_hardcore() {
         let metadata = SaveMetadata {
             display_name: "World".to_string(),
             game_mode: GameMode::Creative,
             difficulty: Difficulty::Easy,
             difficulty_locked: false,
-            hardcore: true,
+            hardcore: false,
             datapacks: BTreeMap::new(),
         };
 
@@ -733,9 +745,9 @@ mod tests {
         assert_eq!(stopped.game_mode, GameMode::Creative);
         assert_eq!(stopped.difficulty, Difficulty::Easy);
         assert!(!stopped.difficulty_locked);
-        assert!(stopped.hardcore);
+        assert!(!stopped.hardcore);
 
-        let running = resolve_save_settings(&metadata, Some((Difficulty::Hard, true)));
+        let running = resolve_save_settings(&metadata, Some((Difficulty::Hard, true, true)));
         assert_eq!(running.game_mode, GameMode::Creative);
         assert_eq!(running.difficulty, Difficulty::Hard);
         assert!(running.difficulty_locked);
