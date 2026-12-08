@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeMap,
     fs::{self, File},
-    path::{Path, PathBuf},
+    path::Path,
     str::FromStr,
     sync::Arc,
 };
@@ -15,14 +15,16 @@ use axum::{
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
 use pumpkin_util::{Difficulty, GameMode};
 use serde::{Deserialize, Serialize};
-use tokio::io::AsyncWriteExt;
 use tracing::{error, warn};
 use zip::ZipArchive;
 
 use crate::{
     opanel::OPanel,
     save::{LEVEL_DATA_FILE, LOCAL_HARDCORE_FILE, Save, SaveEdit, SaveError, SaveSnapshot},
-    utils::file::{is_safe_file_name, random_temporary_path},
+    utils::{
+        file::{is_safe_file_name, random_temporary_path},
+        upload::{UploadError, save_field},
+    },
     web::{
         controller::control::EmptyPayload,
         response::{ApiError, ApiResponse},
@@ -163,14 +165,26 @@ pub(super) async fn download_save(
 
 pub(super) async fn upload_save(
     State(_opanel): State<Arc<OPanel>>,
+    multipart: Multipart,
+) -> Response {
+    upload_save_to(
+        Path::new("."),
+        &std::env::temp_dir().join("opanel"),
+        multipart,
+    )
+    .await
+}
+
+async fn upload_save_to(
+    root: &Path,
+    temporary_directory: &Path,
     mut multipart: Multipart,
 ) -> Response {
-    let temporary_directory = std::env::temp_dir().join("opanel");
-    if let Err(error) = tokio::fs::create_dir_all(&temporary_directory).await {
+    if let Err(error) = tokio::fs::create_dir_all(temporary_directory).await {
         return internal_error("failed to create the temporary directory", error);
     }
 
-    while let Some(mut field) = match multipart.next_field().await {
+    while let Some(field) = match multipart.next_field().await {
         Ok(field) => field,
         Err(error) => return bad_request(error.to_string()),
     } {
@@ -187,52 +201,28 @@ pub(super) async fn upload_save(
             return bad_request("Illegal save file name.");
         }
         let save_name = save_name.to_string();
-        let target = PathBuf::from(&save_name);
+        let target = root.join(&save_name);
         if target.exists() {
             return ApiError::new(StatusCode::CONFLICT, "Save name conflict.").into_response();
         }
 
-        let temporary_archive = match random_temporary_path(&temporary_directory, "upload") {
-            Ok(path) => path,
-            Err(error) => return internal_error("failed to create an upload name", error),
-        };
-        let mut output = match tokio::fs::File::create(&temporary_archive).await {
-            Ok(output) => output,
-            Err(error) => return internal_error("failed to create the uploaded archive", error),
-        };
-        let mut uploaded_size = 0_u64;
-        loop {
-            match field.chunk().await {
-                Ok(Some(chunk)) => {
-                    uploaded_size += chunk.len() as u64;
-                    if let Err(error) = output.write_all(&chunk).await {
-                        let _ = tokio::fs::remove_file(&temporary_archive).await;
-                        return internal_error("failed to write the uploaded archive", error);
-                    }
-                }
-                Ok(None) => break,
-                Err(error) => {
-                    let _ = tokio::fs::remove_file(&temporary_archive).await;
-                    return bad_request(error.to_string());
-                }
+        let upload = match save_field(field, temporary_directory).await {
+            Ok(upload) => upload,
+            Err(UploadError::Multipart(error)) => return bad_request(error.to_string()),
+            Err(UploadError::Io(error)) => {
+                return internal_error("failed to write the uploaded archive", error);
             }
-        }
-        drop(output);
-        if uploaded_size == 0 {
-            let _ = tokio::fs::remove_file(&temporary_archive).await;
+        };
+        if upload.size == 0 {
             return bad_request("File is missing.");
         }
 
-        let archive = temporary_archive.clone();
-        let extraction_target = target.clone();
-        let extraction_name = save_name.clone();
-        let guard = crate::utils::pumpkin_config::WRITE_LOCK.lock().await;
+        let guard = crate::save::lock_save(&save_name).await;
         let result = tokio::task::spawn_blocking(move || {
             let _guard = guard;
-            extract_save_archive(&archive, &extraction_target, &extraction_name)
+            extract_save_archive(upload.path(), &target, &save_name)
         })
         .await;
-        let _ = tokio::fs::remove_file(&temporary_archive).await;
         return match result {
             Ok(Ok(())) => ApiResponse::ok(EmptyPayload {}).into_response(),
             Ok(Err(ArchiveError::Conflict)) => {
@@ -424,8 +414,20 @@ fn internal_error(context: &str, error: impl std::fmt::Display) -> Response {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::{
+        future::{Future, poll_fn},
+        io::{Cursor, Write},
+        path::PathBuf,
+        task::Poll,
+        time::Duration,
+    };
 
+    use axum::{
+        body::{Body, to_bytes},
+        extract::FromRequest,
+        http::Request,
+    };
+    use tokio::{sync::OwnedMutexGuard, time::timeout};
     use zip::{ZipWriter, write::SimpleFileOptions};
 
     use super::*;
@@ -434,6 +436,168 @@ mod tests {
         let path = random_temporary_path(&std::env::temp_dir(), label).unwrap();
         fs::create_dir_all(&path).unwrap();
         path
+    }
+
+    fn archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+        for &(name, contents) in entries {
+            writer
+                .start_file(name, SimpleFileOptions::default())
+                .unwrap();
+            writer.write_all(contents).unwrap();
+        }
+        writer.finish().unwrap().into_inner()
+    }
+
+    async fn upload_multipart(save_name: &str, contents: &[u8]) -> Multipart {
+        let mut body = format!(
+            "--test\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{save_name}.zip\"\r\n\r\n",
+        )
+        .into_bytes();
+        body.extend_from_slice(contents);
+        body.extend_from_slice(b"\r\n--test--\r\n");
+        let request = Request::post("/saves/upload")
+            .header("content-type", "multipart/form-data; boundary=test")
+            .body(Body::from(body))
+            .unwrap();
+        Multipart::from_request(request, &()).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn cancelling_upload_waiting_for_the_same_save_removes_the_temporary_archive() {
+        let directory = temporary_directory("cancel-upload");
+        let temporary = directory.join("uploads");
+        let save_name = directory.file_name().unwrap().to_str().unwrap();
+        let contents = archive(&[(LEVEL_DATA_FILE, b"level data")]);
+        let multipart = upload_multipart(save_name, &contents).await;
+        let mut guard = Some(crate::save::lock_save(save_name).await);
+        let lock = Arc::clone(OwnedMutexGuard::mutex(guard.as_ref().unwrap()));
+        let mut upload = Box::pin(upload_save_to(&directory, &temporary, multipart));
+
+        timeout(
+            Duration::from_secs(5),
+            poll_fn(|cx| {
+                assert!(upload.as_mut().poll(cx).is_pending());
+                drop(guard.take());
+                // Tokio reserves the released lock for an already queued upload.
+                match Arc::clone(&lock).try_lock_owned() {
+                    Ok(acquired) => {
+                        guard = Some(acquired);
+                        Poll::Pending
+                    }
+                    Err(_) => Poll::Ready(()),
+                }
+            }),
+        )
+        .await
+        .expect("upload should queue for its save lock");
+        let files: Vec<_> = fs::read_dir(&temporary)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert_eq!(files.len(), 1);
+        assert_eq!(fs::read(&files[0]).unwrap(), contents);
+
+        drop(upload);
+
+        assert!(fs::read_dir(&temporary).unwrap().next().is_none());
+        assert!(!directory.join(save_name).exists());
+        drop(lock.try_lock_owned().unwrap());
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn upload_completes_while_configuration_and_another_save_are_locked() {
+        let directory = temporary_directory("independent-upload");
+        let temporary = directory.join("uploads");
+        let save_name = directory.file_name().unwrap().to_str().unwrap();
+        let contents = archive(&[(LEVEL_DATA_FILE, b"level data")]);
+        let multipart = upload_multipart(save_name, &contents).await;
+        let _save_guard = crate::save::lock_save(&format!("{save_name}-busy")).await;
+        let _configuration_guard = crate::utils::pumpkin_config::WRITE_LOCK.lock().await;
+
+        let response = timeout(
+            Duration::from_secs(5),
+            upload_save_to(&directory, &temporary, multipart),
+        )
+        .await
+        .expect("an unrelated save upload must not wait for the configuration lock");
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            fs::read(directory.join(save_name).join(LEVEL_DATA_FILE)).unwrap(),
+            b"level data"
+        );
+        assert!(fs::read_dir(&temporary).unwrap().next().is_none());
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn upload_cleans_up_temporary_archives_after_success_and_rejection() {
+        let directory = temporary_directory("upload-results");
+        let temporary = directory.join("uploads");
+        for (name, contents, status, message) in [
+            (
+                "valid",
+                archive(&[
+                    (LEVEL_DATA_FILE, b"level data"),
+                    (LOCAL_HARDCORE_FILE, b"true"),
+                ]),
+                StatusCode::OK,
+                "",
+            ),
+            (
+                "invalid-zip",
+                b"not a zip".to_vec(),
+                StatusCode::FORBIDDEN,
+                "Invalid save file, zip slip detected.",
+            ),
+            (
+                "unsafe-zip",
+                archive(&[("../outside.txt", b"unsafe")]),
+                StatusCode::FORBIDDEN,
+                "Invalid save file, zip slip detected.",
+            ),
+            (
+                "invalid-save",
+                archive(&[("notes.txt", b"not a save")]),
+                StatusCode::BAD_REQUEST,
+                "Invalid save file.",
+            ),
+            (
+                "empty",
+                Vec::new(),
+                StatusCode::BAD_REQUEST,
+                "File is missing.",
+            ),
+        ] {
+            let response = upload_save_to(
+                &directory,
+                &temporary,
+                upload_multipart(name, &contents).await,
+            )
+            .await;
+
+            assert_eq!(response.status(), status, "{name}");
+            let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+                serde_json::json!({"code": status.as_u16(), "error": message})
+            );
+            let target = directory.join(name);
+            if status == StatusCode::OK {
+                assert_eq!(
+                    fs::read(target.join(LEVEL_DATA_FILE)).unwrap(),
+                    b"level data"
+                );
+                assert!(!target.join(LOCAL_HARDCORE_FILE).exists());
+            } else {
+                assert!(!target.exists());
+            }
+            assert!(fs::read_dir(&temporary).unwrap().next().is_none());
+        }
+        assert!(!directory.join("outside.txt").exists());
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
