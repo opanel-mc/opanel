@@ -326,4 +326,42 @@ describe("server sheet", () => {
     expect(submitted).toContain("rcon.password=012345");
     expect(submitted).toContain("server-port=25566");
   });
+
+  it("keeps undeclared and non-canonical values intact on a full rewrite", async () => {
+    const user = userEvent.setup();
+    vi.mocked(sendGetRequest).mockResolvedValueOnce({
+      properties: stringToBase64([
+        "motd=A Minecraft Server",
+        "management-server-secret=0123456789012345678901234567890123456789",
+        "my-mod.enabled=true",
+        "my-mod.max=50",
+        "server-port=025565"
+      ].join("\n"))
+    } as never);
+
+    render(
+      <ServerSheet asChild>
+        <button type="button">open properties</button>
+      </ServerSheet>
+    );
+
+    await user.click(screen.getByRole("button", { name: "open properties" }));
+
+    const modMax = await screen.findByLabelText("my-mod.max");
+    await user.clear(modMax);
+    await user.type(modMax, "60");
+
+    await user.click(screen.getByRole("button", { name: "[dialog.save]" }));
+
+    await waitFor(() => expect(sendPostRequest).toHaveBeenCalledTimes(1));
+
+    const [, body] = vi.mocked(sendPostRequest).mock.calls[0];
+    expect(base64ToString(body as string)).toBe([
+      "motd=A Minecraft Server",
+      "management-server-secret=0123456789012345678901234567890123456789",
+      "my-mod.enabled=true",
+      "my-mod.max=60",
+      "server-port=025565"
+    ].join("\n") + "\n");
+  });
 });

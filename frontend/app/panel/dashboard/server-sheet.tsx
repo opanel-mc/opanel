@@ -24,7 +24,7 @@ import {
   type ServerProperties
 } from "@/lib/server-config";
 import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
-import { base64ToString, isNumeric, objectToMap, stringToBase64 } from "@/lib/utils";
+import { base64ToString, objectToMap, stringToBase64 } from "@/lib/utils";
 import {
   Field,
   FieldContent,
@@ -76,12 +76,13 @@ export function ServerSheet({
       const propertiesObj: ServerProperties = new Properties(rawProperties).toObject();
       for(const key in propertiesObj) {
         const value = propertiesObj[key] as string;
-        // Only convert values whose preset declares a non-string type, so long
-        // numeric strings (seeds) and leading zeros stay intact
+        // Only convert values whose preset declares a non-string type, and only
+        // when the conversion round-trips, so long numbers and leading zeros
+        // survive the full rewrite on save
         const type = serverPropertiesPresets.find(({ id }) => id === key)?.type;
         if(type === "boolean" && (value === "true" || value === "false")) {
           propertiesObj[key] = value === "true";
-        } else if(type === "number" && isNumeric(value)) {
+        } else if(type === "number" && String(Number(value)) === value) {
           propertiesObj[key] = Number(value);
         } else {
           propertiesObj[key] = value.replaceAll("\n", "\\n");
