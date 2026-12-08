@@ -224,28 +224,20 @@ impl Save {
     fn resolved_settings(&self, metadata: &SaveMetadata) -> SaveSettings {
         let runtime = if self.is_running() {
             let level_info = self.server.level_info.load();
-            let hardcore = if self.is_current() {
-                self.fallback.hardcore
-            } else {
-                self.server.basic_config.hardcore
-            };
-            Some((
-                level_info.difficulty,
-                level_info.difficulty_locked,
-                hardcore,
-            ))
+            Some((level_info.difficulty, level_info.difficulty_locked))
         } else {
             None
         };
-        resolve_save_settings(metadata, runtime)
+        resolve_save_settings(
+            metadata,
+            runtime,
+            self.is_current().then_some(self.fallback.hardcore),
+        )
     }
 
     fn settings_sync(&self) -> Result<SaveSettings, SaveError> {
         let metadata = read_save_metadata(self.path(), self.fallback)?;
-        Ok(SaveSettings {
-            hardcore: metadata.hardcore,
-            ..self.resolved_settings(&metadata)
-        })
+        Ok(self.resolved_settings(&metadata))
     }
 
     pub(crate) async fn apply_edit(&self, edit: SaveEdit) -> Result<(), SaveError> {
@@ -374,18 +366,16 @@ struct SaveMetadata {
 
 fn resolve_save_settings(
     metadata: &SaveMetadata,
-    runtime: Option<(Difficulty, bool, bool)>,
+    runtime: Option<(Difficulty, bool)>,
+    configured_hardcore: Option<bool>,
 ) -> SaveSettings {
-    let (difficulty, difficulty_locked, hardcore) = runtime.unwrap_or((
-        metadata.difficulty,
-        metadata.difficulty_locked,
-        metadata.hardcore,
-    ));
+    let (difficulty, difficulty_locked) =
+        runtime.unwrap_or((metadata.difficulty, metadata.difficulty_locked));
     SaveSettings {
         game_mode: metadata.game_mode,
         difficulty,
         difficulty_locked,
-        hardcore,
+        hardcore: configured_hardcore.unwrap_or(metadata.hardcore),
     }
 }
 
@@ -464,9 +454,10 @@ fn read_save_metadata(path: &Path, fallback: SaveSettings) -> Result<SaveMetadat
         .and_then(|settings| settings.get_bool("locked"))
         .or_else(|| data.get_bool("DifficultyLocked"))
         .unwrap_or(fallback.difficulty_locked);
-    let hardcore = modern_difficulty
-        .and_then(|settings| settings.get_bool("hardcore"))
-        .or_else(|| data.get_bool("hardcore"))
+    // Pumpkin rewrites difficulty_settings.hardcore to false on world saves.
+    let hardcore = data
+        .get_bool("hardcore")
+        .or_else(|| modern_difficulty.and_then(|settings| settings.get_bool("hardcore")))
         .unwrap_or(fallback.hardcore);
     let mut datapacks = BTreeMap::new();
     if let Some(packs) = data.get_compound("DataPacks") {
@@ -744,17 +735,68 @@ mod tests {
             datapacks: BTreeMap::new(),
         };
 
-        let stopped = resolve_save_settings(&metadata, None);
+        let stopped = resolve_save_settings(&metadata, None, None);
         assert_eq!(stopped.game_mode, GameMode::Creative);
         assert_eq!(stopped.difficulty, Difficulty::Easy);
         assert!(!stopped.difficulty_locked);
         assert!(!stopped.hardcore);
 
-        let running = resolve_save_settings(&metadata, Some((Difficulty::Hard, true, true)));
+        let running = resolve_save_settings(&metadata, Some((Difficulty::Hard, true)), Some(true));
         assert_eq!(running.game_mode, GameMode::Creative);
         assert_eq!(running.difficulty, Difficulty::Hard);
         assert!(running.difficulty_locked);
         assert!(running.hardcore);
+    }
+
+    #[test]
+    fn renaming_running_save_after_switch_preserves_next_start_hardcore() {
+        let directory = temporary_directory("rename-after-switch");
+        write_test_level_data(&directory);
+        for saved in [false, true] {
+            let edit = SaveEdit::new(
+                "A".into(),
+                GameMode::Survival,
+                Difficulty::Hard,
+                true,
+                saved,
+            );
+            edit_save_metadata(&directory, &edit, false).unwrap();
+            let mut root = read_level_data(&directory).unwrap();
+            let data = data_compound_mut(&mut root).unwrap();
+            let mut modern = data.get_compound("difficulty_settings").unwrap().clone();
+            modern.put_bool("hardcore", false);
+            data.put_compound("difficulty_settings", modern);
+            write_level_data(&directory, root).unwrap();
+
+            let mut config = DocumentMut::new();
+            let other = SaveSettings {
+                hardcore: !saved,
+                ..edit.settings
+            };
+            set_save_configuration(&mut config, Some("B"), other);
+            let metadata = read_save_metadata(&directory, other).unwrap();
+            let runtime = Some((Difficulty::Hard, true));
+            let form = resolve_save_settings(&metadata, runtime, None);
+            edit_save_metadata(
+                &directory,
+                &SaveEdit {
+                    display_name: "Renamed".into(),
+                    settings: form,
+                },
+                false,
+            )
+            .unwrap();
+
+            let renamed = read_save_metadata(&directory, other).unwrap();
+            assert_eq!(renamed.display_name, "Renamed");
+            set_save_configuration(
+                &mut config,
+                Some("A"),
+                resolve_save_settings(&renamed, runtime, None),
+            );
+            assert_eq!(config["hardcore"].as_bool(), Some(saved));
+        }
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
