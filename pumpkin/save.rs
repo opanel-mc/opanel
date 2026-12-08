@@ -278,30 +278,30 @@ impl Save {
         let config_guard = pumpkin_config::WRITE_LOCK.lock().await;
         let configuration = SaveConfiguration::read(&self.server).await?;
         let path = self.path.clone();
-        let file_edit = edit.clone();
+        let settings = edit.settings;
         let (_save_guard, _config_guard) = tokio::task::spawn_blocking(move || {
-            edit_save_metadata(&path, &file_edit, !is_running)?;
+            edit_save_metadata(&path, &edit, !is_running)?;
             Ok::<_, SaveError>((save_guard, config_guard))
         })
         .await??;
 
         if configuration.current_name.as_ref() == self.name() {
-            update_save_configuration(None, edit.settings).await?;
+            update_save_configuration(None, settings).await?;
         }
 
         if is_running {
             let level_info = self.server.level_info.load();
-            let difficulty_changed = level_info.difficulty != edit.settings.difficulty;
+            let difficulty_changed = level_info.difficulty != settings.difficulty;
             let difficulty_lock_changed =
-                level_info.difficulty_locked != edit.settings.difficulty_locked;
+                level_info.difficulty_locked != settings.difficulty_locked;
             drop(level_info);
 
             if difficulty_changed {
-                self.server.set_difficulty(edit.settings.difficulty, true);
+                self.server.set_difficulty(settings.difficulty, true);
             }
             if difficulty_lock_changed {
                 self.server
-                    .set_difficulty_locked(edit.settings.difficulty_locked);
+                    .set_difficulty_locked(settings.difficulty_locked);
             }
         }
         Ok(())
@@ -1254,6 +1254,38 @@ mod tests {
         assert_eq!(modern.get_string("difficulty"), Some("hard"));
         assert_eq!(modern.get_bool("locked"), Some(true));
         fs::remove_dir_all(source).unwrap();
+    }
+
+    #[test]
+    fn archive_prefers_configured_hardcore_and_excludes_local_settings() {
+        let parent = temporary_directory("archive-local-hardcore");
+        let source = parent.join("world");
+        write_test_level_data(&source);
+        for (configured, local, expected) in [
+            (Some(true), false, true),
+            (Some(false), true, false),
+            (None, true, true),
+        ] {
+            write_local_hardcore(&source, local).unwrap();
+            let snapshot = archive_level_data(&source, configured).unwrap();
+            let archive_path = parent.join("world.zip");
+            create_save_archive(&source, &archive_path, snapshot.as_deref()).unwrap();
+
+            let mut archive = zip::ZipArchive::new(File::open(archive_path).unwrap()).unwrap();
+            assert!(matches!(
+                archive.by_name(&format!("world/{LOCAL_HARDCORE_FILE}")),
+                Err(zip::result::ZipError::FileNotFound)
+            ));
+            let mut bytes = Vec::new();
+            io::copy(&mut archive.by_name("world/level.dat").unwrap(), &mut bytes).unwrap();
+            let root = read_gzip_compound_tag(io::Cursor::new(bytes)).unwrap();
+            assert_eq!(
+                root.get_compound("Data").unwrap().get_bool("hardcore"),
+                Some(expected)
+            );
+            assert_eq!(read_local_hardcore(&source).unwrap(), Some(local));
+        }
+        fs::remove_dir_all(parent).unwrap();
     }
 
     #[test]
