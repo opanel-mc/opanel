@@ -24,6 +24,7 @@ use crate::utils::{
 };
 
 pub(crate) const LEVEL_DATA_FILE: &str = "level.dat";
+const PANEL_HARDCORE_TAG: &str = "OPanelPumpkinHardcore";
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SaveSettings {
@@ -456,8 +457,9 @@ fn read_save_metadata(path: &Path, fallback: SaveSettings) -> Result<SaveMetadat
         .unwrap_or(fallback.difficulty_locked);
     // Pumpkin rewrites difficulty_settings.hardcore to false on world saves.
     let hardcore = data
-        .get_bool("hardcore")
+        .get_bool(PANEL_HARDCORE_TAG)
         .or_else(|| modern_difficulty.and_then(|settings| settings.get_bool("hardcore")))
+        .or_else(|| data.get_bool("hardcore"))
         .unwrap_or(fallback.hardcore);
     let mut datapacks = BTreeMap::new();
     if let Some(packs) = data.get_compound("DataPacks") {
@@ -488,6 +490,7 @@ fn edit_save_metadata(
     data.put_string("LevelName", edit.display_name.clone());
     data.put_int("GameType", edit.settings.game_mode as i32);
     data.put_bool("hardcore", edit.settings.hardcore);
+    data.put_bool(PANEL_HARDCORE_TAG, edit.settings.hardcore);
     let mut modern = data
         .get_compound("difficulty_settings")
         .cloned()
@@ -746,6 +749,26 @@ mod tests {
         assert_eq!(running.difficulty, Difficulty::Hard);
         assert!(running.difficulty_locked);
         assert!(running.hardcore);
+    }
+
+    #[test]
+    fn imported_save_prefers_modern_hardcore_over_legacy_tag() {
+        let directory = temporary_directory("imported-hardcore");
+        write_test_level_data(&directory);
+        let fallback =
+            SaveSettings::normalized(GameMode::Survival, Difficulty::Normal, false, false);
+        for hardcore in [false, true] {
+            let mut root = read_level_data(&directory).unwrap();
+            let data = data_compound_mut(&mut root).unwrap();
+            data.put_bool("hardcore", !hardcore);
+            let mut modern = NbtCompound::new();
+            modern.put_bool("hardcore", hardcore);
+            data.put_compound("difficulty_settings", modern);
+            write_level_data(&directory, root).unwrap();
+            let metadata = read_save_metadata(&directory, fallback).unwrap();
+            assert_eq!(metadata.hardcore, hardcore);
+        }
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
