@@ -1,0 +1,85 @@
+package net.opanel.fabric_26_4;
+
+import com.cozooo.dlc_fileops_helper.FileOpsHelperBootstrap;
+import net.fabricmc.api.DedicatedServerModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.server.MinecraftServer;
+import net.opanel.OPanel;
+import net.opanel.fabric_26_4.command.OPanelCommand;
+import net.opanel.fabric_26_4.terminal.LogListenerManagerImpl;
+import net.opanel.fabric_helper_unmapped.config.ConfigManagerImpl;
+import org.apache.logging.log4j.LogManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.nio.file.Paths;
+
+public class Main implements DedicatedServerModInitializer {
+    public static final String MODID = "opanel";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
+    public OPanel instance;
+
+    private LogListenerManagerImpl logListenerAppender;
+
+    @Override
+    public void onInitializeServer() {
+        FileOpsHelperBootstrap.initialize(Paths.get(""), OPanel.TMP_DIR_PATH);
+
+        instance = new OPanel(new ConfigManagerImpl(), new LoggerImpl(LOGGER));
+
+        initLogListenerAppender();
+
+        ServerLifecycleEvents.SERVER_STARTED.register(this::onServerStart);
+        ServerLifecycleEvents.SERVER_STOPPING.register(this::onServerStop);
+        ServerTickEvents.START_SERVER_TICK.register(this::onServerTick);
+
+        new FabricListener();
+
+        CommandRegistrationCallback.EVENT.register(new OPanelCommand(instance));
+    }
+
+    private void initLogListenerAppender() {
+        final org.apache.logging.log4j.core.Logger logger = (org.apache.logging.log4j.core.Logger) LogManager.getRootLogger();
+        logListenerAppender = LogListenerManagerImpl.createAppender("LogListenerAppender", true);
+        logListenerAppender.start();
+        logger.addAppender(logListenerAppender);
+        instance.setLogListenerManager(logListenerAppender);
+    }
+
+    private void disposeLogListenerAppender() {
+        final org.apache.logging.log4j.core.Logger logger = (org.apache.logging.log4j.core.Logger) LogManager.getRootLogger();
+        logger.removeAppender(logListenerAppender);
+        logListenerAppender.clearListeners();
+    }
+
+    private void onServerStart(MinecraftServer server) {
+        instance.setServer(new FabricServer(server));
+
+        try {
+            instance.getWebServer().start(); // default port 3000
+            instance.getMapRenderManager().init();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void onServerStop(MinecraftServer server) {
+        try {
+            if(logListenerAppender != null) disposeLogListenerAppender();
+        } catch (Exception e) {
+            LOGGER.error("Failed to dispose log listener appender: " + e.getMessage());
+        }
+        
+        try {
+            if(instance != null) instance.stop();
+        } catch (Exception e) {
+            LOGGER.error("Failed to stop OPanel instance: " + e.getMessage());
+        }
+    }
+
+    private void onServerTick(MinecraftServer server) {
+        instance.onTick();
+    }
+}
