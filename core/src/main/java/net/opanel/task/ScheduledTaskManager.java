@@ -31,6 +31,7 @@ public class ScheduledTaskManager {
         Math.max(2, Runtime.getRuntime().availableProcessors() / 2)
     );
     private final CronParser cronParser = new CronParser(CronDefinitionBuilder.instanceDefinitionFor(CronType.UNIX));
+    private boolean started;
 
     /** Future reference and identity token for one cron configuration */
     private static class TaskFutureRef {
@@ -43,11 +44,32 @@ public class ScheduledTaskManager {
         tasks = new CopyOnWriteArrayList<>(
             (List<ScheduledTask>) Storage.get().getStoredData(StorageKey.SCHEDULED_TASKS)
         );
+    }
 
+    public void start() {
         writeLock.lock();
         try {
+            if(started || executor.isShutdown()) return;
+
+            List<ExecutionTime> executionTimes = new ArrayList<>(tasks.size());
             for(ScheduledTask task : tasks) {
-                scheduleTask(ExecutionTime.forCron(cronParser.parse(task.getCron())), task);
+                String expression = task.getCron();
+                try {
+                    executionTimes.add(ExecutionTime.forCron(cronParser.parse(expression)));
+                } catch (IllegalArgumentException | NullPointerException e) {
+                    plugin.logger.error(
+                        "No scheduled tasks will run because task '"+ task.getId() +"' has an invalid cron expression. "
+                        + "Stop the server, manually fix the cron expression in opanel/tasks.json, and start the server again."
+                    );
+                    return;
+                }
+            }
+            // Parsing every cron first keeps the queue empty and started false if parsing fails.
+            // Set started before enqueuing because scheduleTask requires it to be true.
+            started = true;
+            
+            for(int i = 0; i < tasks.size(); i++) {
+                scheduleTask(executionTimes.get(i), tasks.get(i));
             }
         } finally {
             writeLock.unlock();
@@ -61,6 +83,8 @@ public class ScheduledTaskManager {
 
     // Should be called within write lock
     private void scheduleTask(ExecutionTime executionTime, ScheduledTask task) {
+        if(!started || executor.isShutdown()) return;
+
         TaskFutureRef existingFutureRef = taskFutureRefs.get(task.getId());
         if(existingFutureRef != null && existingFutureRef.future != null && !existingFutureRef.future.isDone()) {
             existingFutureRef.future.cancel(false);

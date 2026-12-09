@@ -23,6 +23,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Objects;
 
 public class OPanel {
     public static final String VERSION;
@@ -198,7 +199,8 @@ public class OPanel {
     }
 
     public void setServer(OPanelServer server) {
-        this.server = server;
+        this.server = Objects.requireNonNull(server, "server");
+        scheduledTaskManager.start();
         extensionManager.loadExtensions();
     }
 
