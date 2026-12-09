@@ -351,6 +351,9 @@ impl Save {
         let mut save = self.clone();
         save.current_name = configuration.current_name;
         save.fallback = configuration.settings;
+        // Names that resolve to one directory share a marker, so there is nothing to preserve.
+        let previous_is_other =
+            save_lock_key(&save.current_name).await != save_lock_key(self.name()).await;
         let (_save_guard, _config_guard, settings) = tokio::task::spawn_blocking(move || {
             // Switching persists this value, so keep this strict read instead of the tolerant
             // read inside settings_sync, which could fall back if the file changes in between.
@@ -359,7 +362,9 @@ impl Save {
             if let Some(hardcore) = local {
                 settings.hardcore = hardcore;
             }
-            preserve_local_hardcore(&save.current_name, save.fallback.hardcore)?;
+            if previous_is_other {
+                preserve_local_hardcore(&save.current_name, save.fallback.hardcore)?;
+            }
             Ok::<_, SaveError>((save_guard, config_guard, settings))
         })
         .await??;
@@ -635,11 +640,18 @@ pub(crate) async fn replace_save_configuration(
     let config_guard = pumpkin_config::WRITE_LOCK.lock().await;
     let (_save_guard, _config_guard) = match SaveConfiguration::read(server).await {
         Ok(previous) if previous.current_name != next.current_name => {
-            tokio::task::spawn_blocking(move || {
-                preserve_local_hardcore(&previous.current_name, previous.settings.hardcore)?;
-                Ok::<_, SaveError>((save_guard, config_guard))
-            })
-            .await??
+            // Names that resolve to one directory share a marker, so there is nothing to preserve.
+            if save_lock_key(&previous.current_name).await
+                == save_lock_key(&next.current_name).await
+            {
+                (save_guard, config_guard)
+            } else {
+                tokio::task::spawn_blocking(move || {
+                    preserve_local_hardcore(&previous.current_name, previous.settings.hardcore)?;
+                    Ok::<_, SaveError>((save_guard, config_guard))
+                })
+                .await??
+            }
         }
         Ok(_) => (save_guard, config_guard),
         Err(SaveError::Io(error))
@@ -695,8 +707,9 @@ fn edit_save_metadata(
     }
     write_hardcore(data, &mut modern, edit.settings.hardcore);
     data.put_compound("difficulty_settings", modern);
-    write_level_data(path, root)?;
+    // Write the marker first so a damaged marker path cannot leave level.dat half-updated.
     write_local_hardcore(path, edit.settings.hardcore)?;
+    write_level_data(path, root)?;
     Ok(())
 }
 
