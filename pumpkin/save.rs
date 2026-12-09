@@ -305,15 +305,21 @@ impl Save {
 
         let config_guard = pumpkin_config::WRITE_LOCK.lock().await;
         let configuration = SaveConfiguration::read(&self.server).await?;
+        let is_configured = configuration.current_name.as_ref() == self.name();
         let path = self.path.clone();
         let settings = edit.settings;
         let (_save_guard, _config_guard) = tokio::task::spawn_blocking(move || {
+            // The form is prefilled from level.dat when the marker is damaged, so saving it
+            // would persist that fallback. The configured save shows the configuration value.
+            if !is_configured {
+                read_local_hardcore(&path)?;
+            }
             edit_save_metadata(&path, &edit, !is_running)?;
             Ok::<_, SaveError>((save_guard, config_guard))
         })
         .await??;
 
-        if configuration.current_name.as_ref() == self.name() {
+        if is_configured {
             update_save_configuration(None, settings).await?;
         }
 
@@ -346,6 +352,8 @@ impl Save {
         save.current_name = configuration.current_name;
         save.fallback = configuration.settings;
         let (_save_guard, _config_guard, settings) = tokio::task::spawn_blocking(move || {
+            // Switching persists this value, so a damaged marker must not fall back to level.dat.
+            read_local_hardcore(save.path())?;
             let settings = save.settings_sync()?;
             preserve_local_hardcore(&save.current_name, save.fallback.hardcore)?;
             Ok::<_, SaveError>((save_guard, config_guard, settings))
@@ -548,10 +556,17 @@ fn read_save_metadata(path: &Path, fallback: SaveSettings) -> Result<SaveMetadat
         .or_else(|| data.get_bool("DifficultyLocked"))
         .unwrap_or(fallback.difficulty_locked);
     // Pumpkin rewrites difficulty_settings.hardcore to false on world saves.
-    let hardcore = read_local_hardcore(path)
-        .or_else(|| modern_difficulty.and_then(|settings| settings.get_bool("hardcore")))
-        .or_else(|| data.get_bool("hardcore"))
-        .unwrap_or(fallback.hardcore);
+    // A damaged marker must not fail the save list; switching and exporting reject it instead.
+    let hardcore = match read_local_hardcore(path) {
+        Ok(hardcore) => hardcore,
+        Err(error) => {
+            warn!(%error, path = %path.display(), "ignoring unreadable local hardcore setting");
+            None
+        }
+    }
+    .or_else(|| modern_difficulty.and_then(|settings| settings.get_bool("hardcore")))
+    .or_else(|| data.get_bool("hardcore"))
+    .unwrap_or(fallback.hardcore);
     let mut datapacks = BTreeMap::new();
     if let Some(packs) = data.get_compound("DataPacks") {
         for datapack in strings_from_nbt(packs.get_list("Disabled")) {
@@ -571,22 +586,18 @@ fn read_save_metadata(path: &Path, fallback: SaveSettings) -> Result<SaveMetadat
     })
 }
 
-// A damaged or unreadable marker must not fail every save operation that reads it.
-fn read_local_hardcore(path: &Path) -> Option<bool> {
+fn read_local_hardcore(path: &Path) -> io::Result<Option<bool>> {
     match fs::read_to_string(path.join(LOCAL_HARDCORE_FILE)) {
         Ok(value) => match value.trim() {
-            "true" => Some(true),
-            "false" => Some(false),
-            _ => {
-                warn!(path = %path.display(), "ignoring invalid local hardcore setting");
-                None
-            }
+            "true" => Ok(Some(true)),
+            "false" => Ok(Some(false)),
+            _ => Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid local hardcore setting",
+            )),
         },
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => {
-            warn!(%error, path = %path.display(), "ignoring unreadable local hardcore setting");
-            None
-        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
     }
 }
 
@@ -781,7 +792,7 @@ fn archive_level_data(
 ) -> Result<Option<Vec<u8>>, SaveError> {
     let hardcore = match configured {
         Some(value) => Some(value),
-        None => read_local_hardcore(source),
+        None => read_local_hardcore(source)?,
     };
     let Some(hardcore) = hardcore else {
         return Ok(None);
@@ -1098,7 +1109,7 @@ mod tests {
         let original = SaveSettings::normalized(GameMode::Survival, Difficulty::Hard, true, true);
         let other = SaveSettings::normalized(GameMode::Survival, Difficulty::Normal, false, false);
         set_save_configuration(&mut config, Some("A"), original);
-        assert_eq!(read_local_hardcore(&path), None);
+        assert_eq!(read_local_hardcore(&path).unwrap(), None);
 
         write_local_hardcore(&path, config["hardcore"].as_bool().unwrap()).unwrap();
         set_save_configuration(&mut config, Some("B"), other);
@@ -1117,11 +1128,11 @@ mod tests {
     fn writes_missing_local_hardcore_and_replaces_existing_value() {
         let path = temporary_directory("local-hardcore");
         fs::create_dir_all(&path).unwrap();
-        assert_eq!(read_local_hardcore(&path), None);
+        assert_eq!(read_local_hardcore(&path).unwrap(), None);
         write_local_hardcore(&path, true).unwrap();
-        assert_eq!(read_local_hardcore(&path), Some(true));
+        assert_eq!(read_local_hardcore(&path).unwrap(), Some(true));
         write_local_hardcore(&path, false).unwrap();
-        assert_eq!(read_local_hardcore(&path), Some(false));
+        assert_eq!(read_local_hardcore(&path).unwrap(), Some(false));
         fs::remove_dir_all(path).unwrap();
     }
 
@@ -1132,13 +1143,14 @@ mod tests {
         let fallback =
             SaveSettings::normalized(GameMode::Survival, Difficulty::Normal, false, false);
         fs::write(path.join(LOCAL_HARDCORE_FILE), "yes").unwrap();
-        assert_eq!(read_local_hardcore(&path), None);
+        assert!(read_local_hardcore(&path).is_err());
         assert!(!read_save_metadata(&path, fallback).unwrap().hardcore);
-        assert!(archive_level_data(&path, None).unwrap().is_none());
+        assert!(archive_level_data(&path, None).is_err());
+        assert!(archive_level_data(&path, Some(true)).is_ok());
 
         fs::remove_file(path.join(LOCAL_HARDCORE_FILE)).unwrap();
         fs::create_dir(path.join(LOCAL_HARDCORE_FILE)).unwrap();
-        assert_eq!(read_local_hardcore(&path), None);
+        assert!(read_local_hardcore(&path).is_err());
         assert!(!read_save_metadata(&path, fallback).unwrap().hardcore);
         fs::remove_dir_all(path).unwrap();
     }
@@ -1346,7 +1358,7 @@ mod tests {
                 root.get_compound("Data").unwrap().get_bool("hardcore"),
                 Some(expected)
             );
-            assert_eq!(read_local_hardcore(&source), Some(local));
+            assert_eq!(read_local_hardcore(&source).unwrap(), Some(local));
         }
         fs::remove_dir_all(parent).unwrap();
     }
