@@ -352,9 +352,13 @@ impl Save {
         save.current_name = configuration.current_name;
         save.fallback = configuration.settings;
         let (_save_guard, _config_guard, settings) = tokio::task::spawn_blocking(move || {
-            // Switching persists this value, so a damaged marker must not fall back to level.dat.
-            read_local_hardcore(save.path())?;
-            let settings = save.settings_sync()?;
+            // Switching persists this value, so keep this strict read instead of the tolerant
+            // read inside settings_sync, which could fall back if the file changes in between.
+            let local = read_local_hardcore(save.path())?;
+            let mut settings = save.settings_sync()?;
+            if let Some(hardcore) = local {
+                settings.hardcore = hardcore;
+            }
             preserve_local_hardcore(&save.current_name, save.fallback.hardcore)?;
             Ok::<_, SaveError>((save_guard, config_guard, settings))
         })
