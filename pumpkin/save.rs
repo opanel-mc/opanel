@@ -21,7 +21,7 @@ use tracing::warn;
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use crate::utils::{
-    file::{absolute_path_string, is_safe_file_name},
+    file::{absolute_path_string, is_safe_file_name, random_temporary_path},
     pumpkin_config,
 };
 
@@ -99,21 +99,45 @@ async fn is_same_save_directory(left: &str, right: &str) -> io::Result<bool> {
 
 // A resolved path may keep the requested case on macOS, so fall back to file identity.
 #[cfg(unix)]
-async fn same_file_fallback(left: &Path, right: &Path) -> bool {
+fn same_file_metadata(left: &fs::Metadata, right: &fs::Metadata) -> bool {
     use std::os::unix::fs::MetadataExt;
+    left.dev() == right.dev() && left.ino() == right.ino()
+}
+
+// Windows canonicalization already resolves the on-disk name, so the paths are comparable.
+#[cfg(not(unix))]
+fn same_file_metadata(_: &fs::Metadata, _: &fs::Metadata) -> bool {
+    false
+}
+
+#[cfg(unix)]
+async fn same_file_fallback(left: &Path, right: &Path) -> bool {
     let (Ok(left), Ok(right)) = (
         tokio::fs::metadata(left).await,
         tokio::fs::metadata(right).await,
     ) else {
         return false;
     };
-    left.dev() == right.dev() && left.ino() == right.ino()
+    same_file_metadata(&left, &right)
 }
 
-// Windows canonicalization already resolves the on-disk name, so the paths are comparable.
 #[cfg(not(unix))]
 async fn same_file_fallback(_: &Path, _: &Path) -> bool {
     false
+}
+
+// The list snapshot and the edit form read these from blocking contexts.
+fn same_save_directory_blocking(left: &str, right: &str) -> bool {
+    let (Ok(left), Ok(right)) = (fs::canonicalize(left), fs::canonicalize(right)) else {
+        return false;
+    };
+    if left == right {
+        return true;
+    }
+    let (Ok(left), Ok(right)) = (fs::metadata(left), fs::metadata(right)) else {
+        return false;
+    };
+    same_file_metadata(&left, &right)
 }
 
 async fn same_save_directory(left: &str, right: &str) -> bool {
@@ -291,23 +315,25 @@ impl Save {
     }
 
     pub(crate) fn is_running(&self) -> bool {
-        self.server.basic_config.default_level_name == self.name
+        same_save_directory_blocking(&self.server.basic_config.default_level_name, self.name())
     }
 
     pub(crate) fn is_current(&self) -> bool {
-        self.current_name.as_ref() == self.name
+        same_save_directory_blocking(&self.current_name, self.name())
     }
 
     pub(crate) fn snapshot(&self) -> Result<SaveSnapshot, SaveError> {
         let metadata = read_save_metadata(self.path(), self.fallback)?;
-        let settings = self.resolved_settings(&metadata);
+        let is_running = self.is_running();
+        let is_current = self.is_current();
+        let settings = self.resolved_settings(&metadata, is_running, is_current);
         Ok(SaveSnapshot {
             name: self.name.clone(),
             display_name: metadata.display_name,
             path: absolute_path_string(self.path())?,
             size: directory_size(self.path())?,
-            is_running: self.is_running(),
-            is_current: self.is_current(),
+            is_running,
+            is_current,
             game_mode: settings.game_mode,
             difficulty: settings.difficulty,
             difficulty_locked: settings.difficulty_locked,
@@ -316,8 +342,13 @@ impl Save {
         })
     }
 
-    fn resolved_settings(&self, metadata: &SaveMetadata) -> SaveSettings {
-        let runtime = if self.is_running() {
+    fn resolved_settings(
+        &self,
+        metadata: &SaveMetadata,
+        is_running: bool,
+        is_current: bool,
+    ) -> SaveSettings {
+        let runtime = if is_running {
             let level_info = self.server.level_info.load();
             Some((level_info.difficulty, level_info.difficulty_locked))
         } else {
@@ -326,13 +357,13 @@ impl Save {
         resolve_save_settings(
             metadata,
             runtime,
-            self.is_current().then_some(self.fallback.hardcore),
+            is_current.then_some(self.fallback.hardcore),
         )
     }
 
     fn settings_sync(&self) -> Result<SaveSettings, SaveError> {
         let metadata = read_save_metadata(self.path(), self.fallback)?;
-        Ok(self.resolved_settings(&metadata))
+        Ok(self.resolved_settings(&metadata, self.is_running(), self.is_current()))
     }
 
     pub(crate) async fn apply_edit(&self, edit: SaveEdit) -> Result<(), SaveError> {
@@ -716,10 +747,7 @@ pub(crate) async fn replace_save_configuration(
 }
 
 fn write_local_hardcore(path: &Path, hardcore: bool) -> io::Result<()> {
-    let mut random = [0; 8];
-    getrandom::fill(&mut random).map_err(|error| io::Error::other(error.to_string()))?;
-    let suffix = u64::from_ne_bytes(random);
-    let temporary = path.join(format!("{LOCAL_HARDCORE_FILE}.{suffix:016x}.tmp"));
+    let temporary = random_temporary_path(path, "tmp")?;
     let result = fs::write(&temporary, hardcore.to_string())
         .and_then(|()| fs::rename(&temporary, path.join(LOCAL_HARDCORE_FILE)));
     if result.is_err() {
@@ -754,13 +782,30 @@ fn edit_save_metadata(
     }
     write_hardcore(data, &mut modern, edit.settings.hardcore);
     data.put_compound("difficulty_settings", modern);
-    // Write the marker first so a damaged marker path cannot leave level.dat half-updated,
-    // and check level.dat first so an unwritable one cannot leave the new marker behind.
-    File::options()
-        .write(true)
-        .open(path.join(LEVEL_DATA_FILE))?;
-    write_local_hardcore(path, edit.settings.hardcore)?;
-    write_level_data(path, root)?;
+    // Stage both updates, then replace the marker first and level.dat last, so a failed edit
+    // leaves the files as they were unless the rollback itself fails.
+    let previous = read_local_hardcore(path);
+    let staged = random_temporary_path(path, "tmp")?;
+    if let Err(error) = write_gzip_compound_tag(root, File::create(&staged)?) {
+        let _ = fs::remove_file(&staged);
+        return Err(SaveError::InvalidLevelData(error.to_string()));
+    }
+    if let Err(error) = write_local_hardcore(path, edit.settings.hardcore) {
+        let _ = fs::remove_file(&staged);
+        return Err(error.into());
+    }
+    if let Err(error) = fs::rename(&staged, path.join(LEVEL_DATA_FILE)) {
+        let rollback = match previous {
+            Ok(Some(hardcore)) => write_local_hardcore(path, hardcore),
+            // A missing or unreadable marker cannot be restored, so drop the new one
+            Ok(None) | Err(_) => fs::remove_file(path.join(LOCAL_HARDCORE_FILE)),
+        };
+        if let Err(rollback_error) = rollback {
+            warn!(%rollback_error, path = %path.display(), "failed to roll back the local hardcore setting");
+        }
+        let _ = fs::remove_file(&staged);
+        return Err(error.into());
+    }
     Ok(())
 }
 
@@ -909,7 +954,7 @@ fn add_directory_to_archive(
         };
         if name.ends_with("session.lock")
             || name.eq_ignore_ascii_case(LOCAL_HARDCORE_FILE)
-            || name.starts_with(LOCAL_HARDCORE_FILE) && name.ends_with(".tmp")
+            || name.ends_with(".tmp")
         {
             continue;
         }
@@ -1090,9 +1135,20 @@ mod tests {
             same_save_directory(world_name, upper.to_str().unwrap()).await,
             case_insensitive
         );
+        assert!(same_save_directory_blocking(world_name, world_name));
+        assert!(!same_save_directory_blocking(
+            world_name,
+            other.to_str().unwrap()
+        ));
+        assert!(!same_save_directory_blocking(world_name, &missing));
+        assert_eq!(
+            same_save_directory_blocking(world_name, upper.to_str().unwrap()),
+            case_insensitive
+        );
         if cfg!(windows) {
             let alias = format!("{world_name}.");
             assert!(same_save_directory(world_name, &alias).await);
+            assert!(same_save_directory_blocking(world_name, &alias));
         }
         #[cfg(unix)]
         {
