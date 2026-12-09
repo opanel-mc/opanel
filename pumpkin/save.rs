@@ -455,8 +455,8 @@ impl Save {
         }
         let config_guard = pumpkin_config::WRITE_LOCK.lock().await;
         let configuration = SaveConfiguration::read(&self.server).await?;
-        let configured = same_save_directory(&configuration.current_name, self.name())
-            .await
+        let configured = is_same_save_directory(&configuration.current_name, self.name())
+            .await?
             .then_some(configuration.settings.hardcore);
         let source = self.path.clone();
         let target = target.to_path_buf();
@@ -983,7 +983,7 @@ fn add_directory_to_archive(
             add_directory_to_archive(writer, &entry.path(), &archive_name, None)?;
         } else if metadata.is_file() {
             writer.start_file(archive_name, options)?;
-            if name == LEVEL_DATA_FILE
+            if name.eq_ignore_ascii_case(LEVEL_DATA_FILE)
                 && let Some(bytes) = root_data
             {
                 io::copy(&mut io::Cursor::new(bytes), writer)?;
@@ -1656,5 +1656,100 @@ motd = "Hello"
             Some("Hello")
         );
         assert!(updated.contains("# keep this comment"));
+    }
+
+    #[test]
+    fn editing_fails_cleanly_when_the_marker_path_is_a_directory() {
+        let path = temporary_directory("marker-directory");
+        write_test_level_data(&path);
+        fs::create_dir(path.join(LOCAL_HARDCORE_FILE)).unwrap();
+        let level_data = fs::read(path.join(LEVEL_DATA_FILE)).unwrap();
+        let edit = SaveEdit::new(
+            "Renamed".to_string(),
+            GameMode::Survival,
+            Difficulty::Normal,
+            false,
+            false,
+        );
+
+        assert!(edit_save_metadata(&path, &edit, true).is_err());
+
+        assert_eq!(fs::read(path.join(LEVEL_DATA_FILE)).unwrap(), level_data);
+        assert!(path.join(LOCAL_HARDCORE_FILE).is_dir());
+        assert!(fs::read_dir(&path).unwrap().all(|entry| {
+            !entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .ends_with(".tmp")
+        }));
+        fs::remove_dir_all(path).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn editing_keeps_the_level_data_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let path = temporary_directory("level-permissions");
+        write_test_level_data(&path);
+        fs::set_permissions(
+            path.join(LEVEL_DATA_FILE),
+            fs::Permissions::from_mode(0o600),
+        )
+        .unwrap();
+        let edit = SaveEdit::new(
+            "Renamed".to_string(),
+            GameMode::Survival,
+            Difficulty::Normal,
+            false,
+            false,
+        );
+
+        edit_save_metadata(&path, &edit, true).unwrap();
+
+        assert_eq!(
+            fs::metadata(path.join(LEVEL_DATA_FILE))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+        fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
+    fn preserving_local_hardcore_skips_missing_and_unsafe_names() {
+        let directory = temporary_directory("missing-save");
+        let name = directory.file_name().unwrap().to_str().unwrap();
+
+        preserve_local_hardcore(name, true).unwrap();
+        preserve_local_hardcore("../escape", true).unwrap();
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn archive_injects_hardcore_into_an_uppercase_level_data_name() {
+        let parent = temporary_directory("archive-uppercase");
+        let source = parent.join("world");
+        write_test_level_data(&source);
+        fs::rename(source.join(LEVEL_DATA_FILE), source.join("LEVEL.DAT")).unwrap();
+        let root_data = archive_level_data(&source, Some(true)).unwrap();
+        let archive_path = parent.join("world.zip");
+
+        create_save_archive(&source, &archive_path, root_data.as_deref()).unwrap();
+
+        let mut archive = zip::ZipArchive::new(File::open(archive_path).unwrap()).unwrap();
+        let mut bytes = Vec::new();
+        io::copy(&mut archive.by_name("world/LEVEL.DAT").unwrap(), &mut bytes).unwrap();
+        let root = read_gzip_compound_tag(io::Cursor::new(bytes)).unwrap();
+        assert_eq!(
+            root.get_compound("Data").unwrap().get_bool("hardcore"),
+            Some(true)
+        );
+        fs::remove_dir_all(parent).unwrap();
     }
 }
