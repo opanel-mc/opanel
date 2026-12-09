@@ -381,11 +381,15 @@ fn extract_save_archive_inner(archive_path: &Path, target: &Path) -> Result<(), 
         let Some(nested) = nested else {
             return Err(ArchiveError::InvalidSave);
         };
-        for entry in fs::read_dir(&nested)? {
-            let entry = entry?;
+        // Move the wrapper aside so a child cannot be renamed onto its own parent
+        let aside = random_temporary_path(target, "wrapped")?;
+        fs::rename(nested, &aside)?;
+        // List the children before moving them, since modifying a directory while reading it is unspecified
+        let children: Vec<_> = fs::read_dir(&aside)?.collect::<Result<_, _>>()?;
+        for entry in children {
             fs::rename(entry.path(), target.join(entry.file_name()))?;
         }
-        fs::remove_dir(nested)?;
+        fs::remove_dir(aside)?;
     }
     if !target.join(LEVEL_DATA_FILE).is_file() {
         return Err(ArchiveError::InvalidSave);
@@ -497,6 +501,32 @@ mod tests {
         assert_eq!(
             fs::read_to_string(target.join("notes.txt")).unwrap(),
             "hello"
+        );
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn extraction_accepts_a_wrapper_sharing_a_name_with_a_child() {
+        let directory = temporary_directory("archive-shared-name");
+        let archive_path = directory.join("region_2026-12-09_10-00-00.zip");
+        let mut writer = ZipWriter::new(File::create(&archive_path).unwrap());
+        writer
+            .start_file("region/level.dat", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"level data").unwrap();
+        writer
+            .start_file("region/region/r.0.0.mca", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"region data").unwrap();
+        writer.finish().unwrap();
+        let target = directory.join("region_2026-12-09_10-00-00");
+
+        extract_save_archive(&archive_path, &target).unwrap();
+
+        assert!(target.join(LEVEL_DATA_FILE).is_file());
+        assert_eq!(
+            fs::read_to_string(target.join("region/r.0.0.mca")).unwrap(),
+            "region data"
         );
         fs::remove_dir_all(directory).unwrap();
     }
