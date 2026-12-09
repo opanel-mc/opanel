@@ -51,21 +51,16 @@ public class ScheduledTaskManager {
         try {
             if(started || executor.isShutdown()) return;
 
-            Map<ScheduledTask, ExecutionTime> executionTimes = new LinkedHashMap<>();
             for(ScheduledTask task : tasks) {
                 Cron cron;
                 try {
                     cron = cronParser.parse(task.getCron());
                 } catch (IllegalArgumentException | NullPointerException e) {
-                    plugin.logger.error(
-                        "No scheduled tasks will run because task '"+ task.getId() +"' has an invalid cron expression. "
-                        + "Stop the server, manually fix the cron expression in opanel/tasks.json, and start the server again."
-                    );
-                    return;
+                    plugin.logger.error("Skipping scheduled task '"+ task.getId() +"' because it has an invalid cron expression.");
+                    continue;
                 }
-                executionTimes.put(task, ExecutionTime.forCron(cron));
+                scheduleTask(ExecutionTime.forCron(cron), task);
             }
-            executionTimes.forEach((task, executionTime) -> scheduleTask(executionTime, task));
             started = true;
         } finally {
             writeLock.unlock();
