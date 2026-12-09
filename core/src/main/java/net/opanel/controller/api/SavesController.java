@@ -159,14 +159,19 @@ public class SavesController extends BaseController {
              * then just ignore it as if nothing wrong happened.
              */
             if(!Files.isRegularFile(extractedPath.resolve("level.dat"))) {
-                Path wrappedSave = extractedPath.resolve(saveName);
+                // The wrapped save folder can be named anything, so locate it by its `level.dat` file
+                List<Path> wrappedSaves;
+                try(Stream<Path> stream = Files.list(extractedPath)) {
+                    wrappedSaves = stream.filter(child -> Files.isRegularFile(child.resolve("level.dat"))).toList();
+                }
 
                 // Check if the uploaded folder is a valid save
                 // If not, delete the uploaded folder in finally
-                if(!Files.isRegularFile(wrappedSave.resolve("level.dat"))) {
+                if(wrappedSaves.size() != 1) {
                     sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid save file.");
                     return;
                 }
+                Path wrappedSave = wrappedSaves.get(0);
 
                 // Move the wrapper aside before promoting children that may have the same name.
                 Path wrappedPath = Files.move(wrappedSave, stagingPath.resolve("wrapped"));

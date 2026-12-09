@@ -225,11 +225,9 @@ pub(super) async fn upload_save(
 
         let archive = temporary_archive.clone();
         let extraction_target = target.clone();
-        let extraction_name = save_name.clone();
-        let result = tokio::task::spawn_blocking(move || {
-            extract_save_archive(&archive, &extraction_target, &extraction_name)
-        })
-        .await;
+        let result =
+            tokio::task::spawn_blocking(move || extract_save_archive(&archive, &extraction_target))
+                .await;
         let _ = tokio::fs::remove_file(&temporary_archive).await;
         return match result {
             Ok(Ok(())) => ApiResponse::ok(EmptyPayload {}).into_response(),
@@ -335,11 +333,7 @@ async fn open_save(opanel: &OPanel, save_name: &str) -> Result<Save, SaveError> 
     Save::open(Arc::clone(&opanel.context().server), save_name).await
 }
 
-fn extract_save_archive(
-    archive_path: &Path,
-    target: &Path,
-    save_name: &str,
-) -> Result<(), ArchiveError> {
+fn extract_save_archive(archive_path: &Path, target: &Path) -> Result<(), ArchiveError> {
     match fs::create_dir(target) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -347,18 +341,14 @@ fn extract_save_archive(
         }
         Err(error) => return Err(error.into()),
     }
-    let result = extract_save_archive_inner(archive_path, target, save_name);
+    let result = extract_save_archive_inner(archive_path, target);
     if result.is_err() {
         let _ = fs::remove_dir_all(target);
     }
     result
 }
 
-fn extract_save_archive_inner(
-    archive_path: &Path,
-    target: &Path,
-    save_name: &str,
-) -> Result<(), ArchiveError> {
+fn extract_save_archive_inner(archive_path: &Path, target: &Path) -> Result<(), ArchiveError> {
     let mut archive = ZipArchive::new(File::open(archive_path)?)?;
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index)?;
@@ -376,10 +366,21 @@ fn extract_save_archive_inner(
     }
 
     if !target.join(LEVEL_DATA_FILE).is_file() {
-        let nested = target.join(save_name);
-        if !nested.is_dir() {
-            return Err(ArchiveError::InvalidSave);
+        // The wrapped save folder can be named anything, so locate it by its level.dat file
+        let mut nested = None;
+        for entry in fs::read_dir(target)? {
+            let path = entry?.path();
+            if !path.join(LEVEL_DATA_FILE).is_file() {
+                continue;
+            }
+            if nested.is_some() {
+                return Err(ArchiveError::InvalidSave);
+            }
+            nested = Some(path);
         }
+        let Some(nested) = nested else {
+            return Err(ArchiveError::InvalidSave);
+        };
         for entry in fs::read_dir(&nested)? {
             let entry = entry?;
             fs::rename(entry.path(), target.join(entry.file_name()))?;
@@ -444,7 +445,7 @@ mod tests {
         writer.finish().unwrap();
         let target = directory.join("world");
 
-        extract_save_archive(&archive_path, &target, "world").unwrap();
+        extract_save_archive(&archive_path, &target).unwrap();
 
         assert!(target.join(LEVEL_DATA_FILE).is_file());
         assert_eq!(
@@ -466,11 +467,58 @@ mod tests {
         writer.finish().unwrap();
         let target = directory.join("world");
 
-        let error = extract_save_archive(&archive_path, &target, "world").unwrap_err();
+        let error = extract_save_archive(&archive_path, &target).unwrap_err();
 
         assert!(matches!(error, ArchiveError::UnsafePath));
         assert!(!target.exists());
         assert!(!directory.join("outside.txt").exists());
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn extraction_accepts_a_wrapped_save_named_differently_from_the_archive() {
+        let directory = temporary_directory("archive-renamed");
+        let archive_path = directory.join("world_2026-12-09_10-00-00.zip");
+        let mut writer = ZipWriter::new(File::create(&archive_path).unwrap());
+        writer
+            .start_file("world/level.dat", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"level data").unwrap();
+        writer
+            .start_file("world/notes.txt", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"hello").unwrap();
+        writer.finish().unwrap();
+        let target = directory.join("world_2026-12-09_10-00-00");
+
+        extract_save_archive(&archive_path, &target).unwrap();
+
+        assert!(target.join(LEVEL_DATA_FILE).is_file());
+        assert_eq!(
+            fs::read_to_string(target.join("notes.txt")).unwrap(),
+            "hello"
+        );
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn extraction_rejects_an_archive_with_multiple_wrapped_saves() {
+        let directory = temporary_directory("archive-ambiguous");
+        let archive_path = directory.join("world.zip");
+        let mut writer = ZipWriter::new(File::create(&archive_path).unwrap());
+        for name in ["world/level.dat", "world_nether/level.dat"] {
+            writer
+                .start_file(name, SimpleFileOptions::default())
+                .unwrap();
+            writer.write_all(b"level data").unwrap();
+        }
+        writer.finish().unwrap();
+        let target = directory.join("world");
+
+        let error = extract_save_archive(&archive_path, &target).unwrap_err();
+
+        assert!(matches!(error, ArchiveError::InvalidSave));
+        assert!(!target.exists());
         fs::remove_dir_all(directory).unwrap();
     }
 }
