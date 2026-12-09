@@ -37,7 +37,8 @@ function isIgnored(file) {
         ".github/FUNDING.yml",
         "commitlint.config.mjs",
         "package.json",
-        "package-lock.json"
+        "package-lock.json",
+        "platform-modules.json"
       ].includes(file)
     )
     || publishingFiles.has(file)
@@ -90,7 +91,7 @@ export function selectBuilds(catalog, {
         allJava();
         reasons.add("Shared Java code changed.");
       } else if(file.startsWith("gradle/") || javaBuildScripts.has(file) ||
-        ["build.gradle", "settings.gradle", "frontend.gradle", "platform-modules.json", "gradle.properties", "gradlew", "gradlew.bat"].includes(file)) {
+        ["build.gradle", "settings.gradle", "frontend.gradle", "gradle.properties", "gradlew", "gradlew.bat"].includes(file)) {
         allJava();
         if(file === "frontend.gradle") frontendChecks = true;
         reasons.add("Shared Java build configuration changed.");
