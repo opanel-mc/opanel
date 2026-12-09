@@ -238,7 +238,7 @@
 
   "saves.title": "Welten & Sicherungen",
   "saves.description": "Verwalten und Hochladen von Weltordnern im Serververzeichnis",
-  "saves.hint.line1": "Ziehen Sie ein Welt-Archiv (im .zip-Format) per Drag-and-Drop auf die Seite, um es zu importieren. Wenn das Archiv nur einen einzelnen Weltordner enthält, muss der Name des Archivs mit dem Namen des Ordners übereinstimmen, andernfalls wird der Import abgelehnt.",
+  "saves.hint.line1": "Ziehen Sie ein Welt-Archiv (im .zip-Format) per Drag-and-Drop auf die Seite, um es zu importieren.",
   "saves.hint.line2": "Klicken Sie auf den Namen einer Welt, um sie zu aktivieren. Ein Server-Neustart ist erforderlich, um die Änderung zu übernehmen.",
   "saves.fetch.error": "Weltenliste konnte nicht abgerufen werden",
   "saves.upload.error": "Welt konnte nicht hochgeladen werden",

@@ -238,7 +238,7 @@
 
   "saves.title": "Mondes & Sauvegardes",
   "saves.description": "Gérer et téléverser les dossiers de mondes sous le répertoire du serveur",
-  "saves.hint.line1": "Glissez-déposez une archive de monde (format .zip) dans la page pour l'importer. Si l'archive contient un seul dossier de monde, le nom de l'archive doit correspondre au nom du dossier, sinon l'importation sera refusée.",
+  "saves.hint.line1": "Glissez-déposez une archive de monde (format .zip) dans la page pour l'importer.",
   "saves.hint.line2": "Cliquez sur le nom d'un monde pour l'activer. Un redémarrage du serveur est nécessaire pour appliquer le changement.",
   "saves.fetch.error": "Impossible de récupérer la liste des mondes",
   "saves.upload.error": "Impossible de téléverser le monde",
