@@ -251,7 +251,7 @@
   "saves.list.title": "すべての保存データ",
   "saves.list.upload": "アップロード",
   "saves.list.upload.title": "セーブデータをアップロードする",
-  "saves.list.upload.description": "ここにセーブデータをアップロードしてください。セーブデータの圧縮ファイルに単一のセーブデータフォルダーが含まれている場合、圧縮ファイルの名前はフォルダー名と一致する必要があります。一致しない場合、インポートは拒否されます。",
+  "saves.list.upload.description": "ここにセーブデータをアップロードしてください。",
   "saves.list.upload.input.label": "アーカイブ（zip形式）",
   "saves.list.item.current": "実行中",
   "saves.list.item.switch.error": "現在のセーブデータを切り替えることができません",

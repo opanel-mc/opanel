@@ -251,7 +251,7 @@
   "saves.list.title": "모든 월드",
   "saves.list.upload": "업로드",
   "saves.list.upload.title": "월드 업로드",
-  "saves.list.upload.description": "여기에 월드를 업로드합니다. 압축 파일 내에 단일 월드 폴더만 포함된 경우, 압축 파일 이름이 폴더 이름과 일치해야 하며, 그렇지 않으면 가져오기가 거부됩니다.",
+  "saves.list.upload.description": "여기에 월드를 업로드합니다.",
   "saves.list.upload.input.label": "월드 파일 (.zip 형식)",
   "saves.list.item.current": "활성",
   "saves.list.item.switch.error": "월드를 전환하지 못했습니다",

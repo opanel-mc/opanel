@@ -251,7 +251,7 @@
   "saves.list.title": "所有存檔",
   "saves.list.upload": "上載",
   "saves.list.upload.title": "上載存檔",
-  "saves.list.upload.description": "喺呢度上載存檔。如果存檔壓縮包入面只包含一個存檔資料夾，咁壓縮包嘅名稱要同資料夾名稱一樣，唔係就會拒絕匯入。",
+  "saves.list.upload.description": "喺呢度上載存檔。",
   "saves.list.upload.input.label": "存檔 (ZIP 格式)",
   "saves.list.item.current": "正在運行",
   "saves.list.item.switch.error": "無法切換目前存檔",

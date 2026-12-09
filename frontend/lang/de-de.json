@@ -251,7 +251,7 @@
   "saves.list.title": "Alle Welten",
   "saves.list.upload": "Hochladen",
   "saves.list.upload.title": "Welt hochladen",
-  "saves.list.upload.description": "Laden Sie hier eine Welt hoch. Wenn das Archiv nur einen Weltordner enthält, muss der Name des Archivs dem Ordnernamen entsprechen, andernfalls wird der Import abgelehnt.",
+  "saves.list.upload.description": "Laden Sie hier eine Welt hoch.",
   "saves.list.upload.input.label": "Welt (im .zip-Format)",
   "saves.list.item.current": "Aktiv",
   "saves.list.item.switch.error": "Welt konnte nicht gewechselt werden",
