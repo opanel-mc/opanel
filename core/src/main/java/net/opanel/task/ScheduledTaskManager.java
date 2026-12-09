@@ -1,6 +1,5 @@
 package net.opanel.task;
 
-import com.cronutils.model.Cron;
 import com.cronutils.model.CronType;
 import com.cronutils.model.definition.CronDefinitionBuilder;
 import com.cronutils.model.time.ExecutionTime;
@@ -51,12 +50,13 @@ public class ScheduledTaskManager {
         try {
             if(started || executor.isShutdown()) return;
 
-            List<ExecutionTime> executionTimes = new ArrayList<>(tasks.size());
+            Map<ScheduledTask, ExecutionTime> executionTimes = new LinkedHashMap<>();
             for(ScheduledTask task : tasks) {
-                String expression = task.getCron();
+                if(!task.isEnabled()) continue;
+
                 try {
-                    executionTimes.add(ExecutionTime.forCron(cronParser.parse(expression)));
-                } catch (IllegalArgumentException | NullPointerException e) {
+                    executionTimes.put(task, parseExecutionTime(task.getCron()));
+                } catch (IllegalArgumentException e) {
                     plugin.logger.error(
                         "No scheduled tasks will run because task '"+ task.getId() +"' has an invalid cron expression. "
                         + "Stop the server, manually fix the cron expression in opanel/tasks.json, and start the server again."
@@ -64,16 +64,18 @@ public class ScheduledTaskManager {
                     return;
                 }
             }
-            // Parsing every cron first keeps the queue empty and started false if parsing fails.
+            // Parsing every enabled task's cron first keeps the queue empty and started false if parsing fails.
             // Set started before enqueuing because scheduleTask requires it to be true.
             started = true;
-            
-            for(int i = 0; i < tasks.size(); i++) {
-                scheduleTask(executionTimes.get(i), tasks.get(i));
-            }
+            executionTimes.forEach((task, executionTime) -> scheduleTask(executionTime, task));
         } finally {
             writeLock.unlock();
         }
+    }
+
+    private ExecutionTime parseExecutionTime(String expression) {
+        if(expression == null) throw new IllegalArgumentException("Cron expression is missing.");
+        return ExecutionTime.forCron(cronParser.parse(expression));
     }
 
     // Should be called within write lock
@@ -83,16 +85,20 @@ public class ScheduledTaskManager {
 
     // Should be called within write lock
     private void scheduleTask(ExecutionTime executionTime, ScheduledTask task) {
-        if(!started || executor.isShutdown()) return;
+        if(!started || executor.isShutdown() || !task.isEnabled()) return;
 
-        TaskFutureRef existingFutureRef = taskFutureRefs.get(task.getId());
-        if(existingFutureRef != null && existingFutureRef.future != null && !existingFutureRef.future.isDone()) {
-            existingFutureRef.future.cancel(false);
-        }
-
+        cancelTaskSchedule(task.getId());
         TaskFutureRef futureRef = new TaskFutureRef();
         taskFutureRefs.put(task.getId(), futureRef);
         scheduleTask(executionTime, task, ZonedDateTime.now(), futureRef);
+    }
+
+    // Should be called within write lock
+    private void cancelTaskSchedule(String id) {
+        TaskFutureRef futureRef = taskFutureRefs.remove(id);
+        if(futureRef != null && futureRef.future != null && !futureRef.future.isDone()) {
+            futureRef.future.cancel(false);
+        }
     }
 
     // Should be called within write lock
@@ -146,7 +152,7 @@ public class ScheduledTaskManager {
         writeLock.lock();
         try {
             TaskCommandParser.parse(commands); // parse commands first to catch the syntax error if it has
-            Cron cron = cronParser.parse(cronExpression); // parse cron first to catch the syntax error if it has
+            ExecutionTime executionTime = parseExecutionTime(cronExpression);
             ScheduledTask task = new ScheduledTask(
                 Utils.generateRandomCharSequence(16, false),
                 name,
@@ -155,7 +161,7 @@ public class ScheduledTaskManager {
                 true
             );
             tasks.add(task);
-            scheduleTask(ExecutionTime.forCron(cron), task);
+            scheduleTask(executionTime, task);
             saveTasks();
             return task;
         } finally {
@@ -171,11 +177,7 @@ public class ScheduledTaskManager {
                 throw new NoSuchElementException("Cannot find the task: " + id);
             }
 
-            TaskFutureRef futureRef = taskFutureRefs.remove(id);
-            if(futureRef != null && futureRef.future != null && !futureRef.future.isDone()) {
-                futureRef.future.cancel(false);
-            }
-
+            cancelTaskSchedule(id);
             tasks.remove(task);
             saveTasks();
         } finally {
@@ -217,8 +219,7 @@ public class ScheduledTaskManager {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(commands, "commands");
             TaskCommandParser.parse(commands);
-            Cron cron = cronParser.parse(cronExpression);
-            ExecutionTime executionTime = ExecutionTime.forCron(cron);
+            ExecutionTime executionTime = parseExecutionTime(cronExpression);
             List<String> commandSnapshot = new ArrayList<>(commands);
 
             task.setName(name);
@@ -264,9 +265,9 @@ public class ScheduledTaskManager {
                 throw new NoSuchElementException("Cannot find the task: "+ id);
             }
 
-            Cron cron = cronParser.parse(cronExpression); // parse cron first to catch the syntax error if it has
+            ExecutionTime executionTime = parseExecutionTime(cronExpression);
             task.setCron(cronExpression);
-            scheduleTask(ExecutionTime.forCron(cron), task);
+            scheduleTask(executionTime, task);
             saveTasks();
         } finally {
             writeLock.unlock();
@@ -297,7 +298,16 @@ public class ScheduledTaskManager {
                 throw new NoSuchElementException("Cannot find the task: "+ id);
             }
 
-            task.setEnabled(enabled);
+            if(task.isEnabled() == enabled) return;
+
+            if(enabled) {
+                ExecutionTime executionTime = parseExecutionTime(task.getCron());
+                task.setEnabled(true);
+                scheduleTask(executionTime, task);
+            } else {
+                task.setEnabled(false);
+                cancelTaskSchedule(id);
+            }
             saveTasks();
         } finally {
             writeLock.unlock();
