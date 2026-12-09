@@ -976,15 +976,31 @@ fn add_directory_to_archive(
     root_data: Option<&[u8]>,
 ) -> Result<(), SaveError> {
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    // Replace only the entry the importer reads: an exactly spelled `level.dat`, or the
-    // case-insensitive match on volumes that do not keep that spelling.
-    let exact_level_data = root_data.is_some()
-        && fs::read_dir(directory)?.flatten().any(|entry| {
-            entry.file_name().to_str() == Some(LEVEL_DATA_FILE)
+    let entries: Vec<_> = fs::read_dir(directory)?.collect::<Result<_, _>>()?;
+    // Replace only the entry that holds the file the snapshot was read from: an exactly
+    // spelled `level.dat`, an entry with the same resolved path, or the only case variant
+    // when no exact entry exists.
+    let mut exact_entry = false;
+    let mut variants = 0;
+    let mut read_path = None;
+    if root_data.is_some() {
+        for entry in &entries {
+            let file_name = entry.file_name();
+            let Some(name) = file_name.to_str() else {
+                continue;
+            };
+            if name == LEVEL_DATA_FILE {
+                exact_entry = true;
+            }
+            if name.eq_ignore_ascii_case(LEVEL_DATA_FILE)
                 && entry.file_type().is_ok_and(|kind| kind.is_file())
-        });
-    for entry in fs::read_dir(directory)? {
-        let entry = entry?;
+            {
+                variants += 1;
+            }
+        }
+        read_path = fs::canonicalize(directory.join(LEVEL_DATA_FILE)).ok();
+    }
+    for entry in entries {
         let name = entry.file_name();
         let Some(name) = name.to_str() else {
             continue;
@@ -1005,8 +1021,15 @@ fn add_directory_to_archive(
             add_directory_to_archive(writer, &entry.path(), &archive_name, None)?;
         } else if metadata.is_file() {
             writer.start_file(archive_name, options)?;
-            let is_level_data = name == LEVEL_DATA_FILE
-                || !exact_level_data && name.eq_ignore_ascii_case(LEVEL_DATA_FILE);
+            let is_level_data = if !name.eq_ignore_ascii_case(LEVEL_DATA_FILE) {
+                false
+            } else if name == LEVEL_DATA_FILE {
+                true
+            } else {
+                let same_path =
+                    read_path.is_some() && fs::canonicalize(entry.path()).ok() == read_path;
+                same_path || read_path.is_some() && !exact_entry && variants == 1
+            };
             if is_level_data && let Some(bytes) = root_data {
                 io::copy(&mut io::Cursor::new(bytes), writer)?;
                 continue;
@@ -1799,6 +1822,34 @@ motd = "Hello"
         let mut upper = Vec::new();
         io::copy(&mut archive.by_name("world/LEVEL.DAT").unwrap(), &mut upper).unwrap();
         assert_eq!(String::from_utf8(upper).unwrap(), "unrelated");
+        fs::remove_dir_all(parent).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn archive_updates_only_the_symlink_target_of_level_data() {
+        let parent = temporary_directory("archive-symlinked-level-data");
+        let source = parent.join("world");
+        write_test_level_data(&source);
+        fs::rename(source.join(LEVEL_DATA_FILE), source.join("LEVEL.DAT")).unwrap();
+        fs::write(source.join("Level.dat"), "unrelated").unwrap();
+        std::os::unix::fs::symlink("LEVEL.DAT", source.join(LEVEL_DATA_FILE)).unwrap();
+
+        let root_data = archive_level_data(&source, Some(true)).unwrap();
+        let archive_path = parent.join("world.zip");
+        create_save_archive(&source, &archive_path, root_data.as_deref()).unwrap();
+
+        let mut archive = zip::ZipArchive::new(File::open(archive_path).unwrap()).unwrap();
+        let mut bytes = Vec::new();
+        io::copy(&mut archive.by_name("world/LEVEL.DAT").unwrap(), &mut bytes).unwrap();
+        let root = read_gzip_compound_tag(io::Cursor::new(bytes)).unwrap();
+        assert_eq!(
+            root.get_compound("Data").unwrap().get_bool("hardcore"),
+            Some(true)
+        );
+        let mut other = Vec::new();
+        io::copy(&mut archive.by_name("world/Level.dat").unwrap(), &mut other).unwrap();
+        assert_eq!(String::from_utf8(other).unwrap(), "unrelated");
         fs::remove_dir_all(parent).unwrap();
     }
 }
