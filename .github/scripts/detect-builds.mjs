@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createBuildMatrix } from "./build-matrix.mjs";
 
 const repositoryDir = fileURLToPath(new URL("../../", import.meta.url));
+const platformModulesFile = "platform-modules.json";
 const ignoredDirectories = [".agents/", ".claude/", ".husky/", ".idea/", ".vscode/", "images/", ".github/ISSUE_TEMPLATE/", "example-extension/"];
 const publishingFiles = new Set([
   ".github/workflows/api-publish.yml",
@@ -37,7 +38,8 @@ function isIgnored(file) {
         ".github/FUNDING.yml",
         "commitlint.config.mjs",
         "package.json",
-        "package-lock.json"
+        "package-lock.json",
+        platformModulesFile
       ].includes(file)
     )
     || publishingFiles.has(file)
@@ -74,6 +76,9 @@ export function selectBuilds(catalog, {
     allBuilds();
     reasons.add(`Full build fallback: ${fallbackReason}`);
   } else {
+    if(files.includes(platformModulesFile) && files.every(isIgnored)) {
+      throw new Error(`Changes to ${platformModulesFile} must accompany a change that triggers a build.`);
+    }
     for(const file of files) {
       if(isIgnored(file)) continue;
       if(detectionFiles.has(file)) {
@@ -90,7 +95,7 @@ export function selectBuilds(catalog, {
         allJava();
         reasons.add("Shared Java code changed.");
       } else if(file.startsWith("gradle/") || javaBuildScripts.has(file) ||
-        ["build.gradle", "settings.gradle", "frontend.gradle", "platform-modules.json", "gradle.properties", "gradlew", "gradlew.bat"].includes(file)) {
+        ["build.gradle", "settings.gradle", "frontend.gradle", "gradle.properties", "gradlew", "gradlew.bat"].includes(file)) {
         allJava();
         if(file === "frontend.gradle") frontendChecks = true;
         reasons.add("Shared Java build configuration changed.");
