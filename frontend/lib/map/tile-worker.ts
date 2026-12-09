@@ -49,7 +49,7 @@ class TileWorker {
   private latestIndexLoading = false;
   private settings!: RenderSettings;
 
-  private readonly tileCache = new Map<string, ImageBitmap>();
+  private readonly loadedTiles = new Set<string>();
   private readonly macroCanvases = new Map<string, OffscreenCanvas>();
   private readonly inflight = new Set<string>();
   private readonly inflightBundles = new Set<string>();
@@ -102,12 +102,9 @@ class TileWorker {
   private handleSetSettings({ settings }: SetSettingsMessage) {
     this.settings = settings;
 
-    for(const bitmap of this.tileCache.values()) {
-      bitmap.close();
-    }
-    this.tileCache.clear();
+    this.loadedTiles.clear();
     this.macroCanvases.clear();
-    self.postMessage({ type: "tilesLoaded", value: this.tileCache.size } satisfies WorkerToMain);
+    self.postMessage({ type: "tilesLoaded", value: this.loadedTiles.size } satisfies WorkerToMain);
 
     if(this.currentViewport) {
       this.render(this.currentViewport);
@@ -145,10 +142,7 @@ class TileWorker {
     }
 
     this.cacheGeneration++;
-    for(const bitmap of this.tileCache.values()) {
-      bitmap.close();
-    }
-    this.tileCache.clear();
+    this.loadedTiles.clear();
     this.macroCanvases.clear();
     this.inflight.clear();
     this.inflightBundles.clear();
@@ -204,7 +198,7 @@ class TileWorker {
       for(let x = xMin; x <= xMax; x++) {
         const key = getTileKey(this.saveName, x, z);
         if(!this.availableTiles.has(key)) continue;
-        if(this.tileCache.has(key) || this.inflight.has(key)) continue;
+        if(this.loadedTiles.has(key) || this.inflight.has(key)) continue;
 
         pendingKeys.push(key);
       }
@@ -319,7 +313,7 @@ class TileWorker {
       const x = bundle.x_at(i);
       const z = bundle.z_at(i);
       const key = getTileKey(this.saveName, x, z);
-      if(useCache && this.tileCache.has(key)) continue;
+      if(useCache && this.loadedTiles.has(key)) continue;
 
       const rgba = bundle.rgba_at(i);
       const clamped = new Uint8ClampedArray(rgba);
@@ -330,9 +324,17 @@ class TileWorker {
         return;
       }
 
-      this.tileCache.set(key, bitmap);
-      this.stampTileIntoMacro(x, z, bitmap);
-      self.postMessage({ type: "tilesLoaded", value: this.tileCache.size } satisfies WorkerToMain);
+      let stamped: boolean;
+      try {
+        stamped = this.stampTileIntoMacro(x, z, bitmap);
+      } finally {
+        // drawImage copies the pixels into the macro canvas, so the GPU bitmap can be released now
+        bitmap.close();
+      }
+      if(!stamped) continue;
+
+      this.loadedTiles.add(key);
+      self.postMessage({ type: "tilesLoaded", value: this.loadedTiles.size } satisfies WorkerToMain);
       if(this.currentViewport && TileWorker.inBounds(this.currentViewport, x, z)) {
         this.render(this.currentViewport);
       }
@@ -391,18 +393,19 @@ class TileWorker {
     return macro;
   }
 
-  private stampTileIntoMacro(x: number, z: number, bitmap: ImageBitmap) {
+  private stampTileIntoMacro(x: number, z: number, bitmap: ImageBitmap): boolean {
     const mx = Math.floor(x / MACRO_BLOCKS_PER_TILE);
     const mz = Math.floor(z / MACRO_BLOCKS_PER_TILE);
     const localX = x - mx * MACRO_BLOCKS_PER_TILE;
     const localZ = z - mz * MACRO_BLOCKS_PER_TILE;
     const macro = this.getOrCreateMacro(mx, mz);
     const mctx = macro.getContext("2d");
-    if(!mctx) return;
+    if(!mctx) return false;
 
     mctx.fillStyle = BASE_COLOR;
     mctx.fillRect(localX * TILE_BLOCKS, localZ * TILE_BLOCKS, TILE_BLOCKS, TILE_BLOCKS);
     mctx.drawImage(bitmap, localX * TILE_BLOCKS, localZ * TILE_BLOCKS);
+    return true;
   }
 
   private reportFps() {
