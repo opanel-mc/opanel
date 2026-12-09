@@ -755,6 +755,30 @@ fn staging_path(directory: &Path, prefix: &str) -> io::Result<PathBuf> {
     Ok(directory.join(format!("{prefix}.{suffix:016x}.tmp")))
 }
 
+// A staged copy inherits the original permissions, and Windows refuses to delete a read-only file.
+fn remove_staged(path: &Path) {
+    if fs::remove_file(path).is_ok() {
+        return;
+    }
+    clear_readonly(path);
+    let _ = fs::remove_file(path);
+}
+
+// Clearing the read-only flag is the Windows way to make the staged copy deletable again.
+#[cfg(windows)]
+#[allow(clippy::permissions_set_readonly_false)]
+fn clear_readonly(path: &Path) {
+    let Ok(metadata) = fs::metadata(path) else {
+        return;
+    };
+    let mut permissions = metadata.permissions();
+    permissions.set_readonly(false);
+    let _ = fs::set_permissions(path, permissions);
+}
+
+#[cfg(not(windows))]
+fn clear_readonly(_: &Path) {}
+
 fn write_local_hardcore(path: &Path, hardcore: bool) -> io::Result<()> {
     let temporary = staging_path(path, LOCAL_HARDCORE_FILE)?;
     let result = fs::write(&temporary, hardcore.to_string())
@@ -797,16 +821,16 @@ fn edit_save_metadata(
     let permissions = fs::metadata(path.join(LEVEL_DATA_FILE))?.permissions();
     let staged = staging_path(path, LEVEL_DATA_STAGING)?;
     if let Err(error) = write_gzip_compound_tag(root, File::create(&staged)?) {
-        let _ = fs::remove_file(&staged);
+        remove_staged(&staged);
         return Err(SaveError::InvalidLevelData(error.to_string()));
     }
     // Keep the original permissions so replacing level.dat does not widen access
     if let Err(error) = fs::set_permissions(&staged, permissions) {
-        let _ = fs::remove_file(&staged);
+        remove_staged(&staged);
         return Err(error.into());
     }
     if let Err(error) = write_local_hardcore(path, edit.settings.hardcore) {
-        let _ = fs::remove_file(&staged);
+        remove_staged(&staged);
         return Err(error.into());
     }
     if let Err(error) = fs::rename(&staged, path.join(LEVEL_DATA_FILE)) {
@@ -818,7 +842,7 @@ fn edit_save_metadata(
         if let Err(rollback_error) = rollback {
             warn!(%rollback_error, path = %path.display(), "failed to roll back the local hardcore setting");
         }
-        let _ = fs::remove_file(&staged);
+        remove_staged(&staged);
         return Err(error.into());
     }
     Ok(())
@@ -961,6 +985,13 @@ fn add_directory_to_archive(
     root_data: Option<&[u8]>,
 ) -> Result<(), SaveError> {
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    // Replace only the entry the importer reads, so a separate `LEVEL.DAT` on a
+    // case-sensitive volume keeps its own content.
+    let read_level_data = if root_data.is_some() {
+        fs::canonicalize(directory.join(LEVEL_DATA_FILE)).ok()
+    } else {
+        None
+    };
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
         let name = entry.file_name();
@@ -983,9 +1014,11 @@ fn add_directory_to_archive(
             add_directory_to_archive(writer, &entry.path(), &archive_name, None)?;
         } else if metadata.is_file() {
             writer.start_file(archive_name, options)?;
-            if name.eq_ignore_ascii_case(LEVEL_DATA_FILE)
-                && let Some(bytes) = root_data
-            {
+            let is_level_data = name == LEVEL_DATA_FILE
+                || read_level_data.is_some()
+                    && name.eq_ignore_ascii_case(LEVEL_DATA_FILE)
+                    && fs::canonicalize(entry.path()).ok() == read_level_data;
+            if is_level_data && let Some(bytes) = root_data {
                 io::copy(&mut io::Cursor::new(bytes), writer)?;
                 continue;
             }
@@ -1750,6 +1783,43 @@ motd = "Hello"
             root.get_compound("Data").unwrap().get_bool("hardcore"),
             Some(true)
         );
+        fs::remove_dir_all(parent).unwrap();
+    }
+
+    #[test]
+    fn archive_keeps_a_separate_uppercase_level_data_file() {
+        let parent = temporary_directory("archive-separate-uppercase");
+        let source = parent.join("world");
+        write_test_level_data(&source);
+        fs::create_dir(parent.join("probe")).unwrap();
+        let case_sensitive = match fs::create_dir(parent.join("PROBE")) {
+            Ok(()) => true,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => false,
+            Err(error) => panic!("failed to probe case sensitivity: {error}"),
+        };
+        fs::remove_dir(parent.join("probe")).unwrap();
+        let _ = fs::remove_dir(parent.join("PROBE"));
+        if !case_sensitive {
+            fs::remove_dir_all(parent).unwrap();
+            return;
+        }
+        fs::write(source.join("LEVEL.DAT"), "unrelated").unwrap();
+
+        let root_data = archive_level_data(&source, Some(true)).unwrap();
+        let archive_path = parent.join("world.zip");
+        create_save_archive(&source, &archive_path, root_data.as_deref()).unwrap();
+
+        let mut archive = zip::ZipArchive::new(File::open(archive_path).unwrap()).unwrap();
+        let mut bytes = Vec::new();
+        io::copy(&mut archive.by_name("world/level.dat").unwrap(), &mut bytes).unwrap();
+        let root = read_gzip_compound_tag(io::Cursor::new(bytes)).unwrap();
+        assert_eq!(
+            root.get_compound("Data").unwrap().get_bool("hardcore"),
+            Some(true)
+        );
+        let mut upper = Vec::new();
+        io::copy(&mut archive.by_name("world/LEVEL.DAT").unwrap(), &mut upper).unwrap();
+        assert_eq!(String::from_utf8(upper).unwrap(), "unrelated");
         fs::remove_dir_all(parent).unwrap();
     }
 }
