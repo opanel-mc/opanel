@@ -11,6 +11,10 @@ public abstract class BaseFabricListener {
     private final PlayerPositionTracker positionTracker = new PlayerPositionTracker();
     private String cachedSaveName;
 
+    protected BaseFabricListener() {
+        FabricChat.register();
+    }
+
     protected String getOverworldSaveName(MinecraftServer server) {
         if(cachedSaveName == null) {
             cachedSaveName = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();

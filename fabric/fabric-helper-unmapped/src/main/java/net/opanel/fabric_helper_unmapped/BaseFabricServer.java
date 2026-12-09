@@ -14,6 +14,7 @@ import net.opanel.common.OPanelPlayer;
 import net.opanel.common.OPanelPlugin;
 import net.opanel.common.OPanelServer;
 import net.opanel.common.ServerType;
+import net.opanel.common.features.ChatFeature;
 import net.opanel.exception.ActLaterException;
 
 import java.io.IOException;
@@ -24,14 +25,21 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
-public abstract class BaseFabricServer implements OPanelServer {
+public abstract class BaseFabricServer implements OPanelServer, ChatFeature {
     protected final MinecraftServer server;
 
     public BaseFabricServer(MinecraftServer server) {
         this.server = server;
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        FabricChat.broadcast(server, text, sessionActive, completed);
     }
 
     @Override

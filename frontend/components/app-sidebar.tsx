@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useContext } from "react";
 import { compare } from "semver";
-import { type LucideIcon, Activity, Blocks, Box, ClockFading, Earth, Gauge, HeartHandshake, MapIcon, PaintBucket, PencilRuler, ScrollText, Settings, SquareTerminal, Unplug, Users } from "lucide-react";
+import { type LucideIcon, Activity, Blocks, Box, ClockFading, Earth, Gauge, HeartHandshake, MapIcon, MessageSquare, PaintBucket, PencilRuler, ScrollText, Settings, SquareTerminal, Unplug, Users } from "lucide-react";
 import { SiModelcontextprotocol } from "@icons-pack/react-simple-icons";
 import {
   Sidebar,
@@ -52,6 +52,12 @@ const serverGroupItems: SidebarItemDef[] = [
     name: $("sidebar.server.terminal"),
     url: "/panel/terminal",
     icon: SquareTerminal
+  },
+  {
+    name: $("sidebar.server.chat"),
+    url: "/panel/chat",
+    icon: MessageSquare,
+    condition: ({ chat }) => chat === true
   },
   {
     name: $("sidebar.server.map"),

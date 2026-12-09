@@ -4,7 +4,7 @@ import com.cozooo.dlc_fileops_helper.api.FileOpsHelperApi;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
 import net.opanel.annotation.Rewrite;
-import net.opanel.paper_helper.BasePaperServer;
+import net.opanel.paper_helper.ChatPaperServer;
 import net.opanel.paper_helper.utils.PaperUtils;
 import net.opanel.common.*;
 import net.opanel.exception.MissingPlayerCacheException;
@@ -23,7 +23,7 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
-public class PaperServer extends BasePaperServer implements OPanelServer, PaperConfigFeature {
+public class PaperServer extends ChatPaperServer implements OPanelServer, PaperConfigFeature {
     private final PaperChunkAccessor chunkAccessor;
 
     public PaperServer(Main plugin, Server server) {
