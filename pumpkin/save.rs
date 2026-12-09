@@ -78,6 +78,48 @@ async fn save_lock_key(name: &str) -> String {
     }
 }
 
+// Lock keys only serialize operations, so compare resolved directories to tell saves apart.
+// A name that does not exist cannot be the directory of an existing save.
+async fn is_same_save_directory(left: &str, right: &str) -> io::Result<bool> {
+    let left = match tokio::fs::canonicalize(left).await {
+        Ok(path) => path,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    let right = match tokio::fs::canonicalize(right).await {
+        Ok(path) => path,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    if left == right {
+        return Ok(true);
+    }
+    Ok(same_file_fallback(&left, &right).await)
+}
+
+// A resolved path may keep the requested case on macOS, so fall back to file identity.
+#[cfg(unix)]
+async fn same_file_fallback(left: &Path, right: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let (Ok(left), Ok(right)) = (
+        tokio::fs::metadata(left).await,
+        tokio::fs::metadata(right).await,
+    ) else {
+        return false;
+    };
+    left.dev() == right.dev() && left.ino() == right.ino()
+}
+
+// Windows canonicalization already resolves the on-disk name, so the paths are comparable.
+#[cfg(not(unix))]
+async fn same_file_fallback(_: &Path, _: &Path) -> bool {
+    false
+}
+
+async fn same_save_directory(left: &str, right: &str) -> bool {
+    is_same_save_directory(left, right).await.unwrap_or(false)
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SaveSettings {
     pub(crate) game_mode: GameMode,
@@ -295,7 +337,8 @@ impl Save {
 
     pub(crate) async fn apply_edit(&self, edit: SaveEdit) -> Result<(), SaveError> {
         let save_guard = lock_save(self.name()).await;
-        let is_running = self.is_running();
+        let is_running =
+            same_save_directory(&self.server.basic_config.default_level_name, self.name()).await;
         if is_running {
             self.server
                 .save_all()
@@ -305,7 +348,7 @@ impl Save {
 
         let config_guard = pumpkin_config::WRITE_LOCK.lock().await;
         let configuration = SaveConfiguration::read(&self.server).await?;
-        let is_configured = configuration.current_name.as_ref() == self.name();
+        let is_configured = same_save_directory(&configuration.current_name, self.name()).await;
         let path = self.path.clone();
         let settings = edit.settings;
         let (_save_guard, _config_guard) = tokio::task::spawn_blocking(move || {
@@ -345,15 +388,14 @@ impl Save {
         let save_guard = lock_save(self.name()).await;
         let config_guard = pumpkin_config::WRITE_LOCK.lock().await;
         let configuration = SaveConfiguration::read(&self.server).await?;
-        if configuration.current_name.as_ref() == self.name() {
+        if same_save_directory(&configuration.current_name, self.name()).await {
             return Ok(());
         }
         let mut save = self.clone();
         save.current_name = configuration.current_name;
         save.fallback = configuration.settings;
         // Names that resolve to one directory share a marker, so there is nothing to preserve.
-        let previous_is_other =
-            save_lock_key(&save.current_name).await != save_lock_key(self.name()).await;
+        let previous_is_other = !same_save_directory(&save.current_name, self.name()).await;
         let (_save_guard, _config_guard, settings) = tokio::task::spawn_blocking(move || {
             // Switching persists this value, so keep this strict read instead of the tolerant
             // read inside settings_sync, which could fall back if the file changes in between.
@@ -373,7 +415,7 @@ impl Save {
 
     pub(crate) async fn archive_to(&self, target: &Path) -> Result<(), SaveError> {
         let save_guard = lock_save(self.name()).await;
-        if self.is_running() {
+        if same_save_directory(&self.server.basic_config.default_level_name, self.name()).await {
             self.server
                 .save_all()
                 .await
@@ -381,7 +423,8 @@ impl Save {
         }
         let config_guard = pumpkin_config::WRITE_LOCK.lock().await;
         let configuration = SaveConfiguration::read(&self.server).await?;
-        let configured = (configuration.current_name.as_ref() == self.name())
+        let configured = same_save_directory(&configuration.current_name, self.name())
+            .await
             .then_some(configuration.settings.hardcore);
         let source = self.path.clone();
         let target = target.to_path_buf();
@@ -408,7 +451,9 @@ impl Save {
         })
         .await??;
 
-        if changed && self.is_running() {
+        if changed
+            && same_save_directory(&self.server.basic_config.default_level_name, self.name()).await
+        {
             let mut level_info = (**self.server.level_info.load()).clone();
             let source = if enable {
                 &mut level_info.data_packs.disabled
@@ -434,7 +479,11 @@ impl Save {
         let save_guard = lock_save(self.name()).await;
         let config_guard = pumpkin_config::WRITE_LOCK.lock().await;
         let configuration = SaveConfiguration::read(&self.server).await?;
-        if self.is_running() || configuration.current_name.as_ref() == self.name() {
+        // Deleting is destructive, so refuse unless both names are known to be other saves.
+        let running =
+            is_same_save_directory(&self.server.basic_config.default_level_name, self.name()).await;
+        let configured = is_same_save_directory(&configuration.current_name, self.name()).await;
+        if !matches!(running, Ok(false)) || !matches!(configured, Ok(false)) {
             return Err(SaveError::ActiveSave);
         }
         drop(config_guard);
@@ -641,9 +690,7 @@ pub(crate) async fn replace_save_configuration(
     let (_save_guard, _config_guard) = match SaveConfiguration::read(server).await {
         Ok(previous) if previous.current_name != next.current_name => {
             // Names that resolve to one directory share a marker, so there is nothing to preserve.
-            if save_lock_key(&previous.current_name).await
-                == save_lock_key(&next.current_name).await
-            {
+            if same_save_directory(&previous.current_name, &next.current_name).await {
                 (save_guard, config_guard)
             } else {
                 tokio::task::spawn_blocking(move || {
@@ -707,7 +754,11 @@ fn edit_save_metadata(
     }
     write_hardcore(data, &mut modern, edit.settings.hardcore);
     data.put_compound("difficulty_settings", modern);
-    // Write the marker first so a damaged marker path cannot leave level.dat half-updated.
+    // Write the marker first so a damaged marker path cannot leave level.dat half-updated,
+    // and check level.dat first so an unwritable one cannot leave the new marker behind.
+    File::options()
+        .write(true)
+        .open(path.join(LEVEL_DATA_FILE))?;
     write_local_hardcore(path, edit.settings.hardcore)?;
     write_level_data(path, root)?;
     Ok(())
@@ -1007,6 +1058,53 @@ mod tests {
             save_lock_key(source.to_str().unwrap()).await,
             save_lock_key(other.to_str().unwrap()).await
         );
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn same_save_directory_compares_resolved_paths() {
+        let directory = temporary_directory("same-save-directory");
+        let world = directory.join("world");
+        let other = directory.join("other");
+        fs::create_dir_all(&world).unwrap();
+        fs::create_dir_all(&other).unwrap();
+        let world_name = world.to_str().unwrap();
+        let missing = format!("{world_name}-missing");
+
+        assert!(same_save_directory(world_name, world_name).await);
+        assert!(!same_save_directory(world_name, other.to_str().unwrap()).await);
+        assert!(!is_same_save_directory(world_name, &missing).await.unwrap());
+        assert!(!is_same_save_directory(&missing, world_name).await.unwrap());
+        #[cfg(unix)]
+        {
+            assert!(same_file_fallback(&world, &world).await);
+            assert!(!same_file_fallback(&world, &other).await);
+        }
+        let upper = directory.join("World");
+        let case_insensitive = match fs::create_dir(&upper) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => true,
+            Ok(()) => false,
+            Err(error) => panic!("failed to probe case sensitivity: {error}"),
+        };
+        assert_eq!(
+            same_save_directory(world_name, upper.to_str().unwrap()).await,
+            case_insensitive
+        );
+        if cfg!(windows) {
+            let alias = format!("{world_name}.");
+            assert!(same_save_directory(world_name, &alias).await);
+        }
+        #[cfg(unix)]
+        {
+            let file = directory.join("file");
+            fs::write(&file, "x").unwrap();
+            let through_file = format!("{}/sub", file.to_str().unwrap());
+            assert!(
+                is_same_save_directory(world_name, &through_file)
+                    .await
+                    .is_err()
+            );
+        }
         fs::remove_dir_all(directory).unwrap();
     }
 
