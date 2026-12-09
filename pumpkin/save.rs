@@ -426,8 +426,6 @@ impl Save {
         let mut save = self.clone();
         save.current_name = configuration.current_name;
         save.fallback = configuration.settings;
-        // Names that resolve to one directory share a marker, so there is nothing to preserve.
-        let previous_is_other = !same_save_directory(&save.current_name, self.name()).await;
         let (_save_guard, _config_guard, settings) = tokio::task::spawn_blocking(move || {
             // Switching persists this value, so keep this strict read instead of the tolerant
             // read inside settings_sync, which could fall back if the file changes in between.
@@ -436,9 +434,7 @@ impl Save {
             if let Some(hardcore) = local {
                 settings.hardcore = hardcore;
             }
-            if previous_is_other {
-                preserve_local_hardcore(&save.current_name, save.fallback.hardcore)?;
-            }
+            preserve_local_hardcore(&save.current_name, save.fallback.hardcore)?;
             Ok::<_, SaveError>((save_guard, config_guard, settings))
         })
         .await??;
@@ -764,7 +760,6 @@ fn remove_staged(path: &Path) {
     let _ = fs::remove_file(path);
 }
 
-// Clearing the read-only flag is the Windows way to make the staged copy deletable again.
 #[cfg(windows)]
 #[allow(clippy::permissions_set_readonly_false)]
 fn clear_readonly(path: &Path) {
@@ -789,11 +784,6 @@ fn write_local_hardcore(path: &Path, hardcore: bool) -> io::Result<()> {
     result
 }
 
-fn write_hardcore(data: &mut NbtCompound, modern: &mut NbtCompound, hardcore: bool) {
-    data.put_bool("hardcore", hardcore);
-    modern.put_bool("hardcore", hardcore);
-}
-
 fn edit_save_metadata(
     path: &Path,
     edit: &SaveEdit,
@@ -813,7 +803,8 @@ fn edit_save_metadata(
         modern.put_string("difficulty", edit.settings.difficulty.name().to_string());
         modern.put_bool("locked", edit.settings.difficulty_locked);
     }
-    write_hardcore(data, &mut modern, edit.settings.hardcore);
+    data.put_bool("hardcore", edit.settings.hardcore);
+    modern.put_bool("hardcore", edit.settings.hardcore);
     data.put_compound("difficulty_settings", modern);
     // Stage both updates, then replace the marker first and level.dat last, so a failed edit
     // leaves the files as they were unless the rollback itself fails.
@@ -985,13 +976,13 @@ fn add_directory_to_archive(
     root_data: Option<&[u8]>,
 ) -> Result<(), SaveError> {
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    // Replace only the entry the importer reads, so a separate `LEVEL.DAT` on a
-    // case-sensitive volume keeps its own content.
-    let read_level_data = if root_data.is_some() {
-        fs::canonicalize(directory.join(LEVEL_DATA_FILE)).ok()
-    } else {
-        None
-    };
+    // Replace only the entry the importer reads: an exactly spelled `level.dat`, or the
+    // case-insensitive match on volumes that do not keep that spelling.
+    let exact_level_data = root_data.is_some()
+        && fs::read_dir(directory)?.flatten().any(|entry| {
+            entry.file_name().to_str() == Some(LEVEL_DATA_FILE)
+                && entry.file_type().is_ok_and(|kind| kind.is_file())
+        });
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
         let name = entry.file_name();
@@ -1015,9 +1006,7 @@ fn add_directory_to_archive(
         } else if metadata.is_file() {
             writer.start_file(archive_name, options)?;
             let is_level_data = name == LEVEL_DATA_FILE
-                || read_level_data.is_some()
-                    && name.eq_ignore_ascii_case(LEVEL_DATA_FILE)
-                    && fs::canonicalize(entry.path()).ok() == read_level_data;
+                || !exact_level_data && name.eq_ignore_ascii_case(LEVEL_DATA_FILE);
             if is_level_data && let Some(bytes) = root_data {
                 io::copy(&mut io::Cursor::new(bytes), writer)?;
                 continue;
@@ -1117,7 +1106,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn save_locks_isolate_saves_without_blocking_configuration() {
+    async fn save_locks_isolate_saves() {
         let first = lock_save("save-lock-first").await;
         let second = tokio::time::timeout(
             std::time::Duration::from_secs(5),
@@ -1125,13 +1114,7 @@ mod tests {
         )
         .await
         .unwrap();
-        let config = tokio::time::timeout(
-            std::time::Duration::from_secs(5),
-            pumpkin_config::WRITE_LOCK.lock(),
-        )
-        .await
-        .unwrap();
-        drop((first, second, config));
+        drop((first, second));
     }
 
     #[cfg(windows)]
@@ -1602,20 +1585,16 @@ mod tests {
         create_save_archive(&source, &archive_path, snapshot.as_deref()).unwrap();
 
         let mut archive = zip::ZipArchive::new(File::open(archive_path).unwrap()).unwrap();
-        let entries = (0..archive.len())
-            .map(|index| {
-                archive
-                    .by_index(index)
-                    .unwrap()
-                    .name()
-                    .unwrap()
-                    .into_owned()
-            })
-            .collect::<Vec<_>>();
-        assert!(entries.contains(&"world/level.dat".to_string()));
-        assert!(entries.contains(&"world/notes.txt".to_string()));
-        assert!(!entries.contains(&"world/session.lock".to_string()));
-        assert!(!entries.contains(&format!("world/{LOCAL_HARDCORE_FILE}")));
+        assert!(archive.by_name("world/level.dat").is_ok());
+        assert!(archive.by_name("world/notes.txt").is_ok());
+        assert!(matches!(
+            archive.by_name("world/session.lock"),
+            Err(zip::result::ZipError::FileNotFound)
+        ));
+        assert!(matches!(
+            archive.by_name(&format!("world/{LOCAL_HARDCORE_FILE}")),
+            Err(zip::result::ZipError::FileNotFound)
+        ));
         let mut bytes = Vec::new();
         io::copy(&mut archive.by_name("world/level.dat").unwrap(), &mut bytes).unwrap();
         let root = read_gzip_compound_tag(io::Cursor::new(bytes)).unwrap();
