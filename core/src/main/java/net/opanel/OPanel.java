@@ -199,6 +199,7 @@ public class OPanel {
 
     public void setServer(OPanelServer server) {
         this.server = server;
+        scheduledTaskManager.start();
         extensionManager.loadExtensions();
     }
 
