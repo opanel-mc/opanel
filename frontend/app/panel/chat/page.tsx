@@ -8,7 +8,7 @@ import { matchesSearch } from "@/lib/message-search";
 import { PlayerAvatar } from "@/components/player-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { RetryVersionContext, VersionContext } from "@/contexts/api-context";
+import { VersionContext } from "@/contexts/api-context";
 import { useKeydown } from "@/hooks/use-keydown";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
@@ -51,7 +51,6 @@ const ChatMessages = memo(function ChatMessages({ messages }: { messages: ChatMe
 
 export default function ChatPage() {
   const data = useContext(VersionContext);
-  const retryVersion = useContext(RetryVersionContext);
   const supported = data?.chat === true;
   const versionLoaded = data !== undefined;
   const paperSeries = data !== undefined && isPaperSeries(data.serverType);
@@ -68,6 +67,7 @@ export default function ChatPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<keyof typeof sendErrorKeys | null>(null);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
+  const searchField = useRef<HTMLInputElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
   const sendRequestId = useRef(0);
@@ -90,7 +90,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     if(!supported) {
-      if(versionLoaded || retryVersion) emitter.emit("loading-done");
+      if(versionLoaded) emitter.emit("loading-done");
       return;
     }
     let active = true;
@@ -140,7 +140,7 @@ export default function ChatPage() {
       client.current = null;
       ws.close();
     };
-  }, [supported, attempt, versionLoaded, retryVersion, finishSend]);
+  }, [supported, attempt, versionLoaded, finishSend]);
 
   const visibleMessages = useMemo(() => {
     if(!query) return messages;
@@ -157,7 +157,8 @@ export default function ChatPage() {
   useKeydown("f", { ctrl: true }, (event) => {
     if(!supported) return;
     event.preventDefault();
-    setShowSearch(true);
+    if(showSearch) searchField.current?.focus();
+    else setShowSearch(true);
   });
   useKeydown("Escape", {}, () => {
     if(showSearch) closeSearch();
@@ -198,8 +199,7 @@ export default function ChatPage() {
       {!supported
         ? (
           <div className="flex items-center gap-2">
-            <p className="text-muted-foreground">{data ? $("chat.unavailable") : retryVersion ? $("common.error.server-info") : $("chat.connecting")}</p>
-            {retryVersion && <Button variant="outline" size="sm" onClick={retryVersion}>{$("common.retry")}</Button>}
+            <p className="text-muted-foreground">{data ? $("chat.unavailable") : $("chat.connecting")}</p>
           </div>
         )
         : (
@@ -230,6 +230,7 @@ export default function ChatPage() {
             {showSearch && (
               <div className="border-b px-4 py-2">
                 <MessageSearch
+                  inputRef={searchField}
                   placeholder={$("chat.search")}
                   maxLength={256}
                   searchString={query}
@@ -249,7 +250,7 @@ export default function ChatPage() {
                   setAwayFromBottom(!nearBottom);
                 }}>
                 {visibleMessages.length === 0 && (
-                  <p className="py-8 text-center text-sm text-muted-foreground">{$(query ? "chat.search-empty" : !hasSnapshot && (status === "connecting" || status === "slow") ? "chat.connecting" : "chat.empty")}</p>
+                  <p className="py-8 text-center text-sm text-muted-foreground">{$(query && hasSnapshot ? "chat.search-empty" : hasSnapshot ? "chat.empty" : status === "connecting" ? "chat.connecting" : "dashboard.error")}</p>
                 )}
                 <ChatMessages messages={visibleMessages}/>
               </div>

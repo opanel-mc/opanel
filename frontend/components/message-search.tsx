@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId, useRef, type RefObject } from "react";
 import { CaseSensitive, Regex, TextSearch } from "lucide-react";
 import { googleSansCode } from "@/lib/fonts";
 import { $ } from "@/lib/i18n";
@@ -6,8 +6,9 @@ import { cn } from "@/lib/utils";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./ui/input-group";
 
 export function MessageSearch({
-  placeholder, maxLength, invalidRegex = false, searchString, setSearchString, searchCaseSensitive, setSearchCaseSensitive, searchRegexMode, setSearchRegexMode
+  inputRef, placeholder, maxLength, invalidRegex = false, searchString, setSearchString, searchCaseSensitive, setSearchCaseSensitive, searchRegexMode, setSearchRegexMode
 }: {
+  inputRef?: RefObject<HTMLInputElement | null>
   placeholder: string
   maxLength?: number
   invalidRegex?: boolean
@@ -19,7 +20,8 @@ export function MessageSearch({
   setSearchRegexMode?: (value: boolean) => void
 }) {
   const errorId = useId();
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const fallbackRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = inputRef ?? fallbackRef;
   return (
     <div>
       <InputGroup className="h-6 rounded-sm">

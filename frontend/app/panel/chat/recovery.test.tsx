@@ -20,7 +20,7 @@ vi.mock("@/components/ui/sidebar", () => {
 });
 vi.mock("../sub-page", () => ({ SubPage: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 
-function openPanel(chat: boolean, failFirst = false) {
+function openPanel(chat: boolean, failFirst = false, children: ReactNode = <ChatPage/>) {
   const sockets: EventTarget[] = [];
   vi.stubGlobal("WebSocket", class extends EventTarget {
     constructor() { super(); sockets.push(this); }
@@ -34,7 +34,7 @@ function openPanel(chat: boolean, failFirst = false) {
     }
     return createMockVersionContext({ chat });
   });
-  render(<PanelLayout><ChatPage/></PanelLayout>);
+  render(<PanelLayout>{children}</PanelLayout>);
   return sockets;
 }
 
@@ -91,4 +91,42 @@ it("leaves select-all to the focused draft or search field", async () => {
     expect(fireEvent.keyDown(input, { key: "a", ctrlKey: true })).toBe(true);
     expect(input).toHaveFocus();
   }
+});
+
+it("shows version retry on non-chat routes", async () => {
+  openPanel(true, true, <div>Dashboard</div>);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/common.error.server-info/);
+  fireEvent.click(screen.getByRole("button", { name: /common.retry/ }));
+  await screen.findByText("Dashboard");
+});
+
+it("waits for shell authentication before mounting the requested page", async () => {
+  let authenticate!: () => void;
+  const pending = new Promise<void>((resolve) => { authenticate = resolve; });
+  vi.mocked(requestAuthCheck).mockImplementationOnce(async () => {
+    await pending;
+    return { code: 0, error: "" };
+  });
+  openPanel(true, false, <div>Dashboard</div>);
+  expect(screen.queryByText("Dashboard")).toBeNull();
+  await act(async () => authenticate());
+  await screen.findByText("Dashboard");
+});
+
+it("shows a connection error when disconnected before history arrives", async () => {
+  const sockets = openPanel(true);
+  await vi.waitFor(() => expect(sockets).toHaveLength(1));
+  act(() => sockets[0].dispatchEvent(new CloseEvent("close", { code: 1006 })));
+  expect(screen.getByText(/dashboard.error/)).toBeInTheDocument();
+});
+
+it("refocuses the open search field without changing the draft", async () => {
+  openPanel(true);
+  const draft = await screen.findByRole("textbox");
+  fireEvent.change(draft, { target: { value: "draft" } });
+  fireEvent.click(screen.getByRole("button", { name: /chat.search/ }));
+  draft.focus();
+  fireEvent.keyDown(draft, { key: "f", ctrlKey: true });
+  expect(screen.getByRole("textbox", { name: /chat.search/ })).toHaveFocus();
+  expect(draft).toHaveValue("draft");
 });

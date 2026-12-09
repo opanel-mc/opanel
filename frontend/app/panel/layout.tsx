@@ -13,7 +13,7 @@ import {
   SidebarInset,
   SidebarProvider
 } from "@/components/ui/sidebar";
-import { ExtensionsContext, RetryVersionContext, VersionContext } from "@/contexts/api-context";
+import { ExtensionsContext, VersionContext } from "@/contexts/api-context";
 import { requestAuthCheck, sendGetRequest } from "@/lib/api";
 import { useKeydown } from "@/hooks/use-keydown";
 import { changeSettings, getSettings } from "@/lib/settings";
@@ -43,6 +43,7 @@ export default function PanelLayout({
       setVersionInfo(res);
     } catch (error) {
       setVersionFailed(true);
+      emitter.emit("loading-done");
       console.error("Error fetching version info:", error);
     }
   };
@@ -104,14 +105,12 @@ export default function PanelLayout({
         <ExtensionsContext value={extensionPages}>
           <AppSidebar />
           <SidebarInset className="min-w-0" suppressHydrationWarning>
-            <RetryVersionContext value={versionFailed ? fetchVersionInfo : undefined}>
-              {authFailed ? (
+            {authFailed || versionFailed ? (
                 <div role="alert" className="flex items-center gap-2 p-4">
                   {$("common.error.server-info")}
-                  <Button variant="outline" size="sm" onClick={retryAuth}>{$("common.retry")}</Button>
+                  <Button variant="outline" size="sm" onClick={authFailed ? retryAuth : fetchVersionInfo}>{$("common.retry")}</Button>
                 </div>
-              ) : mounted ? children : <></>}
-            </RetryVersionContext>
+            ) : mounted && authenticated ? children : null}
           </SidebarInset>
           <Bulletin enabled={authenticated}/>
         </ExtensionsContext>
