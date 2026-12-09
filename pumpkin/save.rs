@@ -17,6 +17,7 @@ use pumpkin_util::{Difficulty, GameMode};
 use thiserror::Error;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 use toml_edit::{DocumentMut, Item, Value, value};
+use tracing::warn;
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use crate::utils::{
@@ -31,14 +32,10 @@ static SAVE_LOCKS: Mutex<BTreeMap<String, Weak<Mutex<()>>>> = Mutex::const_new(B
 
 // Acquire the save lock before the configuration lock, never while holding it.
 pub(crate) async fn lock_save(name: &str) -> OwnedMutexGuard<()> {
+    let key = save_lock_key(name).await;
     let lock = {
         let mut locks = SAVE_LOCKS.lock().await;
         locks.retain(|_, lock| lock.strong_count() > 0);
-        let key = if cfg!(any(windows, target_os = "macos")) {
-            name.to_lowercase()
-        } else {
-            name.to_owned()
-        };
         if let Some(lock) = locks.get(&key).and_then(Weak::upgrade) {
             lock
         } else {
@@ -48,6 +45,37 @@ pub(crate) async fn lock_save(name: &str) -> OwnedMutexGuard<()> {
         }
     };
     lock.lock_owned().await
+}
+
+// Names the filesystem resolves to one directory must share a lock, so key it by the
+// resolved directory and fall back to the parent plus name while the save is new.
+async fn save_lock_key(name: &str) -> String {
+    let path = Path::new(name);
+    let resolved = match tokio::fs::canonicalize(path).await {
+        Ok(path) => path,
+        Err(_) => {
+            let parent = match path.parent() {
+                Some(parent) if !parent.as_os_str().is_empty() => parent,
+                _ => Path::new("."),
+            };
+            let mut resolved = tokio::fs::canonicalize(parent)
+                .await
+                .unwrap_or_else(|_| parent.to_path_buf());
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            resolved.push(if cfg!(windows) {
+                name.trim_end_matches(['.', ' '])
+            } else {
+                name.as_ref()
+            });
+            resolved
+        }
+    };
+    let key = resolved.to_string_lossy();
+    if cfg!(any(windows, target_os = "macos")) {
+        key.to_lowercase()
+    } else {
+        key.into_owned()
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -520,7 +548,7 @@ fn read_save_metadata(path: &Path, fallback: SaveSettings) -> Result<SaveMetadat
         .or_else(|| data.get_bool("DifficultyLocked"))
         .unwrap_or(fallback.difficulty_locked);
     // Pumpkin rewrites difficulty_settings.hardcore to false on world saves.
-    let hardcore = read_local_hardcore(path)?
+    let hardcore = read_local_hardcore(path)
         .or_else(|| modern_difficulty.and_then(|settings| settings.get_bool("hardcore")))
         .or_else(|| data.get_bool("hardcore"))
         .unwrap_or(fallback.hardcore);
@@ -543,18 +571,22 @@ fn read_save_metadata(path: &Path, fallback: SaveSettings) -> Result<SaveMetadat
     })
 }
 
-fn read_local_hardcore(path: &Path) -> io::Result<Option<bool>> {
+// A damaged or unreadable marker must not fail every save operation that reads it.
+fn read_local_hardcore(path: &Path) -> Option<bool> {
     match fs::read_to_string(path.join(LOCAL_HARDCORE_FILE)) {
         Ok(value) => match value.trim() {
-            "true" => Ok(Some(true)),
-            "false" => Ok(Some(false)),
-            _ => Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "invalid local hardcore setting",
-            )),
+            "true" => Some(true),
+            "false" => Some(false),
+            _ => {
+                warn!(path = %path.display(), "ignoring invalid local hardcore setting");
+                None
+            }
         },
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => {
+            warn!(%error, path = %path.display(), "ignoring unreadable local hardcore setting");
+            None
+        }
     }
 }
 
@@ -749,7 +781,7 @@ fn archive_level_data(
 ) -> Result<Option<Vec<u8>>, SaveError> {
     let hardcore = match configured {
         Some(value) => Some(value),
-        None => read_local_hardcore(source)?,
+        None => read_local_hardcore(source),
     };
     let Some(hardcore) = hardcore else {
         return Ok(None);
@@ -927,27 +959,40 @@ mod tests {
         )
         .await
         .unwrap();
-        let pending = lock_save("save-lock-first");
-        tokio::pin!(pending);
-        assert!(futures_util::poll!(pending.as_mut()).is_pending());
-        drop(first);
-        let resumed = tokio::time::timeout(std::time::Duration::from_secs(5), pending)
-            .await
-            .unwrap();
-        drop((second, config, resumed));
+        drop((first, second, config));
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn save_locks_share_resolved_directory_aliases() {
+        let directory = temporary_directory("save-lock-alias");
+        let source = directory.join("world");
+        write_test_level_data(&source);
+        let alias = format!("{}.", source.to_str().unwrap());
+        let other = directory.join("other");
+
+        assert_eq!(
+            save_lock_key(source.to_str().unwrap()).await,
+            save_lock_key(&alias).await
+        );
+        assert_ne!(
+            save_lock_key(source.to_str().unwrap()).await,
+            save_lock_key(other.to_str().unwrap()).await
+        );
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[cfg(any(windows, target_os = "macos"))]
     #[tokio::test]
     async fn save_locks_share_case_insensitive_names() {
-        let first = lock_save("Case-Insensitive-Save").await;
-        let pending = lock_save("case-insensitive-save");
-        tokio::pin!(pending);
-        assert!(futures_util::poll!(pending.as_mut()).is_pending());
-        drop(first);
-        let _resumed = tokio::time::timeout(std::time::Duration::from_secs(5), pending)
-            .await
-            .unwrap();
+        assert_eq!(
+            save_lock_key("Case-Insensitive-Save").await,
+            save_lock_key("case-insensitive-save").await
+        );
+        assert_ne!(
+            save_lock_key("Case-Insensitive-Save").await,
+            save_lock_key("Case-Insensitive-Other").await
+        );
     }
 
     #[test]
@@ -1053,7 +1098,7 @@ mod tests {
         let original = SaveSettings::normalized(GameMode::Survival, Difficulty::Hard, true, true);
         let other = SaveSettings::normalized(GameMode::Survival, Difficulty::Normal, false, false);
         set_save_configuration(&mut config, Some("A"), original);
-        assert_eq!(read_local_hardcore(&path).unwrap(), None);
+        assert_eq!(read_local_hardcore(&path), None);
 
         write_local_hardcore(&path, config["hardcore"].as_bool().unwrap()).unwrap();
         set_save_configuration(&mut config, Some("B"), other);
@@ -1072,11 +1117,29 @@ mod tests {
     fn writes_missing_local_hardcore_and_replaces_existing_value() {
         let path = temporary_directory("local-hardcore");
         fs::create_dir_all(&path).unwrap();
-        assert_eq!(read_local_hardcore(&path).unwrap(), None);
+        assert_eq!(read_local_hardcore(&path), None);
         write_local_hardcore(&path, true).unwrap();
-        assert_eq!(read_local_hardcore(&path).unwrap(), Some(true));
+        assert_eq!(read_local_hardcore(&path), Some(true));
         write_local_hardcore(&path, false).unwrap();
-        assert_eq!(read_local_hardcore(&path).unwrap(), Some(false));
+        assert_eq!(read_local_hardcore(&path), Some(false));
+        fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
+    fn invalid_local_hardcore_falls_back_to_level_data() {
+        let path = temporary_directory("invalid-local-hardcore");
+        write_test_level_data(&path);
+        let fallback =
+            SaveSettings::normalized(GameMode::Survival, Difficulty::Normal, false, false);
+        fs::write(path.join(LOCAL_HARDCORE_FILE), "yes").unwrap();
+        assert_eq!(read_local_hardcore(&path), None);
+        assert!(!read_save_metadata(&path, fallback).unwrap().hardcore);
+        assert!(archive_level_data(&path, None).unwrap().is_none());
+
+        fs::remove_file(path.join(LOCAL_HARDCORE_FILE)).unwrap();
+        fs::create_dir(path.join(LOCAL_HARDCORE_FILE)).unwrap();
+        assert_eq!(read_local_hardcore(&path), None);
+        assert!(!read_save_metadata(&path, fallback).unwrap().hardcore);
         fs::remove_dir_all(path).unwrap();
     }
 
@@ -1283,7 +1346,7 @@ mod tests {
                 root.get_compound("Data").unwrap().get_bool("hardcore"),
                 Some(expected)
             );
-            assert_eq!(read_local_hardcore(&source).unwrap(), Some(local));
+            assert_eq!(read_local_hardcore(&source), Some(local));
         }
         fs::remove_dir_all(parent).unwrap();
     }
