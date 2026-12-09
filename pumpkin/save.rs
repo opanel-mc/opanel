@@ -21,12 +21,13 @@ use tracing::warn;
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use crate::utils::{
-    file::{absolute_path_string, is_safe_file_name, random_temporary_path},
+    file::{absolute_path_string, is_safe_file_name},
     pumpkin_config,
 };
 
 pub(crate) const LEVEL_DATA_FILE: &str = "level.dat";
 pub(crate) const LOCAL_HARDCORE_FILE: &str = ".opanel-pumpkin-hardcore";
+const LEVEL_DATA_STAGING: &str = ".opanel-level-dat";
 
 static SAVE_LOCKS: Mutex<BTreeMap<String, Weak<Mutex<()>>>> = Mutex::const_new(BTreeMap::new());
 
@@ -746,8 +747,16 @@ pub(crate) async fn replace_save_configuration(
     Ok(())
 }
 
+// Staging files need an OPanel-specific name so exports can exclude only our own files.
+fn staging_path(directory: &Path, prefix: &str) -> io::Result<PathBuf> {
+    let mut random = [0; 8];
+    getrandom::fill(&mut random).map_err(|error| io::Error::other(error.to_string()))?;
+    let suffix = u64::from_ne_bytes(random);
+    Ok(directory.join(format!("{prefix}.{suffix:016x}.tmp")))
+}
+
 fn write_local_hardcore(path: &Path, hardcore: bool) -> io::Result<()> {
-    let temporary = random_temporary_path(path, "tmp")?;
+    let temporary = staging_path(path, LOCAL_HARDCORE_FILE)?;
     let result = fs::write(&temporary, hardcore.to_string())
         .and_then(|()| fs::rename(&temporary, path.join(LOCAL_HARDCORE_FILE)));
     if result.is_err() {
@@ -785,10 +794,16 @@ fn edit_save_metadata(
     // Stage both updates, then replace the marker first and level.dat last, so a failed edit
     // leaves the files as they were unless the rollback itself fails.
     let previous = read_local_hardcore(path);
-    let staged = random_temporary_path(path, "tmp")?;
+    let permissions = fs::metadata(path.join(LEVEL_DATA_FILE))?.permissions();
+    let staged = staging_path(path, LEVEL_DATA_STAGING)?;
     if let Err(error) = write_gzip_compound_tag(root, File::create(&staged)?) {
         let _ = fs::remove_file(&staged);
         return Err(SaveError::InvalidLevelData(error.to_string()));
+    }
+    // Keep the original permissions so replacing level.dat does not widen access
+    if let Err(error) = fs::set_permissions(&staged, permissions) {
+        let _ = fs::remove_file(&staged);
+        return Err(error.into());
     }
     if let Err(error) = write_local_hardcore(path, edit.settings.hardcore) {
         let _ = fs::remove_file(&staged);
@@ -954,7 +969,7 @@ fn add_directory_to_archive(
         };
         if name.ends_with("session.lock")
             || name.eq_ignore_ascii_case(LOCAL_HARDCORE_FILE)
-            || name.ends_with(".tmp")
+            || name.starts_with(".opanel-") && name.ends_with(".tmp")
         {
             continue;
         }
@@ -1576,6 +1591,34 @@ mod tests {
         assert_eq!(data.get_byte("Difficulty"), Some(Difficulty::Hard as i8));
         assert_eq!(data.get_bool("DifficultyLocked"), Some(true));
         assert!(data.get_compound("difficulty_settings").is_none());
+        fs::remove_dir_all(parent).unwrap();
+    }
+
+    #[test]
+    fn archive_keeps_unrelated_tmp_entries_and_drops_staging_files() {
+        let parent = temporary_directory("archive-staging");
+        let source = parent.join("world");
+        write_test_level_data(&source);
+        fs::create_dir_all(source.join("data")).unwrap();
+        fs::write(source.join("data/state.tmp"), "state").unwrap();
+        let level_staging = format!("{LEVEL_DATA_STAGING}.0123456789abcdef.tmp");
+        let marker_staging = format!("{LOCAL_HARDCORE_FILE}.0123456789abcdef.tmp");
+        fs::write(source.join(&level_staging), "staged").unwrap();
+        fs::write(source.join(&marker_staging), "true").unwrap();
+        let archive_path = parent.join("world.zip");
+
+        create_save_archive(&source, &archive_path, None).unwrap();
+
+        let mut archive = zip::ZipArchive::new(File::open(archive_path).unwrap()).unwrap();
+        assert!(archive.by_name("world/data/state.tmp").is_ok());
+        assert!(matches!(
+            archive.by_name(&format!("world/{level_staging}")),
+            Err(zip::result::ZipError::FileNotFound)
+        ));
+        assert!(matches!(
+            archive.by_name(&format!("world/{marker_staging}")),
+            Err(zip::result::ZipError::FileNotFound)
+        ));
         fs::remove_dir_all(parent).unwrap();
     }
 
