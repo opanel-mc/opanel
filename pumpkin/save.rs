@@ -392,29 +392,33 @@ impl Save {
         let settings = edit.settings;
         let submitted = edit.submitted;
         let save = self.clone();
-        let (_save_guard, _config_guard, shown) = tokio::task::spawn_blocking(move || {
-            // The form is prefilled from the resolved settings, so keep them to tell a real
-            // change from a display-name-only edit.
-            let shown = save.settings_sync()?;
-            // The form is prefilled from level.dat when the marker is damaged, so saving it
-            // would persist that fallback. The configured save shows the configuration value.
-            if !is_configured {
-                read_local_hardcore(&path)?;
-            }
-            edit_save_metadata(&path, &edit, !is_running)?;
-            Ok::<_, SaveError>((save_guard, config_guard, shown))
-        })
-        .await??;
+        let (_save_guard, _config_guard, shown, name_only) =
+            tokio::task::spawn_blocking(move || {
+                // The form is prefilled from the resolved settings, so keep them to tell a real
+                // change from a display-name-only edit.
+                let shown = save.settings_sync()?;
+                let name_only = is_name_only(submitted, shown);
+                // The form is prefilled from level.dat when the marker is damaged, so saving it
+                // would persist that fallback. The configured save shows the configuration value.
+                if !is_configured && !name_only {
+                    read_local_hardcore(&path)?;
+                }
+                edit_save_metadata(&path, &edit, !is_running, name_only)?;
+                Ok::<_, SaveError>((save_guard, config_guard, shown, name_only))
+            })
+            .await??;
 
-        if is_configured {
+        // A display-name-only edit keeps the gameplay settings, so it neither rewrites the
+        // startup configuration nor touches the running server.
+        if is_configured && !name_only {
             update_save_configuration(None, settings).await?;
         }
 
-        if is_running {
-            // A display-name-only edit submits the prefilled values, so leave the live server
-            // alone unless the admin actually changed the difficulty or the lock.
+        if is_running && !name_only {
+            // Apply the normalized settings when the admin changed any of them.
             if submitted.difficulty != shown.difficulty
                 || submitted.difficulty_locked != shown.difficulty_locked
+                || submitted.hardcore != shown.hardcore
             {
                 let level_info = self.server.level_info.load();
                 let difficulty_changed = level_info.difficulty != settings.difficulty;
@@ -705,6 +709,13 @@ fn read_local_hardcore(path: &Path) -> io::Result<Option<bool>> {
     }
 }
 
+fn is_name_only(submitted: SaveSettings, shown: SaveSettings) -> bool {
+    submitted.game_mode == shown.game_mode
+        && submitted.difficulty == shown.difficulty
+        && submitted.difficulty_locked == shown.difficulty_locked
+        && submitted.hardcore == shown.hardcore
+}
+
 fn normalized_save_name(name: &str) -> Option<String> {
     let mut normalized = PathBuf::new();
     for component in Path::new(name).components() {
@@ -718,16 +729,23 @@ fn normalized_save_name(name: &str) -> Option<String> {
 }
 
 fn preserve_local_hardcore(name: &str, hardcore: bool) -> Result<(), SaveError> {
-    // The configured name may be written as `./world`, so drop the redundant components
-    // before validating it.
+    // The configured name may be written as `./world` or point at a directory symlink, so
+    // resolve it before writing the marker.
     let Some(name) = normalized_save_name(name) else {
         return Ok(());
     };
-    match validate_save_path(&name) {
-        Ok(path) => Ok(write_local_hardcore(&path, hardcore)?),
-        Err(SaveError::NotFound | SaveError::InvalidName) => Ok(()),
-        Err(error) => Err(error),
+    if !is_safe_file_name(&name) {
+        return Ok(());
     }
+    let path = match fs::canonicalize(&name) {
+        Ok(path) => path,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    if !path.join(LEVEL_DATA_FILE).is_file() {
+        return Ok(());
+    }
+    Ok(write_local_hardcore(&path, hardcore)?)
 }
 
 pub(crate) async fn replace_save_configuration(
@@ -819,28 +837,42 @@ fn write_local_hardcore(path: &Path, hardcore: bool) -> io::Result<()> {
     result
 }
 
+fn rollback_local_hardcore(path: &Path, previous: &io::Result<Option<bool>>) {
+    let rollback = match previous {
+        Ok(Some(hardcore)) => write_local_hardcore(path, *hardcore),
+        // A missing or unreadable marker cannot be restored, so drop the new one
+        Ok(None) | Err(_) => fs::remove_file(path.join(LOCAL_HARDCORE_FILE)),
+    };
+    if let Err(rollback_error) = rollback {
+        warn!(%rollback_error, path = %path.display(), "failed to roll back the local hardcore setting");
+    }
+}
+
 fn edit_save_metadata(
     path: &Path,
     edit: &SaveEdit,
     write_difficulty_settings: bool,
+    name_only: bool,
 ) -> Result<(), SaveError> {
     let mut root = read_level_data(path)?;
     let data = data_compound_mut(&mut root)?;
     data.put_string("LevelName", edit.display_name.clone());
-    data.put_int("GameType", edit.settings.game_mode as i32);
-    let mut modern = data
-        .get_compound("difficulty_settings")
-        .cloned()
-        .unwrap_or_default();
-    if write_difficulty_settings {
-        data.put_byte("Difficulty", edit.settings.difficulty as i8);
-        data.put_bool("DifficultyLocked", edit.settings.difficulty_locked);
-        modern.put_string("difficulty", edit.settings.difficulty.name().to_string());
-        modern.put_bool("locked", edit.settings.difficulty_locked);
+    if !name_only {
+        data.put_int("GameType", edit.settings.game_mode as i32);
+        let mut modern = data
+            .get_compound("difficulty_settings")
+            .cloned()
+            .unwrap_or_default();
+        if write_difficulty_settings {
+            data.put_byte("Difficulty", edit.settings.difficulty as i8);
+            data.put_bool("DifficultyLocked", edit.settings.difficulty_locked);
+            modern.put_string("difficulty", edit.settings.difficulty.name().to_string());
+            modern.put_bool("locked", edit.settings.difficulty_locked);
+        }
+        data.put_bool("hardcore", edit.settings.hardcore);
+        modern.put_bool("hardcore", edit.settings.hardcore);
+        data.put_compound("difficulty_settings", modern);
     }
-    data.put_bool("hardcore", edit.settings.hardcore);
-    modern.put_bool("hardcore", edit.settings.hardcore);
-    data.put_compound("difficulty_settings", modern);
     // Stage both updates, then replace the marker first and level.dat last, so a failed edit
     // leaves the files as they were unless the rollback itself fails.
     let previous = read_local_hardcore(path);
@@ -849,27 +881,54 @@ fn edit_save_metadata(
     let permissions = fs::metadata(&level_data)?.permissions();
     // Stage next to the resolved file so the replace stays on one filesystem.
     let staged = staging_path(level_data.parent().unwrap_or(path), LEVEL_DATA_STAGING)?;
-    if let Err(error) = write_gzip_compound_tag(root, File::create(&staged)?) {
-        remove_staged(&staged);
-        return Err(SaveError::InvalidLevelData(error.to_string()));
-    }
-    // Keep the original permissions so replacing level.dat does not widen access
+    let file = match File::create(&staged) {
+        Ok(file) => Some(file),
+        // The target directory may not allow new files, so fall back to writing in place.
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => None,
+        Err(error) => return Err(error.into()),
+    };
+    let Some(file) = file else {
+        // In-place fallback for a writable link target whose directory cannot hold a staged copy.
+        // It is not atomic: the target is truncated before the new content is written.
+        if !name_only {
+            write_local_hardcore(path, edit.settings.hardcore)?;
+        }
+        let target = match File::create(&level_data) {
+            Ok(file) => file,
+            Err(error) => {
+                if !name_only {
+                    rollback_local_hardcore(path, &previous);
+                }
+                return Err(error.into());
+            }
+        };
+        return match write_gzip_compound_tag(root, target) {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                if !name_only {
+                    rollback_local_hardcore(path, &previous);
+                }
+                Err(SaveError::InvalidLevelData(error.to_string()))
+            }
+        };
+    };
+    // Keep the original permissions, and apply them before writing so the staged copy never
+    // becomes more readable than the file it replaces.
     if let Err(error) = fs::set_permissions(&staged, permissions) {
         remove_staged(&staged);
         return Err(error.into());
     }
-    if let Err(error) = write_local_hardcore(path, edit.settings.hardcore) {
+    if let Err(error) = write_gzip_compound_tag(root, file) {
+        remove_staged(&staged);
+        return Err(SaveError::InvalidLevelData(error.to_string()));
+    }
+    if !name_only && let Err(error) = write_local_hardcore(path, edit.settings.hardcore) {
         remove_staged(&staged);
         return Err(error.into());
     }
     if let Err(error) = fs::rename(&staged, &level_data) {
-        let rollback = match previous {
-            Ok(Some(hardcore)) => write_local_hardcore(path, hardcore),
-            // A missing or unreadable marker cannot be restored, so drop the new one
-            Ok(None) | Err(_) => fs::remove_file(path.join(LOCAL_HARDCORE_FILE)),
-        };
-        if let Err(rollback_error) = rollback {
-            warn!(%rollback_error, path = %path.display(), "failed to roll back the local hardcore setting");
+        if !name_only {
+            rollback_local_hardcore(path, &previous);
         }
         remove_staged(&staged);
         return Err(error.into());
@@ -1325,7 +1384,7 @@ mod tests {
                 true,
                 saved,
             );
-            edit_save_metadata(&directory, &edit, false).unwrap();
+            edit_save_metadata(&directory, &edit, false, false).unwrap();
             let mut root = read_level_data(&directory).unwrap();
             let data = data_compound_mut(&mut root).unwrap();
             let mut modern = data.get_compound("difficulty_settings").unwrap().clone();
@@ -1349,6 +1408,7 @@ mod tests {
                     settings: form,
                     submitted: form,
                 },
+                false,
                 false,
             )
             .unwrap();
@@ -1453,7 +1513,7 @@ mod tests {
             true,
         );
 
-        edit_save_metadata(&directory, &edit, true).unwrap();
+        edit_save_metadata(&directory, &edit, true, false).unwrap();
 
         let root = read_level_data(&directory).unwrap();
         let data = root.get_compound("Data").unwrap();
@@ -1482,7 +1542,7 @@ mod tests {
             false,
             false,
         );
-        edit_save_metadata(&directory, &persisted, true).unwrap();
+        edit_save_metadata(&directory, &persisted, true, false).unwrap();
         let runtime = SaveEdit::new(
             "Renamed".to_string(),
             GameMode::Survival,
@@ -1491,7 +1551,7 @@ mod tests {
             true,
         );
 
-        edit_save_metadata(&directory, &runtime, false).unwrap();
+        edit_save_metadata(&directory, &runtime, false, false).unwrap();
 
         let root = read_level_data(&directory).unwrap();
         let data = root.get_compound("Data").unwrap();
@@ -1746,7 +1806,7 @@ motd = "Hello"
             false,
         );
 
-        assert!(edit_save_metadata(&path, &edit, true).is_err());
+        assert!(edit_save_metadata(&path, &edit, true, false).is_err());
 
         assert_eq!(fs::read(path.join(LEVEL_DATA_FILE)).unwrap(), level_data);
         assert!(path.join(LOCAL_HARDCORE_FILE).is_dir());
@@ -1780,7 +1840,7 @@ motd = "Hello"
             false,
         );
 
-        edit_save_metadata(&path, &edit, true).unwrap();
+        edit_save_metadata(&path, &edit, true, false).unwrap();
 
         assert_eq!(
             fs::metadata(path.join(LEVEL_DATA_FILE))
@@ -1828,7 +1888,7 @@ motd = "Hello"
             false,
         );
 
-        edit_save_metadata(&path, &edit, true).unwrap();
+        edit_save_metadata(&path, &edit, true, false).unwrap();
 
         assert!(
             fs::symlink_metadata(path.join(LEVEL_DATA_FILE))
