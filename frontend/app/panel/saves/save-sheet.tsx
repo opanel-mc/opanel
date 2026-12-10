@@ -66,6 +66,7 @@ export function SaveSheet({
     try {
       values.displayName = stringToBase64(values.displayName); // Use base64 to avoid encoding issue
       const nameOnly = serverType === "Pumpkin"
+        && values.displayName !== save.displayName
         && values.defaultGameMode === save.defaultGameMode
         && values.difficulty === save.difficulty
         && values.isDifficultyLocked === save.isDifficultyLocked

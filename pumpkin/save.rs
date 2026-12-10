@@ -205,7 +205,14 @@ impl Save {
 
     pub(crate) fn snapshot(&self) -> Result<SaveSnapshot, SaveError> {
         let metadata = read_save_metadata(self.path(), self.fallback)?;
-        let settings = self.resolved_settings(&metadata);
+        let hardcore = if self.is_current() {
+            Some(self.fallback.hardcore)
+        } else if self.is_running() {
+            Some(self.server.basic_config.hardcore)
+        } else {
+            None
+        };
+        let settings = self.resolved_settings(&metadata, hardcore);
         Ok(SaveSnapshot {
             name: self.name.clone(),
             display_name: metadata.display_name,
@@ -221,17 +228,10 @@ impl Save {
         })
     }
 
-    fn resolved_settings(&self, metadata: &SaveMetadata) -> SaveSettings {
+    fn resolved_settings(&self, metadata: &SaveMetadata, hardcore: Option<bool>) -> SaveSettings {
         let runtime = if self.is_running() {
             let level_info = self.server.level_info.load();
             Some((level_info.difficulty, level_info.difficulty_locked))
-        } else {
-            None
-        };
-        let hardcore = if self.is_current() {
-            Some(self.fallback.hardcore)
-        } else if self.is_running() {
-            Some(self.server.basic_config.hardcore)
         } else {
             None
         };
@@ -240,10 +240,14 @@ impl Save {
 
     fn settings_sync(&self) -> Result<SaveSettings, SaveError> {
         let metadata = read_save_metadata(self.path(), self.fallback)?;
-        Ok(self.resolved_settings(&metadata))
+        Ok(self.resolved_settings(&metadata, None))
     }
 
-    pub(crate) async fn apply_edit(&self, edit: SaveEdit, name_only: bool) -> Result<(), SaveError> {
+    pub(crate) async fn apply_edit(
+        &self,
+        edit: SaveEdit,
+        name_only: bool,
+    ) -> Result<(), SaveError> {
         let is_running = self.is_running();
         if is_running {
             self.server
