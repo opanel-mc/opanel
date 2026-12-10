@@ -1,10 +1,9 @@
 package net.opanel.paper_1_21_9;
 
-
-import net.opanel.paper_helper.BasePaperListener;
-import net.opanel.paper_helper.BasePaperPlayer;
 import net.opanel.common.OPanelGameMode;
 import net.opanel.event.*;
+import net.opanel.paper_helper.BasePaperListener;
+import net.opanel.paper_helper.BasePaperPlayer;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
