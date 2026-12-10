@@ -20,7 +20,7 @@ vi.mock("@/components/ui/sidebar", () => {
 });
 vi.mock("../sub-page", () => ({ SubPage: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 
-function openPanel(chat: boolean, failFirst = false, children: ReactNode = <ChatPage/>) {
+function openPanel(supported: boolean, failFirst = false, children: ReactNode = <ChatPage/>) {
   const sockets: EventTarget[] = [];
   vi.stubGlobal("WebSocket", class extends EventTarget {
     constructor() { super(); sockets.push(this); }
@@ -32,7 +32,7 @@ function openPanel(chat: boolean, failFirst = false, children: ReactNode = <Chat
       failFirst = false;
       throw new Error("Version temporarily unavailable");
     }
-    return createMockVersionContext({ chat });
+    return createMockVersionContext({ serverType: supported ? "Paper" : "Pumpkin" });
   });
   render(<PanelLayout>{children}</PanelLayout>);
   return sockets;
@@ -97,7 +97,7 @@ it("keeps a non-chat page mounted through version failure and retry", async () =
   let failVersion!: (error: Error) => void;
   const pendingVersion = new Promise<never>((_, reject) => { failVersion = reject; });
   openPanel(true, false, <input aria-label="Command draft"/>);
-  const version = createMockVersionContext({ chat: true });
+  const version = createMockVersionContext();
   vi.mocked(sendGetRequest)
     .mockImplementationOnce(() => pendingVersion)
     .mockResolvedValueOnce({ code: 0, error: "" })

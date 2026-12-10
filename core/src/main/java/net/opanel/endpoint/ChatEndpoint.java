@@ -4,12 +4,9 @@ import io.javalin.websocket.WsCloseContext;
 import io.javalin.websocket.WsConfig;
 import io.javalin.websocket.WsContext;
 import net.opanel.OPanel;
-import net.opanel.config.OPanelConfiguration;
 import net.opanel.event.EventManager;
 import net.opanel.event.EventType;
 import net.opanel.event.OPanelPlayerChatEvent;
-import net.opanel.web.JwtManager;
-import net.opanel.web.WebServer;
 import org.eclipse.jetty.websocket.api.Session;
 
 import java.util.ArrayDeque;
@@ -32,13 +29,12 @@ public final class ChatEndpoint extends BaseEndpoint {
 
     private record SendRequest(long requestId, String text) {}
     private record SendResult(long requestId, String status) {}
-    private record Client(String token, long lastSendNanos) {}
     private record Init(int messageLimit, List<Message> messages) {}
     private record Message(long id, long time, String name, String uuid, String text) {}
 
     private final AtomicBoolean publishOverflow = new AtomicBoolean();
     private final ArrayDeque<Message> recentMessages = new ArrayDeque<>();
-    private final Map<Session, Client> clients = new HashMap<>();
+    private final Map<Session, Long> lastSendNanos = new HashMap<>();
     private final Consumer<OPanelPlayerChatEvent> listener;
     private final ThreadPoolExecutor publisher = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(PUBLISH_QUEUE_LIMIT), task -> {
@@ -61,18 +57,13 @@ public final class ChatEndpoint extends BaseEndpoint {
             ctx.closeSession(1000, "Server is stopping.");
             return;
         }
-        clients.put(ctx.session, new Client(ctx.cookie("token"), System.nanoTime() - SEND_INTERVAL_NANOS));
+        lastSendNanos.put(ctx.session, System.nanoTime() - SEND_INTERVAL_NANOS);
         subscribe(ctx.session, "send", SendRequest.class, this::sendChat);
         sendMessage(ctx.session, new Packet<>("init", new Init(MESSAGE_LIMIT, List.copyOf(recentMessages))));
     }
 
     private void sendChat(WsContext ctx, SendRequest request) {
         long receivedAt = System.nanoTime();
-        String token = ctx.cookie("token");
-        if(!isAuthorized(token)) {
-            ctx.closeSession(1008, "Unauthorized.");
-            return;
-        }
         if(request == null || request.requestId() <= 0) return;
         String input = request.text();
         if(input == null || input.length() > TEXT_LIMIT * 2 || input.isBlank()
@@ -83,21 +74,18 @@ public final class ChatEndpoint extends BaseEndpoint {
         }
 
         synchronized(this) {
-            Client previous = clients.get(ctx.session);
+            Long previous = lastSendNanos.get(ctx.session);
             if(previous == null) return;
             long now = System.nanoTime();
-            if(now - previous.lastSendNanos() < SEND_INTERVAL_NANOS) {
+            if(now - previous < SEND_INTERVAL_NANOS) {
                 sendResult(ctx.session, request.requestId(), "rate");
                 return;
             }
-            clients.put(ctx.session, new Client(previous.token(), now));
+            lastSendNanos.put(ctx.session, now);
         }
 
         String text = input.strip();
-        WebServer webServer = plugin.getWebServer();
-        Object sessionToken = webServer.getSessionToken();
-        server.broadcastChat(text, () -> !closed && webServer.isSessionActive(sessionToken)
-                        && System.nanoTime() - receivedAt < SEND_MAX_AGE_NANOS && isAuthorized(token),
+        server.broadcastChat(text, () -> !closed && System.nanoTime() - receivedAt < SEND_MAX_AGE_NANOS,
                 success -> onBroadcastComplete(ctx.session, request.requestId(), text, success));
     }
 
@@ -127,11 +115,6 @@ public final class ChatEndpoint extends BaseEndpoint {
         }
     }
 
-    private boolean isAuthorized(String token) {
-        OPanelConfiguration config = plugin.getConfig();
-        return token != null && JwtManager.verifyToken(token, config.accessKey, config.salt);
-    }
-
     private synchronized void publish(long time, String name, String uuid, String text) {
         int length = text.codePointCount(0, text.length());
         if(length > TEXT_LIMIT) text = text.substring(0, text.offsetByCodePoints(0, TEXT_LIMIT)) + "…";
@@ -140,18 +123,12 @@ public final class ChatEndpoint extends BaseEndpoint {
         if(recentMessages.size() == MESSAGE_LIMIT) recentMessages.removeFirst();
         recentMessages.addLast(message);
         publishOverflow.set(false);
-        broadcast(new Packet<>("message", message), session -> {
-            Client client = clients.get(session);
-            if(client == null) return false;
-            if(isAuthorized(client.token())) return true;
-            session.close(1008, "Unauthorized.", org.eclipse.jetty.websocket.api.Callback.NOOP);
-            return false;
-        });
+        broadcast(new Packet<>("message", message));
     }
 
     @Override
     public synchronized void onClose(WsCloseContext ctx) {
-        clients.remove(ctx.session);
+        lastSendNanos.remove(ctx.session);
     }
 
     @Override
@@ -159,7 +136,7 @@ public final class ChatEndpoint extends BaseEndpoint {
         closed = true;
         EventManager.get().off(EventType.PLAYER_CHAT, listener);
         publisher.shutdownNow();
-        clients.clear();
+        lastSendNanos.clear();
         recentMessages.clear();
     }
 }

@@ -52,7 +52,7 @@ const ChatMessages = memo(function ChatMessages({ messages }: { messages: ChatMe
 export default function ChatPage() {
   const data = useContext(VersionContext);
   const versionFailed = useContext(VersionFailedContext);
-  const supported = data?.chat === true;
+  const supported = data !== undefined && data.serverType !== "Pumpkin";
   const versionLoaded = data !== undefined;
   const paperSeries = data !== undefined && isPaperSeries(data.serverType);
   const [attempt, setAttempt] = useState(0);

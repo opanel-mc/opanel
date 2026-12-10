@@ -29,7 +29,6 @@ import static io.javalin.apibuilder.ApiBuilder.*;
 import static net.opanel.web.AuthRouteRole.*;
 
 public class WebServer {
-    private volatile Object sessionToken;
     public static final String ROOT_PATH = "opanel-web";
     public final String HOST;
     public final int PORT;
@@ -298,8 +297,7 @@ public class WebServer {
         });
     }
 
-    public synchronized void start() throws Exception {
-        if(isRunning()) return;
+    public void start() throws Exception {
         initialAccessKeyNoticePending |= plugin.initializeAccessKey();
 
         if(
@@ -312,28 +310,7 @@ public class WebServer {
             isResourceFactoryRegistered = true;
         }
 
-        try {
-            app = createApp();
-            app.start(HOST, PORT);
-        } catch (RuntimeException error) {
-            app = null;
-            shutdownRoutes();
-            throw error;
-        }
-        sessionToken = new Object();
-        plugin.logger.info("OPanel web server is ready on "+ HOST +":"+ PORT);
-        if(initialAccessKeyNoticePending) {
-            plugin.logger.warn("===========================OPanel===========================");
-            plugin.logger.warn("Initial launching detected,");
-            plugin.logger.warn("Check opanel/INITIAL_ACCESS_KEY.txt for the initial access key.");
-            plugin.logger.warn("Remember to delete the file for your server security.");
-            plugin.logger.warn("============================================================");
-            initialAccessKeyNoticePending = false;
-        }
-    }
-
-    private Javalin createApp() {
-        return Javalin.create(config -> {
+        app = Javalin.create(config -> {
             config.startup.showJavalinBanner = false;
 
             // Gson configuration
@@ -394,24 +371,26 @@ public class WebServer {
                 ctx.json(jsonObj);
             });
 
-            config.events.serverStopping(this::shutdownRoutes);
+            config.events.serverStopping(() -> {
+                endpoints.forEach(BaseEndpoint::shutdown);
+                endpoints.clear();
+                BaseController.unregisterAllControllerInstances();
+            });
         });
-    }
 
-    private void shutdownRoutes() {
-        for(BaseEndpoint endpoint : endpoints) {
-            if(!endpoints.remove(endpoint)) continue;
-            try {
-                endpoint.shutdown();
-            } catch (RuntimeException error) {
-                plugin.logger.warn("Could not shut down " + endpoint.getClass().getSimpleName() + ": " + error);
-            }
+        app.start(HOST, PORT);
+        plugin.logger.info("OPanel web server is ready on "+ HOST +":"+ PORT);
+        if(initialAccessKeyNoticePending) {
+            plugin.logger.warn("===========================OPanel===========================");
+            plugin.logger.warn("Initial launching detected,");
+            plugin.logger.warn("Check opanel/INITIAL_ACCESS_KEY.txt for the initial access key.");
+            plugin.logger.warn("Remember to delete the file for your server security.");
+            plugin.logger.warn("============================================================");
+            initialAccessKeyNoticePending = false;
         }
-        BaseController.unregisterAllControllerInstances();
     }
 
-    public synchronized void stop() throws Exception {
-        sessionToken = null;
+    public void stop() throws Exception {
         if(isRunning()) {
             app.stop();
             app = null;
@@ -424,13 +403,5 @@ public class WebServer {
 
         JettyServer jettyServer = app.jettyServer();
         return jettyServer != null && jettyServer.started();
-    }
-
-    public Object getSessionToken() {
-        return sessionToken;
-    }
-
-    public boolean isSessionActive(Object sessionToken) {
-        return sessionToken != null && this.sessionToken == sessionToken;
     }
 }

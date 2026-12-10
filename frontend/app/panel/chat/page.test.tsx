@@ -39,7 +39,7 @@ vi.mock("../sub-page", () => ({
 const message = (id: number) => ({ id, time: id, name: "Server", text: `Message ${id}` });
 it("shows the server snapshot and replaces it on reconnect", () => {
   render(
-    <VersionContext.Provider value={createMockVersionContext({ chat: true, serverType: "Forge" })}>
+    <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
       <ChatPage/>
     </VersionContext.Provider>
   );
@@ -64,7 +64,7 @@ it("accepts the initial snapshot after offering reconnect", () => {
   vi.useFakeTimers();
   try {
     render(
-      <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
+      <VersionContext.Provider value={createMockVersionContext()}>
         <ChatPage/>
       </VersionContext.Provider>
     );
@@ -82,7 +82,7 @@ it("accepts the initial snapshot after offering reconnect", () => {
 
 it("opens search from the toolbar and filters cached and arriving messages", () => {
   render(
-    <VersionContext.Provider value={createMockVersionContext({ chat: true, serverType: "Forge" })}>
+    <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
       <ChatPage/>
     </VersionContext.Provider>
   );
@@ -123,7 +123,7 @@ it("opens search from the toolbar and filters cached and arriving messages", () 
 
 it("clears the draft on in-game delivery even if panel sync fails", () => {
   render(
-    <VersionContext.Provider value={createMockVersionContext({ chat: true, serverType: "Forge" })}>
+    <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
       <ChatPage/>
     </VersionContext.Provider>
   );
@@ -142,7 +142,7 @@ it("unlocks a timed-out send and ignores its late confirmation", () => {
   vi.useFakeTimers();
   try {
     render(
-      <VersionContext.Provider value={createMockVersionContext({ chat: true, serverType: "Forge" })}>
+      <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
         <ChatPage/>
       </VersionContext.Provider>
     );
@@ -184,7 +184,7 @@ it("unlocks a timed-out send and ignores its late confirmation", () => {
 
 it("shows the connection state and keeps cached messages after a disconnect", () => {
   render(
-    <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
+    <VersionContext.Provider value={createMockVersionContext()}>
       <ChatPage/>
     </VersionContext.Provider>
   );
@@ -196,7 +196,7 @@ it("shows the connection state and keeps cached messages after a disconnect", ()
 
 it("reports the connection state instead of an empty history after a disconnect", () => {
   render(
-    <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
+    <VersionContext.Provider value={createMockVersionContext()}>
       <ChatPage/>
     </VersionContext.Provider>
   );

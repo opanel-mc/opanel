@@ -27,7 +27,6 @@ public class VersionController extends BaseController {
         obj.put("serverType", server.getServerType().getName());
         obj.put("version", server.getVersion());
         obj.put("map", mapConfig.enabled);
-        obj.put("chat", true);
         obj.put("mcdr", OPanel.isMCDRBridgeActive());
         obj.put("monitorHistoryEnabled", plugin.getMonitorManager().isHistoryAvailable());
         if(server instanceof CodeOfConductFeature) {

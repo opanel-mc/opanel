@@ -57,7 +57,7 @@ const serverGroupItems: SidebarItemDef[] = [
     name: $("sidebar.server.chat"),
     url: "/panel/chat",
     icon: MessageSquare,
-    condition: ({ chat }) => chat === true
+    excludedServerTypes: ["Pumpkin"]
   },
   {
     name: $("sidebar.server.map"),
