@@ -241,7 +241,7 @@
 
   "saves.title": "存档",
   "saves.description": "管理和上传服务端文件夹下的存档文件",
-  "saves.hint.line1": "将存档压缩包 (zip格式) 拖入页面以进行导入。若存档压缩包内包含单个存档文件夹，则压缩包名称需与文件夹名称一致，否则拒绝导入。",
+  "saves.hint.line1": "将存档压缩包 (zip格式) 拖入页面以进行导入。",
   "saves.hint.line2": "点击存档名以切换当前存档，切换后需重启服务器使改动生效。",
   "saves.fetch.error": "无法获取存档列表",
   "saves.upload.error": "无法上传存档",
@@ -254,7 +254,7 @@
   "saves.list.title": "所有存档",
   "saves.list.upload": "上传",
   "saves.list.upload.title": "上传存档",
-  "saves.list.upload.description": "在此上传存档。若存档压缩包内包含单个存档文件夹，则压缩包名称需与文件夹名称一致，否则拒绝导入。",
+  "saves.list.upload.description": "在此上传存档。",
   "saves.list.upload.input.label": "存档 (zip格式)",
   "saves.list.item.current": "正在运行",
   "saves.list.item.switch.error": "无法切换当前存档",

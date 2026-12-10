@@ -1,8 +1,6 @@
 package net.opanel.forge_helper;
 
 import com.cozooo.dlc_fileops_helper.api.FileOpsHelperApi;
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.MinecraftServer;
@@ -18,7 +16,6 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 
@@ -95,38 +92,6 @@ public abstract class BaseForgeServer implements OPanelServer {
         Commands manager = server.getCommands();
         CommandSourceStack source = server.createCommandSourceStack();
         manager.performPrefixedCommand(source, command);
-    }
-
-    @Override
-    public List<String> getCommands() {
-        List<String> commands = new ArrayList<>();
-        CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
-        for(CommandNode<CommandSourceStack> node : dispatcher.getRoot().getChildren()) {
-            commands.add(node.getName());
-        }
-        return commands;
-    }
-
-    @Override
-    public List<String> getCommandTabList(int argIndex, String command) {
-        if(argIndex == 1) return getCommands();
-
-        List<String> tabList = new ArrayList<>();
-        String[] args = command.split(" ");
-        CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
-        CommandNode<CommandSourceStack> currentNode = dispatcher.getRoot();
-        for(int i = 0; i <= args.length; i++) {
-            if(currentNode == null) break;
-            if(i + 1 == argIndex) {
-                for(CommandNode<CommandSourceStack> subNode : currentNode.getChildren()) {
-                    tabList.add(subNode.getName());
-                }
-                break;
-            }
-            if(i == args.length) break;
-            currentNode = currentNode.getChild(args[i]);
-        }
-        return tabList;
     }
 
     @Override

@@ -241,7 +241,7 @@
 
   "saves.title": "Saves",
   "saves.description": "Manage and upload save files in the server directory",
-  "saves.hint.line1": "Drag the save archive (in zip format) onto the page to import. If the zip archive contains a single save folder, the name of the archive must match the folder name, otherwise the import will be rejected.",
+  "saves.hint.line1": "Drag the save archive (in zip format) onto the page to import.",
   "saves.hint.line2": "Click the save file name to switch the current save. A server restart is required for the changes to take effect.",
   "saves.fetch.error": "Unable to retrieve the save list",
   "saves.upload.error": "Unable to upload save file",

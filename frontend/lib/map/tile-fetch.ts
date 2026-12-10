@@ -1,11 +1,47 @@
-import { sendGetRequest, sendPostBlobRequest } from "@/lib/api";
+import type { APIResponse } from "../types";
+import axios from "axios";
+
+// Sync with `/frontend/lib/api.ts`
+const apiUrl = (
+  (process.env.NODE_ENV === "development")
+  ? `http://localhost:3000` // dev
+  : "" // prod
+);
+
+// Sync with `/frontend/lib/api.ts`
+async function sendGetRequest<R>(route: string, timeout: number): Promise<APIResponse<R>> {
+  return (await axios.request({
+    method: "get",
+    url: apiUrl + route,
+    withCredentials: true,
+    timeout,
+  })).data as APIResponse<R>;
+}
+
+// Sync with `/frontend/lib/api.ts`
+async function sendPostBlobRequest<T = any>(route: string, body?: T): Promise<Blob> {
+  const data = body ? (
+    typeof body === "string"
+    ? body
+    : JSON.stringify(body)
+  ) : "";
+  
+  return (await axios.request({
+    method: "post",
+    maxBodyLength: Infinity,
+    url: apiUrl + route,
+    withCredentials: true,
+    responseType: "blob",
+    headers: { "Content-Type": "text/plain" },
+    data
+  })).data;
+}
 
 export async function fetchAvailableTiles(saveName: string, revalidate = false): Promise<[number, number][] | null> {
   try {
     const { tiles } = await sendGetRequest<{ tiles: [number, number][] }>(
       // The route is cached for a few seconds; a manual refresh must bypass it
       `/api/map/${encodeURIComponent(saveName)}${revalidate ? `?t=${Date.now()}` : ""}`,
-      true,
       // A hung index request would keep the worker's reload queue blocked forever
       10_000
     );
