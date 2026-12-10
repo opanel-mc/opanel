@@ -191,6 +191,7 @@ impl SaveSettings {
 pub(crate) struct SaveEdit {
     display_name: String,
     settings: SaveSettings,
+    submitted: SaveSettings,
 }
 
 impl SaveEdit {
@@ -204,6 +205,12 @@ impl SaveEdit {
         Self {
             display_name,
             settings: SaveSettings::normalized(game_mode, difficulty, difficulty_locked, hardcore),
+            submitted: SaveSettings {
+                game_mode,
+                difficulty,
+                difficulty_locked,
+                hardcore,
+            },
         }
     }
 }
@@ -383,6 +390,7 @@ impl Save {
         let is_configured = same_save_directory(&configuration.current_name, self.name()).await;
         let path = self.path.clone();
         let settings = edit.settings;
+        let submitted = edit.submitted;
         let save = self.clone();
         let (_save_guard, _config_guard, shown) = tokio::task::spawn_blocking(move || {
             // The form is prefilled from the resolved settings, so keep them to tell a real
@@ -403,16 +411,10 @@ impl Save {
         }
 
         if is_running {
-            // A display-name-only edit still carries the normalized settings, so leave the live
-            // server alone unless they differ from what the form was prefilled with.
-            let shown = SaveSettings::normalized(
-                shown.game_mode,
-                shown.difficulty,
-                shown.difficulty_locked,
-                shown.hardcore,
-            );
-            if settings.difficulty != shown.difficulty
-                || settings.difficulty_locked != shown.difficulty_locked
+            // A display-name-only edit submits the prefilled values, so leave the live server
+            // alone unless the admin actually changed the difficulty or the lock.
+            if submitted.difficulty != shown.difficulty
+                || submitted.difficulty_locked != shown.difficulty_locked
             {
                 let level_info = self.server.level_info.load();
                 let difficulty_changed = level_info.difficulty != settings.difficulty;
@@ -1345,6 +1347,7 @@ mod tests {
                 &SaveEdit {
                     display_name: "Renamed".into(),
                     settings: form,
+                    submitted: form,
                 },
                 false,
             )
