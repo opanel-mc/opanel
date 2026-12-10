@@ -8,7 +8,7 @@ import { matchesSearch } from "@/lib/message-search";
 import { PlayerAvatar } from "@/components/player-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { VersionContext } from "@/contexts/api-context";
+import { VersionContext, VersionFailedContext } from "@/contexts/api-context";
 import { useKeydown } from "@/hooks/use-keydown";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
@@ -51,6 +51,7 @@ const ChatMessages = memo(function ChatMessages({ messages }: { messages: ChatMe
 
 export default function ChatPage() {
   const data = useContext(VersionContext);
+  const versionFailed = useContext(VersionFailedContext);
   const supported = data?.chat === true;
   const versionLoaded = data !== undefined;
   const paperSeries = data !== undefined && isPaperSeries(data.serverType);
@@ -199,7 +200,9 @@ export default function ChatPage() {
       {!supported
         ? (
           <div className="flex items-center gap-2">
-            <p className="text-muted-foreground">{data ? $("chat.unavailable") : $("chat.connecting")}</p>
+            {data
+              ? <p className="text-muted-foreground">{$("chat.unavailable")}</p>
+              : !versionFailed && <p className="text-muted-foreground">{$("chat.connecting")}</p>}
           </div>
         )
         : (

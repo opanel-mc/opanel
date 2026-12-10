@@ -11,7 +11,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 vi.mock("@/lib/api", () => ({ wsUrl: "ws://localhost", requestAuthCheck: vi.fn(async () => ({})), sendGetRequest: vi.fn() }));
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/panel/chat" }));
 vi.mock("@/components/app-sidebar", () => ({ AppSidebar: () => null }));
 vi.mock("@/components/bulletin", () => ({ Bulletin: () => null }));
 vi.mock("@/components/ui/sidebar", () => {
@@ -141,4 +141,10 @@ it("refocuses the open search field without changing the draft", async () => {
   fireEvent.keyDown(draft, { key: "f", ctrlKey: true });
   expect(screen.getByRole("textbox", { name: /chat.search/ })).toHaveFocus();
   expect(draft).toHaveValue("draft");
+});
+
+it("hides the pending text while the version error is visible", async () => {
+  openPanel(true, true);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/common.error.server-info/);
+  expect(screen.queryByText(/chat.connecting/)).not.toBeInTheDocument();
 });
