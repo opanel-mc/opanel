@@ -47,6 +47,10 @@
     "fabric-26.1": [
       "fabric-config",
       "fabric-helper-unmapped"
+    ],
+    "fabric-26.4": [
+      "fabric-config",
+      "fabric-helper-unmapped"
     ]
   },
   "forge": {

@@ -22,6 +22,7 @@ public class ScheduledTaskManager {
     private final OPanel plugin;
     private final List<ScheduledTask> tasks;
     private final Map<String, TaskFutureRef> taskFutureRefs = new HashMap<>();
+    private boolean started;
     
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private final ReentrantReadWriteLock.ReadLock readLock = lock.readLock();
@@ -43,12 +44,24 @@ public class ScheduledTaskManager {
         tasks = new CopyOnWriteArrayList<>(
             (List<ScheduledTask>) Storage.get().getStoredData(StorageKey.SCHEDULED_TASKS)
         );
+    }
 
+    public void start() {
         writeLock.lock();
         try {
+            if(started || executor.isShutdown()) return;
+
             for(ScheduledTask task : tasks) {
-                scheduleTask(ExecutionTime.forCron(cronParser.parse(task.getCron())), task);
+                Cron cron;
+                try {
+                    cron = cronParser.parse(task.getCron());
+                } catch (IllegalArgumentException | NullPointerException e) {
+                    plugin.logger.error("Skipping scheduled task '"+ task.getId() +"' because it has an invalid cron expression.");
+                    continue;
+                }
+                scheduleTask(ExecutionTime.forCron(cron), task);
             }
+            started = true;
         } finally {
             writeLock.unlock();
         }
@@ -131,7 +144,9 @@ public class ScheduledTaskManager {
                 true
             );
             tasks.add(task);
-            scheduleTask(ExecutionTime.forCron(cron), task);
+            if(started) {
+                scheduleTask(ExecutionTime.forCron(cron), task);
+            }
             saveTasks();
             return task;
         } finally {
@@ -200,7 +215,9 @@ public class ScheduledTaskManager {
             task.setName(name);
             task.setCron(cronExpression);
             task.setCommands(commandSnapshot);
-            scheduleTask(executionTime, task);
+            if(started) {
+                scheduleTask(executionTime, task);
+            }
             saveTasks();
             return task;
         } finally {
@@ -242,7 +259,9 @@ public class ScheduledTaskManager {
 
             Cron cron = cronParser.parse(cronExpression); // parse cron first to catch the syntax error if it has
             task.setCron(cronExpression);
-            scheduleTask(ExecutionTime.forCron(cron), task);
+            if(started) {
+                scheduleTask(ExecutionTime.forCron(cron), task);
+            }
             saveTasks();
         } finally {
             writeLock.unlock();

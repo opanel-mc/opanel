@@ -61,6 +61,10 @@ public interface OPanelServer {
 
     default void restart(int restartDelay) {
         final String launchCommand = Storage.get().getStoredData(StorageKey.LAUNCH_COMMAND);
+        if(launchCommand == null || launchCommand.isBlank()) {
+            System.err.println("Launch command is not set; restart cancelled and the server was not stopped.");
+            return;
+        }
         final int delay = restartDelay <= 0 ? 10 : restartDelay;
 
         try {

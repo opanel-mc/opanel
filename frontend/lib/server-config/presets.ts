@@ -158,7 +158,7 @@ const serverPropertiesPresets: PropertyPreset[] = [
   },
   {
     id: "management-server-secret",
-    type: "number",
+    type: "string",
     icon: SquareAsterisk
   },
   {
@@ -168,12 +168,12 @@ const serverPropertiesPresets: PropertyPreset[] = [
   },
   {
     id: "management-server-tls-keystore",
-    type: "boolean",
+    type: "string",
     icon: FileKey
   },
   {
     id: "management-server-tls-keystore-password",
-    type: "boolean",
+    type: "string",
     icon: KeyRound
   },
   {
