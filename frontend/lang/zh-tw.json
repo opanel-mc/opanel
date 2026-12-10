@@ -238,7 +238,7 @@
 
   "saves.title": "存檔",
   "saves.description": "管理和上傳伺服器文件夾下的存檔文件",
-  "saves.hint.line1": "將存檔壓縮包（zip格式）拖入頁面進行導入。如果存檔壓縮包內包含單一存檔資料夾，壓縮包名稱需與資料夾名稱一致，否則會拒絕導入。",
+  "saves.hint.line1": "將存檔壓縮包（zip格式）拖入頁面進行導入。",
   "saves.hint.line2": "按存檔名稱以切換當前的存檔，切換後需要重新啟動伺服器才能生效。",
   "saves.fetch.error": "無法取得存檔列表",
   "saves.upload.error": "無法上傳存檔",
@@ -251,7 +251,7 @@
   "saves.list.title": "所有存檔",
   "saves.list.upload": "上傳",
   "saves.list.upload.title": "上傳存檔",
-  "saves.list.upload.description": "在這裡上傳存檔。如果存檔壓縮包裡面只包含一個存檔資料夾，那麼壓縮包的名稱要和資料夾名稱一樣，否則會拒絕導入。",
+  "saves.list.upload.description": "在這裡上傳存檔。",
   "saves.list.upload.input.label": "存檔 (zip 格式)",
   "saves.list.item.current": "正在運行",
   "saves.list.item.switch.error": "無法切換目前存檔",
