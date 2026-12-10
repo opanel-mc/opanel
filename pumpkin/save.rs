@@ -391,34 +391,42 @@ impl Save {
         let path = self.path.clone();
         let settings = edit.settings;
         let submitted = edit.submitted;
-        let save = self.clone();
-        let (_save_guard, _config_guard, shown, name_only) =
-            tokio::task::spawn_blocking(move || {
+        // Read the current state before writing anything, so the display-name-only check sees
+        // the same values the form was prefilled from.
+        let (shown, name_only) = tokio::task::spawn_blocking({
+            let save = self.clone();
+            move || {
                 // The form is prefilled from the resolved settings, so keep them to tell a real
                 // change from a display-name-only edit.
                 let shown = save.settings_sync()?;
-                let name_only = is_name_only(submitted, shown);
-                // The form is prefilled from level.dat when the marker is damaged, so saving it
-                // would persist that fallback. The configured save shows the configuration value.
-                if !is_configured && !name_only {
-                    read_local_hardcore(&path)?;
-                }
-                edit_save_metadata(&path, &edit, !is_running, name_only)?;
-                Ok::<_, SaveError>((save_guard, config_guard, shown, name_only))
-            })
-            .await??;
+                Ok::<_, SaveError>((shown, is_name_only(submitted, shown)))
+            }
+        })
+        .await??;
 
-        // A display-name-only edit keeps the gameplay settings, so it neither rewrites the
-        // startup configuration nor touches the running server.
+        // Update the startup configuration first: a failure here then leaves the save untouched,
+        // so retrying the same request can still write it.
         if is_configured && !name_only {
             update_save_configuration(None, settings).await?;
         }
 
+        let (_save_guard, _config_guard) = tokio::task::spawn_blocking(move || {
+            // The form is prefilled from level.dat when the marker is damaged, so saving it
+            // would persist that fallback. The configured save shows the configuration value.
+            if !is_configured && !name_only {
+                read_local_hardcore(&path)?;
+            }
+            edit_save_metadata(&path, &edit, !is_running, name_only)?;
+            Ok::<_, SaveError>((save_guard, config_guard))
+        })
+        .await??;
+
         if is_running && !name_only {
-            // Apply the normalized settings when the admin changed any of them.
+            // Apply the normalized settings when the admin changed the difficulty or the lock.
+            // A stale form can still carry an outdated hardcore value, which must not touch the
+            // running server on its own.
             if submitted.difficulty != shown.difficulty
                 || submitted.difficulty_locked != shown.difficulty_locked
-                || submitted.hardcore != shown.hardcore
             {
                 let level_info = self.server.level_info.load();
                 let difficulty_changed = level_info.difficulty != settings.difficulty;
