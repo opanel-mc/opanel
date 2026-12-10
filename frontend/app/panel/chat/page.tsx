@@ -172,7 +172,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     if(followLatest.current) scrollToLatest();
-  }, [visibleMessages]);
+  }, [visibleMessages, status, showSearch]);
 
   const send = () => {
     if(status !== "connected" || pendingSend.current || !client.current?.isOpen() || !text.trim()) return;
