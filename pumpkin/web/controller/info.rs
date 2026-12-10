@@ -139,7 +139,6 @@ fn is_missing_motd(body: &[u8]) -> bool {
 }
 
 async fn persist_motd(motd: &str) -> Result<(), PersistMotdError> {
-    let _guard = pumpkin_config::WRITE_LOCK.lock().await;
     let contents = pumpkin_config::read_to_string()
         .await
         .map_err(PersistMotdError::Read)?;

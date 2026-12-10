@@ -13,7 +13,7 @@ use tracing::error;
 
 use crate::{
     opanel::OPanel,
-    save::{Save, SaveError, replace_save_configuration},
+    save::{Save, SaveError},
     utils::{
         pumpkin_config,
         server::{self, LAUNCH_COMMAND_FILE, RestartError},
@@ -54,7 +54,7 @@ pub(super) async fn get_server_properties(State(_opanel): State<Arc<OPanel>>) ->
 }
 
 pub(super) async fn set_server_properties(
-    State(opanel): State<Arc<OPanel>>,
+    State(_opanel): State<Arc<OPanel>>,
     body: Bytes,
 ) -> Response {
     if body.is_empty() {
@@ -93,7 +93,7 @@ pub(super) async fn set_server_properties(
             .into_response();
     }
 
-    match replace_save_configuration(&opanel.context().server, configuration).await {
+    match pumpkin_config::write(configuration).await {
         Ok(()) => ApiResponse::ok(EmptyPayload {}).into_response(),
         Err(error) => {
             error!(%error, path = pumpkin_config::PUMPKIN_CONFIG_PATH, "failed to write Pumpkin configuration");

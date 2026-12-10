@@ -3,8 +3,6 @@ use std::io;
 use tokio::fs;
 use toml_edit::{DocumentMut, TomlError};
 
-pub(crate) static WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
 pub(crate) const PUMPKIN_CONFIG_PATH: &str = "pumpkin.toml";
 
 pub(crate) async fn read() -> io::Result<Vec<u8>> {

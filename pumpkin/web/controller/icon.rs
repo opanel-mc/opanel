@@ -53,7 +53,6 @@ pub(super) async fn upload_favicon(
     .await
     .map_err(icon_error)??;
 
-    let _guard = pumpkin_config::WRITE_LOCK.lock().await;
     let contents = pumpkin_config::read_to_string().await.map_err(icon_error)?;
     let updated = update_favicon_document(&contents)?;
     fs::write(ICON_PATH, &bytes).await.map_err(icon_error)?;
