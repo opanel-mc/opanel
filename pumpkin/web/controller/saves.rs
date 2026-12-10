@@ -353,9 +353,13 @@ fn merge_into(source: &Path, destination: &Path) -> io::Result<()> {
         fs::copy(source, destination)?;
         return Ok(());
     }
-    fs::create_dir_all(destination)?;
     // List the children before moving them, since modifying a directory while reading it is unspecified
     let children: Vec<_> = fs::read_dir(source)?.collect::<Result<_, _>>()?;
+    // An outer file keeps its place when the wrapper only holds an empty directory of that name
+    if destination.exists() && !destination.is_dir() && children.is_empty() {
+        return Ok(());
+    }
+    fs::create_dir_all(destination)?;
     for entry in children {
         let path = entry.path();
         let target = destination.join(entry.file_name());
@@ -786,6 +790,35 @@ mod tests {
         assert_eq!(
             fs::read_to_string(target.join("notes.txt")).unwrap(),
             "wrapped notes"
+        );
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn extraction_keeps_an_outer_file_over_an_empty_wrapped_directory() {
+        let directory = temporary_directory("archive-empty-wrapped-directory");
+        let archive_path = directory.join("world.zip");
+        let mut writer = ZipWriter::new(File::create(&archive_path).unwrap());
+        writer
+            .start_file("notes", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"outer notes").unwrap();
+        writer
+            .start_file("world/level.dat", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"level data").unwrap();
+        writer
+            .add_directory("world/notes/", SimpleFileOptions::default())
+            .unwrap();
+        writer.finish().unwrap();
+        let target = directory.join("world");
+
+        extract_save_archive(&archive_path, &target).unwrap();
+
+        assert!(target.join(LEVEL_DATA_FILE).is_file());
+        assert_eq!(
+            fs::read_to_string(target.join("notes")).unwrap(),
+            "outer notes"
         );
         fs::remove_dir_all(directory).unwrap();
     }
