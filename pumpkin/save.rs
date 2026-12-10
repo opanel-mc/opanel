@@ -2,7 +2,7 @@ use std::{
     collections::BTreeMap,
     fs::{self, File},
     io,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     str::FromStr,
     sync::{Arc, Weak},
 };
@@ -383,14 +383,18 @@ impl Save {
         let is_configured = same_save_directory(&configuration.current_name, self.name()).await;
         let path = self.path.clone();
         let settings = edit.settings;
-        let (_save_guard, _config_guard) = tokio::task::spawn_blocking(move || {
+        let save = self.clone();
+        let (_save_guard, _config_guard, shown) = tokio::task::spawn_blocking(move || {
+            // The form is prefilled from the resolved settings, so keep them to tell a real
+            // change from a display-name-only edit.
+            let shown = save.settings_sync()?;
             // The form is prefilled from level.dat when the marker is damaged, so saving it
             // would persist that fallback. The configured save shows the configuration value.
             if !is_configured {
                 read_local_hardcore(&path)?;
             }
             edit_save_metadata(&path, &edit, !is_running)?;
-            Ok::<_, SaveError>((save_guard, config_guard))
+            Ok::<_, SaveError>((save_guard, config_guard, shown))
         })
         .await??;
 
@@ -399,18 +403,30 @@ impl Save {
         }
 
         if is_running {
-            let level_info = self.server.level_info.load();
-            let difficulty_changed = level_info.difficulty != settings.difficulty;
-            let difficulty_lock_changed =
-                level_info.difficulty_locked != settings.difficulty_locked;
-            drop(level_info);
+            // A display-name-only edit still carries the normalized settings, so leave the live
+            // server alone unless they differ from what the form was prefilled with.
+            let shown = SaveSettings::normalized(
+                shown.game_mode,
+                shown.difficulty,
+                shown.difficulty_locked,
+                shown.hardcore,
+            );
+            if settings.difficulty != shown.difficulty
+                || settings.difficulty_locked != shown.difficulty_locked
+            {
+                let level_info = self.server.level_info.load();
+                let difficulty_changed = level_info.difficulty != settings.difficulty;
+                let difficulty_lock_changed =
+                    level_info.difficulty_locked != settings.difficulty_locked;
+                drop(level_info);
 
-            if difficulty_changed {
-                self.server.set_difficulty(settings.difficulty, true);
-            }
-            if difficulty_lock_changed {
-                self.server
-                    .set_difficulty_locked(settings.difficulty_locked);
+                if difficulty_changed {
+                    self.server.set_difficulty(settings.difficulty, true);
+                }
+                if difficulty_lock_changed {
+                    self.server
+                        .set_difficulty_locked(settings.difficulty_locked);
+                }
             }
         }
         Ok(())
@@ -687,8 +703,25 @@ fn read_local_hardcore(path: &Path) -> io::Result<Option<bool>> {
     }
 }
 
+fn normalized_save_name(name: &str) -> Option<String> {
+    let mut normalized = PathBuf::new();
+    for component in Path::new(name).components() {
+        match component {
+            Component::Normal(part) => normalized.push(part),
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    normalized.into_os_string().into_string().ok()
+}
+
 fn preserve_local_hardcore(name: &str, hardcore: bool) -> Result<(), SaveError> {
-    match validate_save_path(name) {
+    // The configured name may be written as `./world`, so drop the redundant components
+    // before validating it.
+    let Some(name) = normalized_save_name(name) else {
+        return Ok(());
+    };
+    match validate_save_path(&name) {
         Ok(path) => Ok(write_local_hardcore(&path, hardcore)?),
         Err(SaveError::NotFound | SaveError::InvalidName) => Ok(()),
         Err(error) => Err(error),
@@ -809,8 +842,11 @@ fn edit_save_metadata(
     // Stage both updates, then replace the marker first and level.dat last, so a failed edit
     // leaves the files as they were unless the rollback itself fails.
     let previous = read_local_hardcore(path);
-    let permissions = fs::metadata(path.join(LEVEL_DATA_FILE))?.permissions();
-    let staged = staging_path(path, LEVEL_DATA_STAGING)?;
+    // Replace the file the reader opens, so a `level.dat` symlink keeps pointing at its target.
+    let level_data = fs::canonicalize(path.join(LEVEL_DATA_FILE))?;
+    let permissions = fs::metadata(&level_data)?.permissions();
+    // Stage next to the resolved file so the replace stays on one filesystem.
+    let staged = staging_path(level_data.parent().unwrap_or(path), LEVEL_DATA_STAGING)?;
     if let Err(error) = write_gzip_compound_tag(root, File::create(&staged)?) {
         remove_staged(&staged);
         return Err(SaveError::InvalidLevelData(error.to_string()));
@@ -824,7 +860,7 @@ fn edit_save_metadata(
         remove_staged(&staged);
         return Err(error.into());
     }
-    if let Err(error) = fs::rename(&staged, path.join(LEVEL_DATA_FILE)) {
+    if let Err(error) = fs::rename(&staged, &level_data) {
         let rollback = match previous {
             Ok(Some(hardcore)) => write_local_hardcore(path, hardcore),
             // A missing or unreadable marker cannot be restored, so drop the new one
@@ -1763,6 +1799,46 @@ motd = "Hello"
         preserve_local_hardcore("../escape", true).unwrap();
 
         fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn normalizing_configured_save_names() {
+        assert_eq!(normalized_save_name("./world").as_deref(), Some("world"));
+        assert_eq!(normalized_save_name("world/").as_deref(), Some("world"));
+        assert_eq!(normalized_save_name("world").as_deref(), Some("world"));
+        assert_eq!(normalized_save_name("../escape"), None);
+        assert_eq!(normalized_save_name("/absolute"), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn editing_updates_the_symlink_target_of_level_data() {
+        let path = temporary_directory("edit-symlinked-level-data");
+        write_test_level_data(&path);
+        fs::rename(path.join(LEVEL_DATA_FILE), path.join("LEVEL.DAT")).unwrap();
+        std::os::unix::fs::symlink("LEVEL.DAT", path.join(LEVEL_DATA_FILE)).unwrap();
+        let edit = SaveEdit::new(
+            "Renamed".to_string(),
+            GameMode::Survival,
+            Difficulty::Normal,
+            false,
+            false,
+        );
+
+        edit_save_metadata(&path, &edit, true).unwrap();
+
+        assert!(
+            fs::symlink_metadata(path.join(LEVEL_DATA_FILE))
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        let root = read_level_data(&path).unwrap();
+        assert_eq!(
+            root.get_compound("Data").unwrap().get_string("LevelName"),
+            Some("Renamed")
+        );
+        fs::remove_dir_all(path).unwrap();
     }
 
     #[cfg(windows)]
