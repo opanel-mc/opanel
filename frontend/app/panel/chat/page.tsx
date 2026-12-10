@@ -150,10 +150,6 @@ export default function ChatPage() {
     ));
   }, [caseSensitive, messages, query]);
 
-  const emptyKey = status !== "connected"
-    ? status === "connecting" ? "chat.connecting" : "dashboard.error"
-    : query && hasSnapshot ? "chat.search-empty" : "chat.empty";
-
   const closeSearch = () => {
     setShowSearch(false);
     setQuery("");
@@ -211,7 +207,7 @@ export default function ChatPage() {
         )
         : (
           <section className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col overflow-hidden rounded-xl border bg-background">
-            <div className="flex items-center justify-between gap-3 border-b px-4 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-4 py-2">
               <span role="status" className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
                 {status === "connected" && paperSeries && (
                   <span className="text-xs italic">{$("chat.capture-limited")}</span>
@@ -220,7 +216,7 @@ export default function ChatPage() {
                   <span>{$(status === "connecting" ? "chat.connecting" : "dashboard.error")}</span>
                 )}
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   size="icon-sm"
@@ -259,8 +255,8 @@ export default function ChatPage() {
                   followLatest.current = nearBottom;
                   setAwayFromBottom(!nearBottom);
                 }}>
-                {visibleMessages.length === 0 && (
-                  <p className="py-8 text-center text-sm text-muted-foreground">{$(emptyKey)}</p>
+                {visibleMessages.length === 0 && status === "connected" && (
+                  <p className="py-8 text-center text-sm text-muted-foreground">{$(query && hasSnapshot ? "chat.search-empty" : "chat.empty")}</p>
                 )}
                 <ChatMessages messages={visibleMessages}/>
               </div>
