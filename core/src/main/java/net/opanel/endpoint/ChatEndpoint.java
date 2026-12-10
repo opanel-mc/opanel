@@ -83,6 +83,9 @@ public final class ChatEndpoint extends BaseEndpoint {
             forwardedPort = ctx.header("X-Forwarded-Port");
             forwarded = ctx.header("X-Forwarded-Proto");
             if(forwarded != null) {
+                // Proxies may forward the WebSocket scheme instead of the HTTP one.
+                if("ws".equalsIgnoreCase(forwarded)) forwarded = "http";
+                else if("wss".equalsIgnoreCase(forwarded)) forwarded = "https";
                 if(!"http".equalsIgnoreCase(forwarded) && !"https".equalsIgnoreCase(forwarded)) return false;
                 scheme = forwarded;
             }
