@@ -1,8 +1,6 @@
 package net.opanel.paper_helper;
 
-import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.opanel.common.OPanelPlayerPosition;
 import net.opanel.event.EventManager;
@@ -31,19 +29,14 @@ import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
 public abstract class BasePaperListener implements Listener {
     protected static final long POSITION_POLL_INTERVAL_TICKS = 1L;
 
     protected final JavaPlugin plugin;
     private final PlayerPositionTracker positionTracker = new PlayerPositionTracker();
-    private final AtomicReference<Map<UUID, Player>> onlinePlayers;
     private final BukkitTask positionPollTask;
     private volatile World cachedMainWorld;
 
@@ -53,11 +46,6 @@ public abstract class BasePaperListener implements Listener {
 
     protected BasePaperListener(JavaPlugin plugin, boolean pollGlobally) {
         this.plugin = plugin;
-        Map<UUID, Player> initialPlayers = new HashMap<>();
-        for(Player player : Bukkit.getOnlinePlayers()) {
-            initialPlayers.put(player.getUniqueId(), player);
-        }
-        onlinePlayers = new AtomicReference<>(Map.copyOf(initialPlayers));
         if(pollGlobally) {
             World mainWorld = getMainWorld();
             for(Player player : Bukkit.getOnlinePlayers()) {
@@ -85,24 +73,13 @@ public abstract class BasePaperListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerJoinTrack(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        onlinePlayers.updateAndGet(current -> {
-            Map<UUID, Player> players = new HashMap<>(current);
-            players.put(player.getUniqueId(), player);
-            return Map.copyOf(players);
-        });
         seedPlayerPosition(player, getMainWorld());
         onPlayerTrackStart(player);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuitTrack(PlayerQuitEvent event) {
-        Player player = event.getPlayer();
-        UUID uuid = player.getUniqueId();
-        onlinePlayers.updateAndGet(current -> {
-            Map<UUID, Player> players = new HashMap<>(current);
-            players.remove(uuid, player);
-            return Map.copyOf(players);
-        });
+        UUID uuid = event.getPlayer().getUniqueId();
         onPlayerTrackStop(uuid);
         removePlayerPosition(uuid);
     }
@@ -116,7 +93,6 @@ public abstract class BasePaperListener implements Listener {
         }
         onPositionTrackingStop();
         positionTracker.clear();
-        onlinePlayers.set(Map.of());
         cachedMainWorld = null;
     }
 
@@ -181,12 +157,7 @@ public abstract class BasePaperListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerChat(AsyncChatEvent event) {
-        if(!(event.renderer() instanceof ChatRenderer.Default)) return;
-        Set<Audience> viewers = event.viewers();
         Player player = event.getPlayer();
-        Map<UUID, Player> players = onlinePlayers.get();
-        if(players.get(player.getUniqueId()) != player || !viewers.contains(Bukkit.getConsoleSender())
-                || !viewers.containsAll(players.values())) return;
         EventManager.get().emit(EventType.PLAYER_CHAT, new OPanelPlayerChatEvent(
                 player.getName(),
                 player.getUniqueId().toString(),

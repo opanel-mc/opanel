@@ -12,7 +12,6 @@ import { VersionContext, VersionFailedContext } from "@/contexts/api-context";
 import { useKeydown } from "@/hooks/use-keydown";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
-import { isPaperSeries } from "@/lib/server-type";
 import { getSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 import { ChatClient, type ChatInit, type ChatMessage, type ChatSendResult } from "@/lib/ws/chat";
@@ -54,7 +53,6 @@ export default function ChatPage() {
   const versionFailed = useContext(VersionFailedContext);
   const supported = data !== undefined && data.serverType !== "Pumpkin";
   const versionLoaded = data !== undefined;
-  const paperSeries = data !== undefined && isPaperSeries(data.serverType);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"connecting" | "slow" | "connected" | "disconnected" | "unauthorized">("connecting");
   const [hasSnapshot, setHasSnapshot] = useState(false);
@@ -207,9 +205,6 @@ export default function ChatPage() {
           <section className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col overflow-hidden rounded-xl border bg-background">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-4 py-2">
               <span role="status" className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
-                {status === "connected" && paperSeries && (
-                  <span className="text-xs italic">{$("chat.capture-limited")}</span>
-                )}
                 {status !== "connected" && (
                   <span>{$(status === "connecting" ? "chat.connecting" : "dashboard.error")}</span>
                 )}

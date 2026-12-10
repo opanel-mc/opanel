@@ -826,7 +826,6 @@
   "chat.placeholder": "전체 메시지 보내기…",
   "chat.send": "보내기",
   "chat.error.send": "메시지를 보내지 못했습니다",
-  "chat.capture-limited": "채팅 플러그인이 처리한 메시지는 표시되지 않을 수 있습니다.",
   "chat.sent-unsynced": "게임 내 전송은 완료되었습니다. 패널에는 표시되지 않았습니다.",
   "chat.latest": "최신 메시지로 이동",
   "chat.unavailable": "이 서버에서는 채팅을 사용할 수 없습니다",

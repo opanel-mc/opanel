@@ -826,7 +826,6 @@
   "chat.placeholder": "Nachricht an alle senden…",
   "chat.send": "Senden",
   "chat.error.send": "Nachricht konnte nicht gesendet werden",
-  "chat.capture-limited": "Nachrichten von Chat-Plugins werden hier möglicherweise nicht angezeigt.",
   "chat.sent-unsynced": "Die Nachricht wurde im Spiel gesendet. Sie wurde im Panel nicht angezeigt.",
   "chat.latest": "Zur neuesten Nachricht",
   "chat.unavailable": "Chat ist auf diesem Server nicht verfügbar",

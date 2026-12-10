@@ -826,7 +826,6 @@
   "chat.placeholder": "向全服广播消息…",
   "chat.send": "发送",
   "chat.error.send": "消息发送失败",
-  "chat.capture-limited": "聊天插件处理的消息可能不会显示。",
   "chat.sent-unsynced": "消息已在游戏内广播，未显示在面板中。",
   "chat.latest": "回到最新消息",
   "chat.unavailable": "此服务端暂不支持聊天",

@@ -826,7 +826,6 @@
   "chat.placeholder": "Diffuser un message…",
   "chat.send": "Envoyer",
   "chat.error.send": "Échec de l’envoi",
-  "chat.capture-limited": "Les messages traités par des plugins de chat peuvent ne pas apparaître ici.",
   "chat.sent-unsynced": "Message envoyé en jeu. Le message ne s’affiche pas dans le panneau.",
   "chat.latest": "Aller au dernier message",
   "chat.unavailable": "Le chat est indisponible sur ce serveur",
