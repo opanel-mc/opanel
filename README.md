@@ -39,8 +39,6 @@ The features of OPanel include:
 
 Chinese (including Simplified, Traditional, Cantonese), English, Japanese, French, German, Korean
 
-### Social
-
 ## Usage
 
 Read the [Quick Start](https://opanel.cn/docs/quick-start) to get started.
