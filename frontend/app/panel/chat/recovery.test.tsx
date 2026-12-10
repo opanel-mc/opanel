@@ -129,7 +129,7 @@ it("shows a connection error when disconnected before history arrives", async ()
   const sockets = openPanel(true);
   await vi.waitFor(() => expect(sockets).toHaveLength(1));
   act(() => sockets[0].dispatchEvent(new CloseEvent("close", { code: 1006 })));
-  expect(screen.getByText(/dashboard.error/)).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent(/dashboard.error/);
 });
 
 it("refocuses the open search field without changing the draft", async () => {

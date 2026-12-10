@@ -150,6 +150,10 @@ export default function ChatPage() {
     ));
   }, [caseSensitive, messages, query]);
 
+  const emptyKey = status !== "connected"
+    ? status === "connecting" ? "chat.connecting" : "dashboard.error"
+    : query && hasSnapshot ? "chat.search-empty" : "chat.empty";
+
   const closeSearch = () => {
     setShowSearch(false);
     setQuery("");
@@ -212,6 +216,9 @@ export default function ChatPage() {
                 {status === "connected" && paperSeries && (
                   <span className="text-xs italic">{$("chat.capture-limited")}</span>
                 )}
+                {status !== "connected" && (
+                  <span>{$(status === "connecting" ? "chat.connecting" : "dashboard.error")}</span>
+                )}
               </span>
               <div className="flex items-center gap-2">
                 <Button
@@ -253,7 +260,7 @@ export default function ChatPage() {
                   setAwayFromBottom(!nearBottom);
                 }}>
                 {visibleMessages.length === 0 && (
-                  <p className="py-8 text-center text-sm text-muted-foreground">{$(query && hasSnapshot ? "chat.search-empty" : hasSnapshot ? "chat.empty" : status === "connecting" ? "chat.connecting" : "dashboard.error")}</p>
+                  <p className="py-8 text-center text-sm text-muted-foreground">{$(emptyKey)}</p>
                 )}
                 <ChatMessages messages={visibleMessages}/>
               </div>

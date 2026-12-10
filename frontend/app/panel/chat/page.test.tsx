@@ -196,3 +196,29 @@ it("refreshes the Paper capture notice from the reconnect snapshot", () => {
   act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [] }));
   expect(screen.queryByText(paused)).not.toBeInTheDocument();
 });
+
+it("shows the connection state and keeps cached messages after a disconnect", () => {
+  render(
+    <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
+      <ChatPage/>
+    </VersionContext.Provider>
+  );
+  act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [message(1)] }));
+  act(() => listeners.get("disconnect")?.(undefined));
+  expect(screen.getByText("Message 1")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent(/dashboard\.error|无法连接到服务器|Unable to connect/);
+});
+
+it("reports the connection state instead of an empty history after a disconnect", () => {
+  render(
+    <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
+      <ChatPage/>
+    </VersionContext.Provider>
+  );
+  const empty = /chat\.empty|暂无聊天消息|No chat messages yet/;
+  act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [] }));
+  expect(screen.getByText(empty)).toBeInTheDocument();
+  act(() => listeners.get("disconnect")?.(undefined));
+  expect(screen.queryByText(empty)).not.toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent(/dashboard\.error|无法连接到服务器|Unable to connect/);
+});
