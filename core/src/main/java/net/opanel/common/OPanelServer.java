@@ -12,6 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 public interface OPanelServer {
     Path serverPropertiesPath = Paths.get("").resolve("server.properties");
@@ -52,6 +54,11 @@ public interface OPanelServer {
     void setWhitelistEnabled(boolean enabled);
     OPanelWhitelist getWhitelist();
     void sendServerCommand(String command);
+    void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed);
+
+    default boolean canCapturePlayerChat() {
+        return true;
+    }
     List<String> getCommands();
     List<String> getCommandTabList(int argIndex, String command);
     HashMap<String, Object> getGamerules(OPanelDimension dimension);

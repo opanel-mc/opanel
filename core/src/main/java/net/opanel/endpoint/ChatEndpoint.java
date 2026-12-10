@@ -4,7 +4,6 @@ import io.javalin.websocket.WsCloseContext;
 import io.javalin.websocket.WsConfig;
 import io.javalin.websocket.WsContext;
 import net.opanel.OPanel;
-import net.opanel.common.features.ChatFeature;
 import net.opanel.event.EventManager;
 import net.opanel.event.EventType;
 import net.opanel.event.OPanelPlayerChatEvent;
@@ -36,7 +35,6 @@ public final class ChatEndpoint extends BaseEndpoint {
     private record Init(boolean playerCapturePaused, int messageLimit, List<Message> messages) {}
     private record Message(long id, long time, String name, String uuid, String text) {}
 
-    private final ChatFeature chat;
     private final AtomicBoolean publishOverflow = new AtomicBoolean();
     private final ArrayDeque<Message> recentMessages = new ArrayDeque<>();
     private final Map<Session, Client> clients = new HashMap<>();
@@ -50,9 +48,8 @@ public final class ChatEndpoint extends BaseEndpoint {
     private long messageId;
     private volatile boolean closed;
 
-    public ChatEndpoint(WsConfig ws, OPanel plugin, ChatFeature chat) {
+    public ChatEndpoint(WsConfig ws, OPanel plugin) {
         super(ws, plugin);
-        this.chat = chat;
         listener = event -> submitMessage(() -> publish(event.time, event.name, event.uuid, event.text));
         EventManager.get().on(EventType.PLAYER_CHAT, listener);
     }
@@ -65,7 +62,7 @@ public final class ChatEndpoint extends BaseEndpoint {
         }
         clients.put(ctx.session, new Client(ctx.cookie("token"), System.nanoTime() - SEND_INTERVAL_NANOS));
         subscribe(ctx.session, "send", SendRequest.class, this::sendChat);
-        sendMessage(ctx.session, new Packet<>("init", new Init(!chat.canCapturePlayerChat(), MESSAGE_LIMIT, List.copyOf(recentMessages))));
+        sendMessage(ctx.session, new Packet<>("init", new Init(!server.canCapturePlayerChat(), MESSAGE_LIMIT, List.copyOf(recentMessages))));
     }
 
     private boolean isAllowedOrigin(WsContext ctx) {
@@ -155,7 +152,7 @@ public final class ChatEndpoint extends BaseEndpoint {
         String text = input.strip();
         var webServer = plugin.getWebServer();
         Object sessionToken = webServer.getSessionToken();
-        chat.broadcastChat(text, () -> !closed && webServer.isSessionActive(sessionToken)
+        server.broadcastChat(text, () -> !closed && webServer.isSessionActive(sessionToken)
                         && System.nanoTime() - receivedAt < SEND_MAX_AGE_NANOS && isAuthorized(token),
                 success -> onBroadcastComplete(ctx.session, request.requestId(), text, success));
     }

@@ -17,6 +17,8 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 
 public abstract class BaseForgeServer implements OPanelServer {
@@ -24,6 +26,11 @@ public abstract class BaseForgeServer implements OPanelServer {
 
     public BaseForgeServer(MinecraftServer server) {
         this.server = server;
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        ForgeChat.broadcast(server, text, sessionActive, completed);
     }
 
     @Override

@@ -12,7 +12,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.world.GameRules;
 import net.opanel.common.*;
-import net.opanel.common.features.ChatFeature;
 import net.opanel.exception.MissingPlayerCacheException;
 import net.opanel.fabric_helper.BaseFabricServer;
 import net.opanel.fabric_helper.FabricChat;
@@ -29,7 +28,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-public class FabricServer extends BaseFabricServer implements OPanelServer, ChatFeature {
+public class FabricServer extends BaseFabricServer implements OPanelServer {
     private final FabricChunkAccessor chunkAccessor;
 
     public FabricServer(MinecraftServer server) {

@@ -28,6 +28,8 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
@@ -36,6 +38,11 @@ public abstract class BaseNeoServer implements OPanelServer {
 
     public BaseNeoServer(MinecraftServer server) {
         this.server = server;
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        NeoChat.broadcast(server, text, sessionActive, completed);
     }
 
     @Override

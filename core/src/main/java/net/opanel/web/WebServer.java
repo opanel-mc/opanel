@@ -10,7 +10,6 @@ import io.javalin.json.JavalinGson;
 import io.javalin.util.JavalinLogger;
 import net.opanel.OPanel;
 import net.opanel.common.ServerType;
-import net.opanel.common.features.ChatFeature;
 import net.opanel.config.OPanelConfiguration;
 import net.opanel.controller.BaseController;
 import net.opanel.controller.BeforeController;
@@ -66,9 +65,7 @@ public class WebServer {
         ws("/socket/players", ws -> registerEndpoint(new PlayersEndpoint(ws, plugin)));
         ws("/socket/inventory/{uuid}", ws -> registerEndpoint(new InventoryEndpoint(ws, plugin)));
         ws("/socket/terminal", ws -> registerEndpoint(new TerminalEndpoint(ws, plugin)));
-        if(plugin.getServer() instanceof ChatFeature chat) {
-            ws("/socket/chat", ws -> registerEndpoint(new ChatEndpoint(ws, plugin, chat)));
-        }
+        ws("/socket/chat", ws -> registerEndpoint(new ChatEndpoint(ws, plugin)));
         ws("/socket/map", ws -> registerEndpoint(new MapEndpoint(ws, plugin)));
         ws("/socket/monitor", ws -> registerEndpoint(new MonitorEndpoint(ws, plugin)));
 

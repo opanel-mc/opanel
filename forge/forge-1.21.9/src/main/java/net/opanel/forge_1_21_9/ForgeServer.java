@@ -15,10 +15,8 @@ import net.minecraftforge.forgespi.language.IModInfo;
 import net.minecraftforge.forgespi.locating.IModFile;
 import net.opanel.common.*;
 import net.opanel.exception.MissingPlayerCacheException;
-import net.opanel.common.features.ChatFeature;
 import net.opanel.common.features.CodeOfConductFeature;
 import net.opanel.forge_helper.BaseForgeServer;
-import net.opanel.forge_helper.ForgeChat;
 import net.opanel.forge_helper.utils.ForgeUtils;
 import net.opanel.utils.Utils;
 
@@ -29,22 +27,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-public class ForgeServer extends BaseForgeServer implements OPanelServer, CodeOfConductFeature, ChatFeature {
+public class ForgeServer extends BaseForgeServer implements OPanelServer, CodeOfConductFeature {
     private final ForgeChunkAccessor chunkAccessor;
 
     public ForgeServer(MinecraftServer server) {
         super(server);
 
         chunkAccessor = new ForgeChunkAccessor(server);
-    }
-
-    @Override
-    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
-        ForgeChat.broadcast(server, text, sessionActive, completed);
     }
 
     @Override

@@ -14,7 +14,6 @@ import net.minecraft.world.rule.GameRuleVisitor;
 import net.minecraft.world.rule.GameRules;
 import net.opanel.annotation.Rewrite;
 import net.opanel.common.*;
-import net.opanel.common.features.ChatFeature;
 import net.opanel.exception.MissingPlayerCacheException;
 import net.opanel.common.features.CodeOfConductFeature;
 import net.opanel.fabric_helper.BaseFabricServer;
@@ -31,7 +30,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-public class FabricServer extends BaseFabricServer implements OPanelServer, CodeOfConductFeature, ChatFeature {
+public class FabricServer extends BaseFabricServer implements OPanelServer, CodeOfConductFeature {
     private final FabricChunkAccessor chunkAccessor;
 
     public FabricServer(MinecraftServer server) {
