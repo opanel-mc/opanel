@@ -192,8 +192,8 @@ export async function copyToClipboard(text: string) {
 }
 
 export function getLocalStorage() {
-  if(typeof window !== "undefined" && window.localStorage) {
-    return window.localStorage;
+  if(globalThis.window?.localStorage) {
+    return globalThis.window.localStorage;
   }
   throw new Error("localStorage is not defined.");
 }

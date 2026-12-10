@@ -171,8 +171,8 @@ export function resetSettings() {
   cachedSettings = defaults;
 }
 
-if(typeof window !== "undefined") {
-  window.addEventListener("storage", (event) => {
+if(globalThis.window) {
+  globalThis.window.addEventListener("storage", (event) => {
     if(event.key === storageKey) cachedSettings = null;
   });
 }
