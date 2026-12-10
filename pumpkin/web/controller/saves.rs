@@ -1,6 +1,7 @@
 use std::{
     collections::BTreeMap,
     fs::{self, File},
+    io,
     path::Path,
     str::FromStr,
     sync::Arc,
@@ -342,6 +343,26 @@ fn extract_save_archive(archive_path: &Path, target: &Path) -> Result<(), Archiv
     result
 }
 
+// Merge a wrapper child into a name that already exists at the root, like the Java importer.
+fn merge_into(source: &Path, destination: &Path) -> io::Result<()> {
+    if !source.is_dir() {
+        fs::copy(source, destination)?;
+        return Ok(());
+    }
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let path = entry.path();
+        let target = destination.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            fs::create_dir_all(&target)?;
+            merge_into(&path, &target)?;
+        } else {
+            fs::copy(&path, &target)?;
+        }
+    }
+    Ok(())
+}
+
 fn extract_save_archive_inner(archive_path: &Path, target: &Path) -> Result<(), ArchiveError> {
     let mut archive = ZipArchive::new(File::open(archive_path)?)?;
     for index in 0..archive.len() {
@@ -387,9 +408,14 @@ fn extract_save_archive_inner(archive_path: &Path, target: &Path) -> Result<(), 
         // List the children before moving them, since modifying a directory while reading it is unspecified
         let children: Vec<_> = fs::read_dir(&aside)?.collect::<Result<_, _>>()?;
         for entry in children {
-            fs::rename(entry.path(), target.join(entry.file_name()))?;
+            let destination = target.join(entry.file_name());
+            if destination.exists() {
+                merge_into(&entry.path(), &destination)?;
+            } else {
+                fs::rename(entry.path(), destination)?;
+            }
         }
-        fs::remove_dir(aside)?;
+        fs::remove_dir_all(aside)?;
     }
     if !target.join(LEVEL_DATA_FILE).is_file() {
         return Err(ArchiveError::InvalidSave);
@@ -709,6 +735,52 @@ mod tests {
         assert_eq!(
             fs::read_to_string(target.join("region/r.0.0.mca")).unwrap(),
             "region data"
+        );
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn extraction_merges_a_wrapper_child_into_an_existing_directory() {
+        let directory = temporary_directory("archive-merged-name");
+        let archive_path = directory.join("world.zip");
+        let mut writer = ZipWriter::new(File::create(&archive_path).unwrap());
+        writer
+            .start_file("region/r.0.0.mca", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"root data").unwrap();
+        writer
+            .start_file("notes.txt", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"root notes").unwrap();
+        writer
+            .start_file("world/level.dat", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"level data").unwrap();
+        writer
+            .start_file("world/region/r.1.1.mca", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"wrapped data").unwrap();
+        writer
+            .start_file("world/notes.txt", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"wrapped notes").unwrap();
+        writer.finish().unwrap();
+        let target = directory.join("world");
+
+        extract_save_archive(&archive_path, &target).unwrap();
+
+        assert!(target.join(LEVEL_DATA_FILE).is_file());
+        assert_eq!(
+            fs::read_to_string(target.join("region/r.0.0.mca")).unwrap(),
+            "root data"
+        );
+        assert_eq!(
+            fs::read_to_string(target.join("region/r.1.1.mca")).unwrap(),
+            "wrapped data"
+        );
+        assert_eq!(
+            fs::read_to_string(target.join("notes.txt")).unwrap(),
+            "wrapped notes"
         );
         fs::remove_dir_all(directory).unwrap();
     }
