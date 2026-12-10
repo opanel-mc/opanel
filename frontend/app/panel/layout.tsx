@@ -105,12 +105,13 @@ export default function PanelLayout({
         <ExtensionsContext value={extensionPages}>
           <AppSidebar />
           <SidebarInset className="min-w-0" suppressHydrationWarning>
-            {authFailed || versionFailed ? (
-                <div role="alert" className="flex items-center gap-2 p-4">
-                  {$("common.error.server-info")}
-                  <Button variant="outline" size="sm" onClick={authFailed ? retryAuth : fetchVersionInfo}>{$("common.retry")}</Button>
-                </div>
-            ) : mounted && authenticated ? children : null}
+            {(authFailed || versionFailed) && (
+              <div role="alert" className="flex items-center gap-2 p-4">
+                {$("common.error.server-info")}
+                <Button variant="outline" size="sm" onClick={authFailed ? retryAuth : fetchVersionInfo}>{$("common.retry")}</Button>
+              </div>
+            )}
+            {mounted && authenticated && children}
           </SidebarInset>
           <Bulletin enabled={authenticated}/>
         </ExtensionsContext>

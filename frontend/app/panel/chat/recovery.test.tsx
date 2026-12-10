@@ -93,11 +93,23 @@ it("leaves select-all to the focused draft or search field", async () => {
   }
 });
 
-it("shows version retry on non-chat routes", async () => {
-  openPanel(true, true, <div>Dashboard</div>);
+it("keeps a non-chat page mounted through version failure and retry", async () => {
+  let failVersion!: (error: Error) => void;
+  const pendingVersion = new Promise<never>((_, reject) => { failVersion = reject; });
+  openPanel(true, false, <input aria-label="Command draft"/>);
+  const version = createMockVersionContext({ chat: true });
+  vi.mocked(sendGetRequest)
+    .mockImplementationOnce(() => pendingVersion)
+    .mockResolvedValueOnce({ code: 0, error: "" })
+    .mockResolvedValueOnce(version);
+  const draft = await screen.findByRole("textbox", { name: "Command draft" });
+  fireEvent.change(draft, { target: { value: "say test" } });
+  act(() => failVersion(new Error("Version timed out")));
   expect(await screen.findByRole("alert")).toHaveTextContent(/common.error.server-info/);
   fireEvent.click(screen.getByRole("button", { name: /common.retry/ }));
-  await screen.findByText("Dashboard");
+  await vi.waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  expect(screen.getByRole("textbox", { name: "Command draft" })).toBe(draft);
+  expect(draft).toHaveValue("say test");
 });
 
 it("waits for shell authentication before mounting the requested page", async () => {
