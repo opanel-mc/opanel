@@ -20,7 +20,7 @@ public class FabricListener extends BaseFabricListener {
 
     public FabricListener() {
         ServerMessageEvents.CHAT_MESSAGE.register((message, player, type) -> {
-            if(!message.filterMask().isPassThrough() || !type.type().matchesKey(MessageType.CHAT)) return;
+            if(!type.type().matchesKey(MessageType.CHAT)) return;
             FabricChat.emit(player.getName().getString(), player.getUuidAsString(), message.getContent().getString());
         });
 

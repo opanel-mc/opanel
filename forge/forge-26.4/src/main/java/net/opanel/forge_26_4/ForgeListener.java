@@ -15,11 +15,14 @@ import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.bus.BusGroup;
+import net.minecraftforge.event.ServerChatEvent;
+import net.minecraftforge.eventbus.api.listener.Priority;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 import net.opanel.common.OPanelGameMode;
 import net.opanel.common.OPanelPlayerPosition;
 import net.opanel.event.*;
 import net.opanel.forge_helper.BaseForgeListener;
+import net.opanel.forge_helper.ForgeChat;
 
 import java.lang.invoke.MethodHandles;
 
@@ -35,6 +38,13 @@ public class ForgeListener extends BaseForgeListener {
     @SubscribeEvent
     public void onServerStart(ServerStartedEvent event) {
         server = event.getServer();
+    }
+
+    @SubscribeEvent(priority = Priority.LOWEST)
+    public void onPlayerChat(ServerChatEvent event) {
+        ServerPlayer player = event.getPlayer();
+        if(player == null || event.getMessage() == null) return;
+        ForgeChat.emit(player.getName().getString(), player.getUUID().toString(), event.getMessage().getString());
     }
 
     @SubscribeEvent

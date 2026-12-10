@@ -60,7 +60,7 @@ final class FabricChat {
     }
 
     private static void onChatMessage(PlayerChatMessage message, ServerPlayer player, ChatType.Bound parameters) {
-        if(!message.filterMask().isEmpty() || !parameters.chatType().is(ChatType.CHAT)) return;
+        if(!parameters.chatType().is(ChatType.CHAT)) return;
 
         EventManager.get().emit(EventType.PLAYER_CHAT, new OPanelPlayerChatEvent(
                 player.getName().getString(),

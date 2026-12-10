@@ -1,9 +1,0 @@
-{
-  "required": true,
-  "minVersion": "0.8",
-  "package": "net.opanel.forge_helper.mixin",
-  "mixins": ["ForgeChatMixin"],
-  "injectors": {
-    "defaultRequire": 1
-  }
-}

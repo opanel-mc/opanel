@@ -41,7 +41,7 @@ public class Main implements DedicatedServerModInitializer {
 
         new FabricListener();
         ServerMessageEvents.CHAT_MESSAGE.register((message, player, type) -> {
-            if(message.isFiltered() || !MessageType.CHAT.equals(type)) return;
+            if(!MessageType.CHAT.equals(type)) return;
             FabricChat.emit(
                     player.getName().getString(),
                     player.getUuid().toString(),

@@ -44,7 +44,7 @@ public final class FoliaChat implements Listener {
 
     @SuppressWarnings("deprecation")
     public static boolean canCapturePlayerChat() {
-        return ChatEvent.getHandlerList().getRegisteredListeners().length == 0 && !ChatFilterStatus.isActive();
+        return ChatEvent.getHandlerList().getRegisteredListeners().length == 0;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

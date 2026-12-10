@@ -7,7 +7,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -21,8 +23,16 @@ import net.opanel.common.OPanelGameMode;
 import net.opanel.common.OPanelPlayerPosition;
 import net.opanel.event.*;
 import net.opanel.neoforge_helper.BaseNeoListener;
+import net.opanel.neoforge_helper.NeoChat;
 
 public class NeoListener extends BaseNeoListener {
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onPlayerChat(ServerChatEvent event) {
+        ServerPlayer player = event.getPlayer();
+        if(player == null || event.getMessage() == null) return;
+        NeoChat.emit(player.getName().getString(), player.getUUID().toString(), event.getMessage().getString());
+    }
+
     @SubscribeEvent
     public void onPlayerJoin(PlayerEvent.PlayerLoggedInEvent event) {
         ServerPlayer player = (ServerPlayer) event.getEntity();
