@@ -346,18 +346,23 @@ fn extract_save_archive(archive_path: &Path, target: &Path) -> Result<(), Archiv
 // Merge a wrapper child into a name that already exists at the root, like the Java importer.
 fn merge_into(source: &Path, destination: &Path) -> io::Result<()> {
     if !source.is_dir() {
+        // Java lets a wrapped file replace an empty directory of the same name.
+        if destination.is_dir() {
+            fs::remove_dir(destination)?;
+        }
         fs::copy(source, destination)?;
         return Ok(());
     }
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
+    fs::create_dir_all(destination)?;
+    // List the children before moving them, since modifying a directory while reading it is unspecified
+    let children: Vec<_> = fs::read_dir(source)?.collect::<Result<_, _>>()?;
+    for entry in children {
         let path = entry.path();
         let target = destination.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            fs::create_dir_all(&target)?;
+        if target.exists() {
             merge_into(&path, &target)?;
         } else {
-            fs::copy(&path, &target)?;
+            fs::rename(&path, &target)?;
         }
     }
     Ok(())
