@@ -1,5 +1,8 @@
 package net.opanel.forge_1_21_9;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.tree.CommandNode;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.status.ServerStatus;
 import net.minecraft.server.MinecraftServer;
@@ -179,6 +182,38 @@ public class ForgeServer extends BaseForgeServer implements OPanelServer, CodeOf
     @Override
     public OPanelWhitelist getWhitelist() {
         return new ForgeWhitelist(server.getPlayerList().getWhiteList());
+    }
+
+    @Override
+    public List<String> getCommands() {
+        List<String> commands = new ArrayList<>();
+        CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
+        for(CommandNode<CommandSourceStack> node : dispatcher.getRoot().getChildren()) {
+            commands.add(node.getName());
+        }
+        return commands;
+    }
+
+    @Override
+    public List<String> getCommandTabList(int argIndex, String command) {
+        if(argIndex == 1) return getCommands();
+
+        List<String> tabList = new ArrayList<>();
+        String[] args = command.split(" ");
+        CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
+        CommandNode<CommandSourceStack> currentNode = dispatcher.getRoot();
+        for(int i = 0; i <= args.length; i++) {
+            if(currentNode == null) break;
+            if(i + 1 == argIndex) {
+                for(CommandNode<CommandSourceStack> subNode : currentNode.getChildren()) {
+                    tabList.add(subNode.getName());
+                }
+                break;
+            }
+            if(i == args.length) break;
+            currentNode = currentNode.getChild(args[i]);
+        }
+        return tabList;
     }
 
     @Override

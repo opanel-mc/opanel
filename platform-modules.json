@@ -92,6 +92,9 @@
     ],
     "forge-26.3": [
       "forge-helper"
+    ],
+    "forge-26.4": [
+      "forge-helper"
     ]
   },
   "neoforge": {
