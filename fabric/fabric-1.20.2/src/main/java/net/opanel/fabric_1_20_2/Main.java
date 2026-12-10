@@ -6,13 +6,11 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
-import net.minecraft.network.message.MessageType;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.registry.RegistryKeys;
 import net.opanel.*;
 import net.opanel.fabric_1_20_2.command.OPanelCommand;
 import net.opanel.fabric_1_20_2.terminal.LogListenerManagerImpl;
-import net.opanel.fabric_helper.FabricChat;
+import net.opanel.fabric_helper.BaseFabricServer;
 import net.opanel.fabric_helper.config.ConfigManagerImpl;
 import org.apache.logging.log4j.LogManager;
 import org.slf4j.Logger;
@@ -29,7 +27,7 @@ public class Main implements DedicatedServerModInitializer {
 
     @Override
     public void onInitializeServer() {
-        ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> FabricChat.confirmBroadcast(message));
+        ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> BaseFabricServer.confirmBroadcast(message));
         FileOpsHelperBootstrap.initialize(Paths.get(""), OPanel.TMP_DIR_PATH);
 
         instance = new OPanel(new ConfigManagerImpl(), new LoggerImpl(LOGGER));
@@ -41,15 +39,6 @@ public class Main implements DedicatedServerModInitializer {
         ServerTickEvents.START_SERVER_TICK.register(this::onServerTick);
 
         new FabricListener();
-        ServerMessageEvents.CHAT_MESSAGE.register((message, player, type) -> {
-            var registry = player.getServer().getRegistryManager().get(RegistryKeys.MESSAGE_TYPE);
-            if(!registry.getKey(type.type()).filter(MessageType.CHAT::equals).isPresent()) return;
-            FabricChat.emit(
-                    player.getName().getString(),
-                    player.getUuid().toString(),
-                    message.getContent().getString()
-            );
-        });
 
         CommandRegistrationCallback.EVENT.register(new OPanelCommand(instance));
     }

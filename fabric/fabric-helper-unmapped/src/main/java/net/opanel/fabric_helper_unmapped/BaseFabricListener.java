@@ -1,8 +1,13 @@
 package net.opanel.fabric_helper_unmapped;
 
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import net.minecraft.network.chat.ChatType;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import net.opanel.common.OPanelPlayerPosition;
+import net.opanel.event.EventManager;
+import net.opanel.event.EventType;
+import net.opanel.event.OPanelPlayerChatEvent;
 import net.opanel.utils.PlayerPositionTracker;
 
 import java.util.UUID;
@@ -12,7 +17,16 @@ public abstract class BaseFabricListener {
     private String cachedSaveName;
 
     protected BaseFabricListener() {
-        FabricChat.register();
+        ServerMessageEvents.CHAT_MESSAGE.register((message, player, parameters) -> {
+            if(!parameters.chatType().is(ChatType.CHAT)) return;
+            EventManager.get().emit(EventType.PLAYER_CHAT, new OPanelPlayerChatEvent(
+                    player.getName().getString(),
+                    player.getStringUUID(),
+                    message.decoratedContent().getString(),
+                    System.currentTimeMillis()
+            ));
+        });
+        ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> BaseFabricServer.confirmBroadcast(message));
     }
 
     protected String getOverworldSaveName(MinecraftServer server) {

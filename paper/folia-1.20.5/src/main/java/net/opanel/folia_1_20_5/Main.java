@@ -5,7 +5,6 @@ import de.tr7zw.changeme.nbtapi.NBT;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.opanel.OPanel;
 import net.opanel.paper_helper.TaskRunner;
-import net.opanel.paper_helper.FoliaChat;
 import net.opanel.paper_helper.command.OPanelCommand;
 import net.opanel.paper_helper.config.ConfigManagerImpl;
 import net.opanel.common.Constants;
@@ -49,7 +48,6 @@ public class Main extends JavaPlugin implements Listener, TaskRunner {
 
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(new FoliaListener(this), this);
-        Bukkit.getPluginManager().registerEvents(new FoliaChat(), this);
 
         getCommand("opanel").setExecutor(new OPanelCommand(instance));
 
@@ -128,6 +126,11 @@ public class Main extends JavaPlugin implements Listener, TaskRunner {
                 Thread.currentThread().interrupt();
             }
         }
+    }
+
+    @Override
+    public void runTaskSync(Runnable task) {
+        Bukkit.getGlobalRegionScheduler().run(this, scheduledTask -> task.run());
     }
     
     public void runTaskLater(Runnable task, long delay) {

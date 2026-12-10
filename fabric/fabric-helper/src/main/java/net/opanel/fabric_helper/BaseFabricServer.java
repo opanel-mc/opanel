@@ -11,6 +11,7 @@ import net.fabricmc.loader.api.metadata.Person;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
+import net.minecraft.text.Text;
 import net.minecraft.util.WorldSavePath;
 import net.opanel.common.OPanelPlayer;
 import net.opanel.common.OPanelPlugin;
@@ -26,10 +27,28 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
 public abstract class BaseFabricServer implements OPanelServer {
+    private static final ThreadLocal<PendingBroadcast> pendingBroadcast = new ThreadLocal<>();
+
+    private static final class PendingBroadcast {
+        private final Text message;
+        private boolean allowed;
+
+        private PendingBroadcast(Text message) {
+            this.message = message;
+        }
+    }
+
+    public static void confirmBroadcast(Text message) {
+        PendingBroadcast broadcast = pendingBroadcast.get();
+        if(broadcast != null && broadcast.message == message) broadcast.allowed = true;
+    }
+
     protected final MinecraftServer server;
 
     public BaseFabricServer(MinecraftServer server) {
@@ -95,6 +114,29 @@ public abstract class BaseFabricServer implements OPanelServer {
         final Path playerDataFolder = server.getSavePath(WorldSavePath.PLAYERDATA);
         Files.deleteIfExists(playerDataFolder.resolve(uuid +".dat"));
         Files.deleteIfExists(playerDataFolder.resolve(uuid +".dat_old"));
+    }
+
+    protected void broadcastChat(Text message, Runnable send, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        server.execute(() -> {
+            if(!sessionActive.getAsBoolean()) {
+                completed.accept(false);
+                return;
+            }
+            PendingBroadcast broadcast = new PendingBroadcast(message);
+            PendingBroadcast previous = pendingBroadcast.get();
+            pendingBroadcast.set(broadcast);
+            boolean success = false;
+            try {
+                send.run();
+                success = broadcast.allowed;
+            } catch (RuntimeException e) {
+                success = false;
+            } finally {
+                if(previous == null) pendingBroadcast.remove();
+                else pendingBroadcast.set(previous);
+            }
+            completed.accept(success);
+        });
     }
 
     @Override

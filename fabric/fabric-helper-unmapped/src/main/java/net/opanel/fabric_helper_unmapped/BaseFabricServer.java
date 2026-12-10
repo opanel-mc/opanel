@@ -6,9 +6,10 @@ import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.fabricmc.loader.api.metadata.ModOrigin;
 import net.fabricmc.loader.api.metadata.Person;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import net.opanel.common.OPanelPlayer;
 import net.opanel.common.OPanelPlugin;
@@ -30,15 +31,26 @@ import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
 public abstract class BaseFabricServer implements OPanelServer {
+    private static final ThreadLocal<PendingBroadcast> pendingBroadcast = new ThreadLocal<>();
+
+    private static final class PendingBroadcast {
+        private final Component message;
+        private boolean allowed;
+
+        private PendingBroadcast(Component message) {
+            this.message = message;
+        }
+    }
+
+    public static void confirmBroadcast(Component message) {
+        PendingBroadcast broadcast = pendingBroadcast.get();
+        if(broadcast != null && broadcast.message == message) broadcast.allowed = true;
+    }
+
     protected final MinecraftServer server;
 
     public BaseFabricServer(MinecraftServer server) {
         this.server = server;
-    }
-
-    @Override
-    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
-        FabricChat.broadcast(server, text, sessionActive, completed);
     }
 
     @Override
@@ -107,6 +119,31 @@ public abstract class BaseFabricServer implements OPanelServer {
         Commands manager = server.getCommands();
         CommandSourceStack source = server.createCommandSourceStack();
         runTask(() -> manager.performPrefixedCommand(source, command));
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        server.execute(() -> {
+            if(!sessionActive.getAsBoolean()) {
+                completed.accept(false);
+                return;
+            }
+            Component message = Component.translatable("chat.type.announcement", "Server", text);
+            PendingBroadcast broadcast = new PendingBroadcast(message);
+            PendingBroadcast previous = pendingBroadcast.get();
+            pendingBroadcast.set(broadcast);
+            boolean success = false;
+            try {
+                server.getPlayerList().broadcastSystemMessage(message, false);
+                success = broadcast.allowed;
+            } catch (RuntimeException e) {
+                success = false;
+            } finally {
+                if(previous == null) pendingBroadcast.remove();
+                else pendingBroadcast.set(previous);
+            }
+            completed.accept(success);
+        });
     }
 
     @Override

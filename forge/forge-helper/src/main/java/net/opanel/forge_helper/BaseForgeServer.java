@@ -3,6 +3,7 @@ package net.opanel.forge_helper;
 import com.cozooo.dlc_fileops_helper.api.FileOpsHelperApi;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import net.opanel.common.OPanelPlayer;
@@ -26,11 +27,6 @@ public abstract class BaseForgeServer implements OPanelServer {
 
     public BaseForgeServer(MinecraftServer server) {
         this.server = server;
-    }
-
-    @Override
-    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
-        ForgeChat.broadcast(server, text, sessionActive, completed);
     }
 
     @Override
@@ -99,6 +95,28 @@ public abstract class BaseForgeServer implements OPanelServer {
         Commands manager = server.getCommands();
         CommandSourceStack source = server.createCommandSourceStack();
         manager.performPrefixedCommand(source, command);
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        try {
+            server.execute(() -> {
+                if(!sessionActive.getAsBoolean()) {
+                    completed.accept(false);
+                    return;
+                }
+                try {
+                    server.getPlayerList().broadcastSystemMessage(
+                            Component.translatable("chat.type.announcement", "Server", text), false);
+                } catch (RuntimeException ignored) {
+                    completed.accept(false);
+                    return;
+                }
+                completed.accept(true);
+            });
+        } catch (RuntimeException ignored) {
+            completed.accept(false);
+        }
     }
 
     @Override

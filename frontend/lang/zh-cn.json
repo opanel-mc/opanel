@@ -827,7 +827,6 @@
   "chat.send": "发送",
   "chat.error.send": "消息发送失败",
   "chat.capture-limited": "聊天插件处理的消息可能不会显示。",
-  "chat.capture-paused": "连接时检测到玩家消息采集已暂停。刷新页面可查看最新状态，仍可从面板发送消息。",
   "chat.sent-unsynced": "消息已在游戏内广播，未显示在面板中。",
   "chat.latest": "回到最新消息",
   "chat.unavailable": "此服务端暂不支持聊天",

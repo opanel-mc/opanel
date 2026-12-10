@@ -3,7 +3,6 @@ package net.opanel.paper_1_21_9;
 import com.cozooo.dlc_fileops_helper.FileOpsHelperBootstrap;
 import de.tr7zw.changeme.nbtapi.NBT;
 import net.opanel.OPanel;
-import net.opanel.paper_helper.PaperChat;
 import net.opanel.paper_helper.TaskRunner;
 import net.opanel.paper_helper.command.OPanelCommand;
 import net.opanel.paper_helper.config.ConfigManagerImpl;
@@ -49,7 +48,6 @@ public class Main extends JavaPlugin implements Listener, TaskRunner {
 
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(new PaperListener(this), this);
-        Bukkit.getPluginManager().registerEvents(new PaperChat(), this);
 
         getCommand("opanel").setExecutor(new OPanelCommand(instance));
 
@@ -130,5 +128,10 @@ public class Main extends JavaPlugin implements Listener, TaskRunner {
                 Thread.currentThread().interrupt();
             }
         }
+    }
+
+    @Override
+    public void runTaskSync(Runnable task) {
+        Bukkit.getScheduler().runTask(this, task);
     }
 }

@@ -14,7 +14,6 @@ import net.minecraft.world.GameRules;
 import net.opanel.common.*;
 import net.opanel.exception.MissingPlayerCacheException;
 import net.opanel.fabric_helper.BaseFabricServer;
-import net.opanel.fabric_helper.FabricChat;
 import net.opanel.fabric_helper.utils.FabricUtils;
 import net.opanel.utils.Utils;
 
@@ -192,7 +191,7 @@ public class FabricServer extends BaseFabricServer implements OPanelServer {
     @Override
     public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
         Text message = Text.translatable("chat.type.announcement", "Server", text);
-        FabricChat.broadcast(server, message, () -> server.getPlayerManager().broadcast(message, false), sessionActive, completed);
+        broadcastChat(message, () -> server.getPlayerManager().broadcast(message, false), sessionActive, completed);
     }
 
     @Override

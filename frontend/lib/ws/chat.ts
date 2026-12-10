@@ -9,7 +9,6 @@ export interface ChatMessage {
 }
 
 export interface ChatInit {
-  playerCapturePaused: boolean
   messageLimit: number
   messages: ChatMessage[]
 }

@@ -68,7 +68,6 @@ shadowJar {
 
 tasks.named('compileJava', JavaCompile) {
     source(project(":paper-helper").sourceSets.main.allSource)
-    source(project(":paper-helper").file("src/folia/java"))
 }
 
 tasks.named('processResources', ProcessResources) {

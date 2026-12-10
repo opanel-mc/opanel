@@ -23,16 +23,8 @@ import net.opanel.common.OPanelGameMode;
 import net.opanel.common.OPanelPlayerPosition;
 import net.opanel.event.*;
 import net.opanel.neoforge_helper.BaseNeoListener;
-import net.opanel.neoforge_helper.NeoChat;
 
 public class NeoListener extends BaseNeoListener {
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public void onPlayerChat(ServerChatEvent event) {
-        ServerPlayer player = event.getPlayer();
-        if(player == null || event.getMessage() == null) return;
-        NeoChat.emit(player.getName().getString(), player.getUUID().toString(), event.getMessage().getString());
-    }
-
     @SubscribeEvent
     public void onPlayerJoin(PlayerEvent.PlayerLoggedInEvent event) {
         ServerPlayer player = (ServerPlayer) event.getEntity();
@@ -72,6 +64,17 @@ public class NeoListener extends BaseNeoListener {
 
             EventManager.get().emit(EventType.PLAYER_MOVE, new OPanelPlayerMoveEvent(new NeoPlayer(player), position));
         }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onPlayerChat(ServerChatEvent event) {
+        ServerPlayer player = event.getPlayer();
+        EventManager.get().emit(EventType.PLAYER_CHAT, new OPanelPlayerChatEvent(
+                player.getName().getString(),
+                player.getUUID().toString(),
+                event.getMessage().getString(),
+                System.currentTimeMillis()
+        ));
     }
 
     @SubscribeEvent

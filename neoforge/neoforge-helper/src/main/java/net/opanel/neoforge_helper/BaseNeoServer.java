@@ -6,6 +6,7 @@ import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.status.ServerStatus;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,11 +39,6 @@ public abstract class BaseNeoServer implements OPanelServer {
 
     public BaseNeoServer(MinecraftServer server) {
         this.server = server;
-    }
-
-    @Override
-    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
-        NeoChat.broadcast(server, text, sessionActive, completed);
     }
 
     @Override
@@ -156,6 +152,28 @@ public abstract class BaseNeoServer implements OPanelServer {
         Commands manager = server.getCommands();
         CommandSourceStack source = server.createCommandSourceStack();
         manager.performPrefixedCommand(source, command);
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        try {
+            server.execute(() -> {
+                if(!sessionActive.getAsBoolean()) {
+                    completed.accept(false);
+                    return;
+                }
+                try {
+                    server.getPlayerList().broadcastSystemMessage(
+                            Component.translatable("chat.type.announcement", "Server", text), false);
+                } catch (RuntimeException ignored) {
+                    completed.accept(false);
+                    return;
+                }
+                completed.accept(true);
+            });
+        } catch (RuntimeException ignored) {
+            completed.accept(false);
+        }
     }
 
     @Override

@@ -55,10 +55,6 @@ public interface OPanelServer {
     OPanelWhitelist getWhitelist();
     void sendServerCommand(String command);
     void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed);
-
-    default boolean canCapturePlayerChat() {
-        return true;
-    }
     List<String> getCommands();
     List<String> getCommandTabList(int argIndex, String command);
     HashMap<String, Object> getGamerules(OPanelDimension dimension);

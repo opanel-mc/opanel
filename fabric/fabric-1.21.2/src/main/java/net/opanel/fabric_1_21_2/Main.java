@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
-import net.opanel.fabric_helper.FabricChat;
+import net.opanel.fabric_helper.BaseFabricServer;
 import net.opanel.*;
 import net.opanel.fabric_1_21_2.command.OPanelCommand;
 import net.opanel.fabric_1_21_2.terminal.LogListenerManagerImpl;
@@ -27,7 +27,7 @@ public class Main implements DedicatedServerModInitializer {
 
     @Override
     public void onInitializeServer() {
-        ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> FabricChat.confirmBroadcast(message));
+        ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> BaseFabricServer.confirmBroadcast(message));
         FileOpsHelperBootstrap.initialize(Paths.get(""), OPanel.TMP_DIR_PATH);
 
         instance = new OPanel(new ConfigManagerImpl(), new LoggerImpl(LOGGER));

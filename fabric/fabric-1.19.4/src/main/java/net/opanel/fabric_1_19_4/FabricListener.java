@@ -1,5 +1,9 @@
 package net.opanel.fabric_1_19_4;
 
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import net.minecraft.network.message.MessageType;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKeys;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -46,6 +50,17 @@ public class FabricListener extends BaseFabricListener {
 
                 EventManager.get().emit(EventType.PLAYER_MOVE, new OPanelPlayerMoveEvent(new FabricPlayer(player), position));
             }
+        });
+
+        ServerMessageEvents.CHAT_MESSAGE.register((message, player, type) -> {
+            Registry<MessageType> registry = player.getServer().getRegistryManager().get(RegistryKeys.MESSAGE_TYPE);
+            if(!registry.getKey(type.type()).filter(MessageType.CHAT::equals).isPresent()) return;
+            EventManager.get().emit(EventType.PLAYER_CHAT, new OPanelPlayerChatEvent(
+                    player.getName().getString(),
+                    player.getUuid().toString(),
+                    message.getContent().getString(),
+                    System.currentTimeMillis()
+            ));
         });
 
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> {

@@ -4,10 +4,12 @@ import io.javalin.websocket.WsCloseContext;
 import io.javalin.websocket.WsConfig;
 import io.javalin.websocket.WsContext;
 import net.opanel.OPanel;
+import net.opanel.config.OPanelConfiguration;
 import net.opanel.event.EventManager;
 import net.opanel.event.EventType;
 import net.opanel.event.OPanelPlayerChatEvent;
 import net.opanel.web.JwtManager;
+import net.opanel.web.WebServer;
 import org.eclipse.jetty.websocket.api.Session;
 
 import java.util.ArrayDeque;
@@ -31,7 +33,7 @@ public final class ChatEndpoint extends BaseEndpoint {
     private record SendRequest(long requestId, String text) {}
     private record SendResult(long requestId, String status) {}
     private record Client(String token, long lastSendNanos) {}
-    private record Init(boolean playerCapturePaused, int messageLimit, List<Message> messages) {}
+    private record Init(int messageLimit, List<Message> messages) {}
     private record Message(long id, long time, String name, String uuid, String text) {}
 
     private final AtomicBoolean publishOverflow = new AtomicBoolean();
@@ -61,7 +63,7 @@ public final class ChatEndpoint extends BaseEndpoint {
         }
         clients.put(ctx.session, new Client(ctx.cookie("token"), System.nanoTime() - SEND_INTERVAL_NANOS));
         subscribe(ctx.session, "send", SendRequest.class, this::sendChat);
-        sendMessage(ctx.session, new Packet<>("init", new Init(!server.canCapturePlayerChat(), MESSAGE_LIMIT, List.copyOf(recentMessages))));
+        sendMessage(ctx.session, new Packet<>("init", new Init(MESSAGE_LIMIT, List.copyOf(recentMessages))));
     }
 
     private void sendChat(WsContext ctx, SendRequest request) {
@@ -92,7 +94,7 @@ public final class ChatEndpoint extends BaseEndpoint {
         }
 
         String text = input.strip();
-        var webServer = plugin.getWebServer();
+        WebServer webServer = plugin.getWebServer();
         Object sessionToken = webServer.getSessionToken();
         server.broadcastChat(text, () -> !closed && webServer.isSessionActive(sessionToken)
                         && System.nanoTime() - receivedAt < SEND_MAX_AGE_NANOS && isAuthorized(token),
@@ -126,7 +128,7 @@ public final class ChatEndpoint extends BaseEndpoint {
     }
 
     private boolean isAuthorized(String token) {
-        var config = plugin.getConfig();
+        OPanelConfiguration config = plugin.getConfig();
         return token != null && JwtManager.verifyToken(token, config.accessKey, config.salt);
     }
 

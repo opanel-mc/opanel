@@ -827,7 +827,6 @@
   "chat.send": "Send",
   "chat.error.send": "Message could not be sent",
   "chat.capture-limited": "Messages handled by chat plugins may not appear here.",
-  "chat.capture-paused": "Player chat capture was paused when you connected. Refresh the page to check again. You can still send messages from the panel.",
   "chat.sent-unsynced": "Message delivered in-game. It was not shown in the panel.",
   "chat.latest": "Jump to latest",
   "chat.unavailable": "Chat is unavailable on this server",

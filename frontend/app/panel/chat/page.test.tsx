@@ -44,7 +44,7 @@ it("shows the server snapshot and replaces it on reconnect", () => {
     </VersionContext.Provider>
   );
   act(() => {
-    listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 2, messages: [message(1), message(2)] });
+    listeners.get("init")?.({ messageLimit: 2, messages: [message(1), message(2)] });
     listeners.get("message")?.(message(3));
   });
   expect(screen.queryByText("Message 1")).not.toBeInTheDocument();
@@ -53,7 +53,7 @@ it("shows the server snapshot and replaces it on reconnect", () => {
 
   act(() => listeners.get("disconnect")?.(undefined));
   fireEvent.click(screen.getByRole("button", { name: /chat\.reconnect|Reconnect|重新连接/ }));
-  act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [message(3), message(4)] }));
+  act(() => listeners.get("init")?.({ messageLimit: 3000, messages: [message(3), message(4)] }));
   expect(screen.queryByText("Message 1")).not.toBeInTheDocument();
   expect(screen.queryByText("Message 2")).not.toBeInTheDocument();
   expect(screen.getByText("Message 3")).toBeInTheDocument();
@@ -72,7 +72,7 @@ it("accepts the initial snapshot after offering reconnect", () => {
     const reconnect = /chat\.reconnect|Reconnect|重新连接/;
     expect(screen.getByRole("button", { name: reconnect })).toBeInTheDocument();
 
-    act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [message(1)] }));
+    act(() => listeners.get("init")?.({ messageLimit: 3000, messages: [message(1)] }));
     expect(screen.getByText("Message 1")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: reconnect })).not.toBeInTheDocument();
   } finally {
@@ -87,7 +87,7 @@ it("opens search from the toolbar and filters cached and arriving messages", () 
     </VersionContext.Provider>
   );
   act(() => listeners.get("init")?.({
-    playerCapturePaused: false, messageLimit: 3000,
+    messageLimit: 3000,
     messages: [{ ...message(1), name: "Alex" }, { ...message(2), text: "alex said hello" }, message(3)]
   }));
   const search = /chat\.search|Search chat messages|\u641c\u7d22\u804a\u5929\u6d88\u606f/;
@@ -127,7 +127,7 @@ it("clears the draft on in-game delivery even if panel sync fails", () => {
       <ChatPage/>
     </VersionContext.Provider>
   );
-  act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [] }));
+  act(() => listeners.get("init")?.({ messageLimit: 3000, messages: [] }));
   const input = screen.getByRole("textbox");
   fireEvent.change(input, { target: { value: "Hello" } });
   fireEvent.keyDown(input, { key: "Enter" });
@@ -146,7 +146,7 @@ it("unlocks a timed-out send and ignores its late confirmation", () => {
         <ChatPage/>
       </VersionContext.Provider>
     );
-    act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [] }));
+    act(() => listeners.get("init")?.({ messageLimit: 3000, messages: [] }));
     const input = screen.getByRole("textbox");
     send.mockClear();
     fireEvent.change(input, { target: { value: "First" } });
@@ -182,28 +182,13 @@ it("unlocks a timed-out send and ignores its late confirmation", () => {
   }
 });
 
-it("refreshes the Paper capture notice from the reconnect snapshot", () => {
-  render(
-    <VersionContext.Provider value={createMockVersionContext({ chat: true, serverType: "Paper" })}>
-      <ChatPage/>
-    </VersionContext.Provider>
-  );
-  const paused = /chat\.capture-paused|Player chat capture was paused when you connected|连接时检测到玩家消息采集已暂停/;
-  act(() => listeners.get("init")?.({ playerCapturePaused: true, messageLimit: 3000, messages: [] }));
-  expect(screen.getByText(paused)).toBeInTheDocument();
-  act(() => listeners.get("disconnect")?.(undefined));
-  fireEvent.click(screen.getByRole("button", { name: /chat\.reconnect|Reconnect|重新连接/ }));
-  act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [] }));
-  expect(screen.queryByText(paused)).not.toBeInTheDocument();
-});
-
 it("shows the connection state and keeps cached messages after a disconnect", () => {
   render(
     <VersionContext.Provider value={createMockVersionContext({ chat: true })}>
       <ChatPage/>
     </VersionContext.Provider>
   );
-  act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [message(1)] }));
+  act(() => listeners.get("init")?.({ messageLimit: 3000, messages: [message(1)] }));
   act(() => listeners.get("disconnect")?.(undefined));
   expect(screen.getByText("Message 1")).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent(/dashboard\.error|无法连接到服务器|Unable to connect/);
@@ -216,7 +201,7 @@ it("reports the connection state instead of an empty history after a disconnect"
     </VersionContext.Provider>
   );
   const empty = /chat\.empty|暂无聊天消息|No chat messages yet/;
-  act(() => listeners.get("init")?.({ playerCapturePaused: false, messageLimit: 3000, messages: [] }));
+  act(() => listeners.get("init")?.({ messageLimit: 3000, messages: [] }));
   expect(screen.getByText(empty)).toBeInTheDocument();
   act(() => listeners.get("disconnect")?.(undefined));
   expect(screen.queryByText(empty)).not.toBeInTheDocument();

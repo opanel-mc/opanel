@@ -17,7 +17,6 @@ import net.opanel.common.*;
 import net.opanel.exception.MissingPlayerCacheException;
 import net.opanel.common.features.CodeOfConductFeature;
 import net.opanel.fabric_helper.BaseFabricServer;
-import net.opanel.fabric_helper.FabricChat;
 import net.opanel.fabric_helper.utils.FabricUtils;
 
 import java.io.IOException;
@@ -37,12 +36,6 @@ public class FabricServer extends BaseFabricServer implements OPanelServer, Code
         super(server);
 
         chunkAccessor = new FabricChunkAccessor(server);
-    }
-
-    @Override
-    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
-        Text message = Text.translatable("chat.type.announcement", "Server", text);
-        FabricChat.broadcast(server, message, () -> server.getPlayerManager().broadcast(message, false), sessionActive, completed);
     }
 
     @Override
@@ -196,6 +189,12 @@ public class FabricServer extends BaseFabricServer implements OPanelServer, Code
         CommandManager manager = server.getCommandManager();
         ServerCommandSource source = server.getCommandSource();
         runTask(() -> manager.parseAndExecute(source, command));
+    }
+
+    @Override
+    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+        Text message = Text.translatable("chat.type.announcement", "Server", text);
+        broadcastChat(message, () -> server.getPlayerManager().broadcast(message, false), sessionActive, completed);
     }
 
     @Override

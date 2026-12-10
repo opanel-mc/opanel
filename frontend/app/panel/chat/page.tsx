@@ -62,7 +62,6 @@ export default function ChatPage() {
   const [showSearch, setShowSearch] = useState(false);
   const [query, setQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
-  const [capturePaused, setCapturePaused] = useState(false);
   const [sentUnsynced, setSentUnsynced] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -118,7 +117,6 @@ export default function ChatPage() {
       messageLimit = init.messageLimit;
       setMessages(init.messages);
       setHasSnapshot(true);
-      setCapturePaused(init.playerCapturePaused);
       setStatus("connected");
     });
     ws.subscribe("message", (message: ChatMessage) => {
@@ -245,7 +243,6 @@ export default function ChatPage() {
                   setSearchCaseSensitive={setCaseSensitive}/>
               </div>
             )}
-            {status === "connected" && capturePaused && <p role="status" className="border-b px-4 py-2 text-sm text-muted-foreground">{$("chat.capture-paused")}</p>}
             <div className="relative flex min-h-0 flex-1 flex-col">
               <div
                 ref={viewport}

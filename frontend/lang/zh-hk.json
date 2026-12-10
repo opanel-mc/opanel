@@ -827,7 +827,6 @@
   "chat.send": "傳送",
   "chat.error.send": "訊息傳送失敗",
   "chat.capture-limited": "聊天插件處理的訊息可能不會顯示。",
-  "chat.capture-paused": "連線時偵測到玩家訊息擷取已暫停。重新整理頁面可查看最新狀態，仍可從面板傳送訊息。",
   "chat.sent-unsynced": "訊息已在遊戲內廣播，未在面板顯示。",
   "chat.latest": "返回最新訊息",
   "chat.unavailable": "此伺服器暫不支援聊天",

@@ -22,7 +22,6 @@ import net.opanel.common.OPanelGameMode;
 import net.opanel.common.OPanelPlayerPosition;
 import net.opanel.event.*;
 import net.opanel.forge_helper.BaseForgeListener;
-import net.opanel.forge_helper.ForgeChat;
 
 import java.lang.invoke.MethodHandles;
 
@@ -38,13 +37,6 @@ public class ForgeListener extends BaseForgeListener {
     @SubscribeEvent
     public void onServerStart(ServerStartedEvent event) {
         server = event.getServer();
-    }
-
-    @SubscribeEvent(priority = Priority.LOWEST)
-    public void onPlayerChat(ServerChatEvent event) {
-        ServerPlayer player = event.getPlayer();
-        if(player == null || event.getMessage() == null) return;
-        ForgeChat.emit(player.getName().getString(), player.getUUID().toString(), event.getMessage().getString());
     }
 
     @SubscribeEvent
@@ -92,6 +84,17 @@ public class ForgeListener extends BaseForgeListener {
 
             EventManager.get().emit(EventType.PLAYER_MOVE, new OPanelPlayerMoveEvent(new ForgePlayer(player, server), position));
         }
+    }
+
+    @SubscribeEvent(priority = Priority.LOWEST)
+    public void onPlayerChat(ServerChatEvent event) {
+        ServerPlayer player = event.getPlayer();
+        EventManager.get().emit(EventType.PLAYER_CHAT, new OPanelPlayerChatEvent(
+                player.getName().getString(),
+                player.getUUID().toString(),
+                event.getMessage().getString(),
+                System.currentTimeMillis()
+        ));
     }
 
     @SubscribeEvent
