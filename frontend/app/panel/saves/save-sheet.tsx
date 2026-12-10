@@ -31,6 +31,7 @@ import { base64ToString, stringToBase64 } from "@/lib/utils";
 import { $ } from "@/lib/i18n";
 import { Switch } from "@/components/ui/switch";
 import { useTrigger } from "@/hooks/use-trigger";
+import { serverType } from "@/lib/global";
 
 const formSchema = z.object({
   displayName: z.string().nonempty($("saves.edit.form.name.empty")),
@@ -64,7 +65,13 @@ export function SaveSheet({
   const handleSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       values.displayName = stringToBase64(values.displayName); // Use base64 to avoid encoding issue
-      await sendPostRequest(`/api/saves/${save.name}`, values);
+      const nameOnly = serverType === "Pumpkin"
+        && values.displayName !== save.displayName
+        && values.defaultGameMode === save.defaultGameMode
+        && values.difficulty === save.difficulty
+        && values.isDifficultyLocked === save.isDifficultyLocked
+        && values.isHardcore === save.isHardcore;
+      await sendPostRequest(`/api/saves/${save.name}`, nameOnly ? { ...values, nameOnly } : values);
       emitter.emit("refresh-data");
     } catch (e: any) {
       toastError(e, $("saves.edit.error"), [

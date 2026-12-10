@@ -81,6 +81,8 @@ struct SaveEditRequest {
     difficulty: String,
     is_difficulty_locked: bool,
     is_hardcore: bool,
+    #[serde(default)]
+    name_only: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -285,7 +287,7 @@ pub(super) async fn edit_save(
         request.is_hardcore,
     );
 
-    match save.apply_edit(edit).await {
+    match save.apply_edit(edit, request.name_only).await {
         Ok(()) => ApiResponse::ok(EmptyPayload {}).into_response(),
         Err(error) => save_error("failed to edit save", error),
     }
