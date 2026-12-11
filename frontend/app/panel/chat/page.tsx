@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { ArrowDownToLine, ArrowUp, BrushCleaning, History, MessageSquareMore } from "lucide-react";
 import { v7 as uuidv7 } from "uuid";
 import { SubPage } from "../sub-page";
+import { Alert } from "@/components/alert";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -204,15 +205,20 @@ function ChatView() {
               <History />
             </Button>
           </SearchDialog>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="cursor-pointer"
-            title={$("chat.clear")}
-            aria-label={$("chat.clear")}
-            onClick={() => handleClear()}>
-            <BrushCleaning />
-          </Button>
+          <Alert
+            title={$("chat.clear.alert.title")}
+            description={$("chat.clear.alert.description")}
+            onAction={() => handleClear()}
+            asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="cursor-pointer"
+              title={$("chat.clear")}
+              aria-label={$("chat.clear")}>
+              <BrushCleaning />
+            </Button>
+          </Alert>
           <Button
             size="icon"
             className="cursor-pointer"

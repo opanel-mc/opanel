@@ -479,6 +479,8 @@
   "chat.input.placeholder": "向聊天發送訊息...",
   "chat.send": "傳送",
   "chat.clear": "清空聊天",
+  "chat.clear.alert.title": "確定要清空所有聊天記錄嗎？",
+  "chat.clear.alert.description": "此操作會清空伺服器記憶體中快取的聊天記錄，所有線上面板的聊天頁面也會同步清空，且無法恢復。",
   "chat.history": "歷史記錄",
   "chat.search.title": "聊天歷史記錄",
   "chat.search.placeholder": "搜尋聊天記錄...",

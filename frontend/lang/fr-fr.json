@@ -479,6 +479,8 @@
   "chat.input.placeholder": "Envoyer un message dans le chat...",
   "chat.send": "Envoyer",
   "chat.clear": "Effacer le chat",
+  "chat.clear.alert.title": "Voulez-vous vraiment effacer tous les messages du chat ?",
+  "chat.clear.alert.description": "Cette action effacera de façon irréversible tous les messages en mémoire du serveur sur tous les panneaux connectés.",
   "chat.history": "Historique",
   "chat.search.title": "Historique du chat",
   "chat.search.placeholder": "Rechercher dans le chat...",

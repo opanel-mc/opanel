@@ -101,6 +101,9 @@ it("clears messages when clicking clear and receiving clear packet", () => {
 
   send.mockClear();
   fireEvent.click(screen.getByRole("button", { name: /chat\.clear|清空聊天|Clear chat/ }));
+  expect(send).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: /dialog\.confirm|确定|Confirm/ }));
   expect(send).toHaveBeenLastCalledWith("clear", null);
 
   act(() => listeners.get("clear")?.(null));

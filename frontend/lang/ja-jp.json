@@ -479,6 +479,8 @@
   "chat.input.placeholder": "チャットにメッセージを送信...",
   "chat.send": "送信",
   "chat.clear": "チャットをクリア",
+  "chat.clear.alert.title": "すべてのチャット履歴をクリアしますか？",
+  "chat.clear.alert.description": "サーバーメモリに保持されているチャット履歴がすべて消去され、接続中のすべてのパネルにも同期されます。この操作は元に戻せません。",
   "chat.history": "履歴",
   "chat.search.title": "チャット履歴",
   "chat.search.placeholder": "チャット履歴を検索...",

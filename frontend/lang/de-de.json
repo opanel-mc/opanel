@@ -479,6 +479,8 @@
   "chat.input.placeholder": "Nachricht an den Chat senden...",
   "chat.send": "Senden",
   "chat.clear": "Chat leeren",
+  "chat.clear.alert.title": "Möchtest du wirklich alle Chatnachrichten löschen?",
+  "chat.clear.alert.description": "Dadurch werden alle im Serverspeicher zwischengespeicherten Chatnachrichten für alle verbundenen Panels unwiderruflich gelöscht.",
   "chat.history": "Verlauf",
   "chat.search.title": "Chatverlauf",
   "chat.search.placeholder": "Chatverlauf durchsuchen...",

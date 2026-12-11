@@ -479,6 +479,8 @@
   "chat.input.placeholder": "채팅에 메시지 보내기...",
   "chat.send": "보내기",
   "chat.clear": "채팅 비우기",
+  "chat.clear.alert.title": "모든 채팅 기록을 비우시겠습니까?",
+  "chat.clear.alert.description": "서버 메모리에 캐시된 채팅 기록이 모두 삭제되며 연결된 모든 패널에도 동기화됩니다. 이 작업은 되돌릴 수 없습니다.",
   "chat.history": "기록",
   "chat.search.title": "채팅 기록",
   "chat.search.placeholder": "채팅 기록 검색...",

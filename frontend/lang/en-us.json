@@ -479,6 +479,8 @@
   "chat.input.placeholder": "Send message to chat...",
   "chat.send": "Send",
   "chat.clear": "Clear chat",
+  "chat.clear.alert.title": "Are you sure you want to clear all chat messages?",
+  "chat.clear.alert.description": "This will clear all cached chat messages in server memory across all connected panels and cannot be undone.",
   "chat.history": "History",
   "chat.search.title": "Chat history",
   "chat.search.placeholder": "Search chat history...",
