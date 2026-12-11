@@ -1,16 +1,11 @@
 import { WebSocketClient } from ".";
 
 export interface ChatMessage {
-  id: number
+  id?: string
   time: number
   name: string
   uuid?: string
   text: string
-}
-
-export interface ChatInit {
-  messageLimit: number
-  messages: ChatMessage[]
 }
 
 export class ChatClient extends WebSocketClient<"init" | "message" | "send"> {

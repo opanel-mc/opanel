@@ -3,6 +3,7 @@
 import { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Search, Send } from "lucide-react";
+import { v7 as uuidv7 } from "uuid";
 import { MessageSearch } from "@/components/message-search";
 import { matchesSearch } from "@/lib/message-search";
 import { PlayerAvatar } from "@/components/player-avatar";
@@ -14,10 +15,11 @@ import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { getSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
-import { ChatClient, type ChatInit, type ChatMessage } from "@/lib/ws/chat";
+import { ChatClient, type ChatMessage } from "@/lib/ws/chat";
 import { SubPage } from "../sub-page";
 
 const CONNECT_TIMEOUT_MS = 10_000;
+const MAX_CHAT_MESSAGES = 3000;
 
 const chatTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
@@ -72,7 +74,7 @@ export default function ChatPage() {
       return;
     }
     let active = true;
-    let messageLimit = 0;
+    let initialized = false;
     const disconnect = (unauthorized = false) => {
       if(!active) return;
       window.clearTimeout(connectTimer);
@@ -85,20 +87,20 @@ export default function ChatPage() {
       setStatus("slow");
     }, CONNECT_TIMEOUT_MS);
     client.current = ws;
-    ws.subscribe("init", (init: ChatInit) => {
+    ws.subscribe("init", (initialMessages: ChatMessage[]) => {
       if(!active) return;
       window.clearTimeout(connectTimer);
       emitter.emit("loading-done");
       followLatest.current = true;
       setAwayFromBottom(false);
-      messageLimit = init.messageLimit;
-      setMessages(init.messages);
+      initialized = true;
+      setMessages(initialMessages.slice(-MAX_CHAT_MESSAGES).map((message) => ({ ...message, id: uuidv7() })));
       setHasSnapshot(true);
       setStatus("connected");
     });
     ws.subscribe("message", (message: ChatMessage) => {
-      if(!active || !messageLimit) return;
-      setMessages((current) => [...current, message].slice(-messageLimit));
+      if(!active || !initialized) return;
+      setMessages((current) => [...current, { ...message, id: uuidv7() }].slice(-MAX_CHAT_MESSAGES));
     });
     return () => {
       active = false;
