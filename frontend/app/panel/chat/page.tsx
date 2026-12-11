@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Search, Send } from "lucide-react";
 import { MessageSearch } from "@/components/message-search";
@@ -14,17 +14,10 @@ import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { getSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
-import { ChatClient, type ChatInit, type ChatMessage, type ChatSendResult } from "@/lib/ws/chat";
+import { ChatClient, type ChatInit, type ChatMessage } from "@/lib/ws/chat";
 import { SubPage } from "../sub-page";
 
-const SEND_TIMEOUT_MS = 10_000;
-
-const sendErrorKeys = {
-  invalid: "chat.error.invalid",
-  rate: "chat.error.rate",
-  failed: "chat.error.send",
-  unknown: "chat.error.send-unknown"
-} as const;
+const CONNECT_TIMEOUT_MS = 10_000;
 
 const chatTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
@@ -60,31 +53,18 @@ export default function ChatPage() {
   const [showSearch, setShowSearch] = useState(false);
   const [query, setQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
-  const [sentUnsynced, setSentUnsynced] = useState(false);
   const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<keyof typeof sendErrorKeys | null>(null);
+  const [invalid, setInvalid] = useState(false);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
   const searchField = useRef<HTMLInputElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
-  const sendRequestId = useRef(0);
-  const pendingSend = useRef<{ id: number, timer: number } | null>(null);
   const client = useRef<ChatClient>(null);
 
   const reconnect = () => {
     setStatus("connecting");
     setAttempt((value) => value + 1);
   };
-
-  const finishSend = useCallback((id?: number) => {
-    const pending = pendingSend.current;
-    if(!pending || (id !== undefined && pending.id !== id)) return false;
-    window.clearTimeout(pending.timer);
-    pendingSend.current = null;
-    setSending(false);
-    return true;
-  }, []);
 
   useEffect(() => {
     if(!supported) {
@@ -98,13 +78,12 @@ export default function ChatPage() {
       window.clearTimeout(connectTimer);
       emitter.emit("loading-done");
       setStatus(unauthorized ? "unauthorized" : "disconnected");
-      if(finishSend()) setError("unknown");
     };
     const ws = new ChatClient(disconnect);
     const connectTimer = window.setTimeout(() => {
       emitter.emit("loading-done");
       setStatus("slow");
-    }, SEND_TIMEOUT_MS);
+    }, CONNECT_TIMEOUT_MS);
     client.current = ws;
     ws.subscribe("init", (init: ChatInit) => {
       if(!active) return;
@@ -121,23 +100,13 @@ export default function ChatPage() {
       if(!active || !messageLimit) return;
       setMessages((current) => [...current, message].slice(-messageLimit));
     });
-    ws.subscribe("send-result", (result: ChatSendResult) => {
-      if(!active || !finishSend(result.requestId)) return;
-      if(result.status === "sent" || result.status === "unsynced") {
-        setText("");
-        setSentUnsynced(result.status === "unsynced");
-      } else {
-        setError(result.status);
-      }
-    });
     return () => {
       active = false;
       window.clearTimeout(connectTimer);
-      finishSend();
       client.current = null;
       ws.close();
     };
-  }, [supported, attempt, versionLoaded, finishSend]);
+  }, [supported, attempt, versionLoaded]);
 
   const visibleMessages = useMemo(() => {
     if(!query) return messages;
@@ -171,24 +140,16 @@ export default function ChatPage() {
   }, [visibleMessages, status, showSearch]);
 
   const send = () => {
-    if(status !== "connected" || pendingSend.current || !client.current?.isOpen() || !text.trim()) return;
-    if([...text].length > 256) {
-      setError("invalid");
+    if(status !== "connected" || !client.current?.isOpen()) return;
+    const trimmed = text.trim();
+    if(!trimmed) return;
+    if([...trimmed].length > 256) {
+      setInvalid(true);
       return;
     }
-    setError(null);
-    setSentUnsynced(false);
-    const id = ++sendRequestId.current;
-    const timer = window.setTimeout(() => {
-      if(finishSend(id)) setError("unknown");
-    }, SEND_TIMEOUT_MS);
-    pendingSend.current = { id, timer };
-    setSending(true);
-    try {
-      client.current.send("send", { requestId: id, text });
-    } catch {
-      if(finishSend(id)) setError("failed");
-    }
+    setInvalid(false);
+    client.current.send("send", trimmed);
+    setText("");
   };
 
   return (
@@ -268,18 +229,19 @@ export default function ChatPage() {
                   aria-label={$("chat.placeholder")}
                   placeholder={$("chat.placeholder")}
                   value={text}
-                  readOnly={sending}
-                  onChange={(event) => setText(event.target.value)}
+                  onChange={(event) => {
+                    setText(event.target.value);
+                    if(invalid) setInvalid(false);
+                  }}
                   onKeyDown={(event) => {
                     if(event.key === "Enter" && !event.nativeEvent.isComposing) send();
                   }}/>
-                <Button disabled={status !== "connected" || sending || !text.trim()} onClick={send}>
+                <Button disabled={status !== "connected" || !text.trim()} onClick={send}>
                   <Send />
                   {$("chat.send")}
                 </Button>
               </div>
-              {error && <p role="alert" className="mt-2 text-sm text-destructive">{$(sendErrorKeys[error])}</p>}
-              {sentUnsynced && <p role="status" className="mt-2 text-sm text-muted-foreground">{$("chat.sent-unsynced")}</p>}
+              {invalid && <p role="alert" className="mt-2 text-sm text-destructive">{$("chat.error.invalid")}</p>}
             </div>
           </section>
         )}

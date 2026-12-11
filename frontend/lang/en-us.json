@@ -825,11 +825,7 @@
   "chat.search-empty": "No matching messages",
   "chat.placeholder": "Broadcast a message…",
   "chat.send": "Send",
-  "chat.error.send": "Message could not be sent",
-  "chat.sent-unsynced": "Message delivered in-game. It was not shown in the panel.",
   "chat.latest": "Jump to latest",
   "chat.unavailable": "Chat is unavailable on this server",
-  "chat.error.send-unknown": "Delivery could not be confirmed. Check in-game before sending again.",
-  "chat.error.invalid": "Enter a single line of 1 to 256 characters",
-  "chat.error.rate": "Sending too quickly. Try again shortly."
+  "chat.error.invalid": "Enter a single line of 1 to 256 characters"
 }

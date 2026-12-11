@@ -121,7 +121,7 @@ it("opens search from the toolbar and filters cached and arriving messages", () 
   expect(screen.getByText("Message 3")).toBeInTheDocument();
 });
 
-it("clears the draft on in-game delivery even if panel sync fails", () => {
+it("sends trimmed messages directly and clears the draft", () => {
   render(
     <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
       <ChatPage/>
@@ -129,57 +129,29 @@ it("clears the draft on in-game delivery even if panel sync fails", () => {
   );
   act(() => listeners.get("init")?.({ messageLimit: 3000, messages: [] }));
   const input = screen.getByRole("textbox");
-  fireEvent.change(input, { target: { value: "Hello" } });
+  send.mockClear();
+  fireEvent.change(input, { target: { value: "  Hello  " } });
   fireEvent.keyDown(input, { key: "Enter" });
-  expect(send).toHaveBeenLastCalledWith("send", { requestId: 1, text: "Hello" });
-  act(() => listeners.get("send-result")?.({ requestId: 1, status: "unsynced" }));
+  expect(send).toHaveBeenLastCalledWith("send", "Hello");
   expect(input).toHaveValue("");
-  expect(screen.getByText(/chat\.sent-unsynced|消息已在游戏内广播/)).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-it("unlocks a timed-out send and ignores its late confirmation", () => {
-  vi.useFakeTimers();
-  try {
-    render(
-      <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
-        <ChatPage/>
-      </VersionContext.Provider>
-    );
-    act(() => listeners.get("init")?.({ messageLimit: 3000, messages: [] }));
-    const input = screen.getByRole("textbox");
-    send.mockClear();
-    fireEvent.change(input, { target: { value: "First" } });
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(input).toHaveAttribute("readonly");
-
-    act(() => vi.advanceTimersByTime(10_000));
-    expect(input).not.toHaveAttribute("readonly");
-    expect(input).toHaveValue("First");
-    expect(screen.getByRole("alert")).toHaveTextContent(/chat\.error\.send-unknown|无法确认消息是否已发送|Delivery could not be confirmed/);
-    expect(send).toHaveBeenCalledTimes(1);
-
-    fireEvent.change(input, { target: { value: "Second" } });
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(send).toHaveBeenLastCalledWith("send", { requestId: 2, text: "Second" });
-    act(() => listeners.get("send-result")?.({ requestId: 1, status: "sent" }));
-    expect(input).toHaveAttribute("readonly");
-    expect(input).toHaveValue("Second");
-
-    act(() => listeners.get("send-result")?.({ requestId: 2, status: "failed" }));
-    expect(input).not.toHaveAttribute("readonly");
-    expect(input).toHaveValue("Second");
-
-    fireEvent.keyDown(input, { key: "Enter" });
-    act(() => listeners.get("disconnect")?.(undefined));
-    act(() => vi.advanceTimersByTime(10_000));
-    expect(input).not.toHaveAttribute("readonly");
-    expect(input).toHaveValue("Second");
-    expect(screen.getByRole("alert")).toHaveTextContent(/chat\.error\.send-unknown|无法确认消息是否已发送|Delivery could not be confirmed/);
-    expect(send).toHaveBeenCalledTimes(3);
-  } finally {
-    vi.useRealTimers();
-  }
+it("rejects messages longer than 256 characters and preserves the draft", () => {
+  render(
+    <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
+      <ChatPage/>
+    </VersionContext.Provider>
+  );
+  act(() => listeners.get("init")?.({ messageLimit: 3000, messages: [] }));
+  const input = screen.getByRole("textbox");
+  send.mockClear();
+  const longText = "a".repeat(257);
+  fireEvent.change(input, { target: { value: longText } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(send).not.toHaveBeenCalled();
+  expect(input).toHaveValue(longText);
+  expect(screen.getByRole("alert")).toHaveTextContent(/chat\.error\.invalid|请输入 1 至 256|Enter a single line/);
 });
 
 it("shows the connection state and keeps cached messages after a disconnect", () => {

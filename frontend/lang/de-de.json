@@ -825,11 +825,7 @@
   "chat.search-empty": "Keine passenden Nachrichten",
   "chat.placeholder": "Nachricht an alle senden…",
   "chat.send": "Senden",
-  "chat.error.send": "Nachricht konnte nicht gesendet werden",
-  "chat.sent-unsynced": "Die Nachricht wurde im Spiel gesendet. Sie wurde im Panel nicht angezeigt.",
   "chat.latest": "Zur neuesten Nachricht",
   "chat.unavailable": "Chat ist auf diesem Server nicht verfügbar",
-  "chat.error.send-unknown": "Die Zustellung konnte nicht bestätigt werden. Prüfe das im Spiel, bevor du die Nachricht erneut sendest.",
-  "chat.error.invalid": "Eine Zeile mit 1 bis 256 Zeichen eingeben",
-  "chat.error.rate": "Zu schnell gesendet. Versuche es gleich erneut."
+  "chat.error.invalid": "Eine Zeile mit 1 bis 256 Zeichen eingeben"
 }

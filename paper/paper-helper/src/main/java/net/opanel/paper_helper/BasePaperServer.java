@@ -23,8 +23,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 @SuppressWarnings("deprecation")
@@ -128,27 +126,15 @@ public abstract class BasePaperServer implements OPanelServer, PaperRealtimeMotd
     }
 
     @Override
-    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
-        try {
-            runner.runTaskSync(() -> {
-                boolean success = false;
-                try {
-                    if(plugin.isEnabled() && sessionActive.getAsBoolean()) {
-                        Component message = Component.translatable("chat.type.announcement", Component.text("Server"), Component.text(text));
-                        Bukkit.getConsoleSender().sendMessage(message);
-                        for(Audience player : Bukkit.getOnlinePlayers()) {
-                            player.sendMessage(message);
-                        }
-                        success = true;
-                    }
-                } catch (RuntimeException e) {
-                    plugin.getLogger().warning("Chat broadcast failed.");
-                }
-                completed.accept(success);
-            });
-        } catch (RuntimeException e) {
-            completed.accept(false);
-        }
+    public void broadcastChat(String text) {
+        runner.runTaskSync(() -> {
+            if(!plugin.isEnabled()) return;
+            Component message = Component.translatable("chat.type.announcement", Component.text("Server"), Component.text(text));
+            Bukkit.getConsoleSender().sendMessage(message);
+            for(Audience player : Bukkit.getOnlinePlayers()) {
+                player.sendMessage(message);
+            }
+        });
     }
 
     @Override

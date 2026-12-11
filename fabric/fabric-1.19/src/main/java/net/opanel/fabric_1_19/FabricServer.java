@@ -23,8 +23,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 public class FabricServer extends BaseFabricServer implements OPanelServer {
@@ -174,9 +172,9 @@ public class FabricServer extends BaseFabricServer implements OPanelServer {
     }
 
     @Override
-    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
+    public void broadcastChat(String text) {
         Text message = Text.translatable("chat.type.announcement", "Server", text);
-        broadcastChat(message, () -> server.getPlayerManager().broadcast(message, MessageType.SYSTEM), sessionActive, completed);
+        server.execute(() -> server.getPlayerManager().broadcast(message, MessageType.SYSTEM));
     }
 
     @Override

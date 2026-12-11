@@ -13,12 +13,7 @@ export interface ChatInit {
   messages: ChatMessage[]
 }
 
-export interface ChatSendResult {
-  requestId: number
-  status: "sent" | "unsynced" | "invalid" | "rate" | "failed"
-}
-
-export class ChatClient extends WebSocketClient<"init" | "message" | "send" | "send-result"> {
+export class ChatClient extends WebSocketClient<"init" | "message" | "send"> {
   constructor(private readonly disconnected: (unauthorized?: boolean) => void) {
     super("/socket/chat", false);
   }

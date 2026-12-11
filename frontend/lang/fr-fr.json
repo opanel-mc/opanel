@@ -825,11 +825,7 @@
   "chat.search-empty": "Aucun message correspondant",
   "chat.placeholder": "Diffuser un message…",
   "chat.send": "Envoyer",
-  "chat.error.send": "Échec de l’envoi",
-  "chat.sent-unsynced": "Message envoyé en jeu. Le message ne s’affiche pas dans le panneau.",
   "chat.latest": "Aller au dernier message",
   "chat.unavailable": "Le chat est indisponible sur ce serveur",
-  "chat.error.send-unknown": "L’envoi n’a pas pu être confirmé. Vérifiez en jeu avant de renvoyer le message.",
-  "chat.error.invalid": "Saisissez une ligne de 1 à 256 caractères",
-  "chat.error.rate": "Envoi trop rapide. Réessayez dans un instant."
+  "chat.error.invalid": "Saisissez une ligne de 1 à 256 caractères"
 }

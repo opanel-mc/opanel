@@ -25,28 +25,10 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
 public abstract class BaseFabricServer implements OPanelServer {
-    private static final ThreadLocal<PendingBroadcast> pendingBroadcast = new ThreadLocal<>();
-
-    private static final class PendingBroadcast {
-        private final Component message;
-        private boolean allowed;
-
-        private PendingBroadcast(Component message) {
-            this.message = message;
-        }
-    }
-
-    public static void confirmBroadcast(Component message) {
-        PendingBroadcast broadcast = pendingBroadcast.get();
-        if(broadcast != null && broadcast.message == message) broadcast.allowed = true;
-    }
-
     protected final MinecraftServer server;
 
     public BaseFabricServer(MinecraftServer server) {
@@ -122,28 +104,10 @@ public abstract class BaseFabricServer implements OPanelServer {
     }
 
     @Override
-    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
-        server.execute(() -> {
-            if(!sessionActive.getAsBoolean()) {
-                completed.accept(false);
-                return;
-            }
-            Component message = Component.translatable("chat.type.announcement", "Server", text);
-            PendingBroadcast broadcast = new PendingBroadcast(message);
-            PendingBroadcast previous = pendingBroadcast.get();
-            pendingBroadcast.set(broadcast);
-            boolean success = false;
-            try {
-                server.getPlayerList().broadcastSystemMessage(message, false);
-                success = broadcast.allowed;
-            } catch (RuntimeException e) {
-                success = false;
-            } finally {
-                if(previous == null) pendingBroadcast.remove();
-                else pendingBroadcast.set(previous);
-            }
-            completed.accept(success);
-        });
+    public void broadcastChat(String text) {
+        server.execute(() -> server.getPlayerList().broadcastSystemMessage(
+                Component.translatable("chat.type.announcement", "Server", text), false
+        ));
     }
 
     @Override

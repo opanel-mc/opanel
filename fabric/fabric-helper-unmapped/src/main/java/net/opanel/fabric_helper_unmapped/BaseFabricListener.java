@@ -26,7 +26,6 @@ public abstract class BaseFabricListener {
                     System.currentTimeMillis()
             ));
         });
-        ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> BaseFabricServer.confirmBroadcast(message));
     }
 
     protected String getOverworldSaveName(MinecraftServer server) {

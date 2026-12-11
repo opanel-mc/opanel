@@ -1,16 +1,13 @@
 package net.opanel.endpoint;
 
-import io.javalin.websocket.WsCloseContext;
 import io.javalin.websocket.WsConfig;
 import io.javalin.websocket.WsContext;
 import net.opanel.OPanel;
 import net.opanel.event.EventManager;
 import net.opanel.event.EventType;
 import net.opanel.event.OPanelPlayerChatEvent;
-import org.eclipse.jetty.websocket.api.Session;
 
 import java.util.ArrayDeque;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -20,123 +17,110 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-public final class ChatEndpoint extends BaseEndpoint {
+public class ChatEndpoint extends BaseEndpoint {
     private static final int MESSAGE_LIMIT = 3000;
     private static final int TEXT_LIMIT = 256;
     private static final int PUBLISH_QUEUE_LIMIT = 3000;
-    private static final long SEND_INTERVAL_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
-    private static final long SEND_MAX_AGE_NANOS = TimeUnit.SECONDS.toNanos(8);
 
-    private record SendRequest(long requestId, String text) {}
-    private record SendResult(long requestId, String status) {}
-    private record Init(int messageLimit, List<Message> messages) {}
-    private record Message(long id, long time, String name, String uuid, String text) {}
+    private static class ChatPacket<D> extends Packet<D> {
+        public static final String INIT = "init";
+        public static final String MESSAGE = "message";
+        public static final String SEND = "send";
 
+        public ChatPacket(String type, D data) {
+            super(type, data);
+        }
+    }
+
+    private record ChatMessage(long id, long time, String name, String uuid, String text) {}
+
+    private final Object messagesLock = new Object();
     private final AtomicBoolean publishOverflow = new AtomicBoolean();
-    private final ArrayDeque<Message> recentMessages = new ArrayDeque<>();
-    private final Map<Session, Long> lastSendNanos = new HashMap<>();
-    private final Consumer<OPanelPlayerChatEvent> listener;
+    private final ArrayDeque<ChatMessage> recentMessages = new ArrayDeque<>();
+    private final Consumer<OPanelPlayerChatEvent> chatListener;
     private final ThreadPoolExecutor publisher = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(PUBLISH_QUEUE_LIMIT), task -> {
                 Thread thread = new Thread(task, "opanel-chat-publisher");
                 thread.setDaemon(true);
                 return thread;
             });
-    private long messageId;
-    private volatile boolean closed;
+    private long messageId = 0;
+    private volatile boolean closed = false;
 
     public ChatEndpoint(WsConfig ws, OPanel plugin) {
         super(ws, plugin);
-        listener = event -> submitMessage(() -> publish(event.time, event.name, event.uuid, event.text));
-        EventManager.get().on(EventType.PLAYER_CHAT, listener);
+
+        chatListener = (OPanelPlayerChatEvent event) -> {
+            submitMessage(() -> publish(event.getTime(), event.getName(), event.getUUID(), event.getText()));
+        };
+
+        EventManager.get().on(EventType.PLAYER_CHAT, chatListener);
     }
 
     @Override
-    public synchronized void onConnect(WsContext ctx) {
-        if(closed) {
-            ctx.closeSession(1000, "Server is stopping.");
-            return;
-        }
-        lastSendNanos.put(ctx.session, System.nanoTime() - SEND_INTERVAL_NANOS);
-        subscribe(ctx.session, "send", SendRequest.class, this::sendChat);
-        sendMessage(ctx.session, new Packet<>("init", new Init(MESSAGE_LIMIT, List.copyOf(recentMessages))));
-    }
-
-    private void sendChat(WsContext ctx, SendRequest request) {
-        long receivedAt = System.nanoTime();
-        if(request == null || request.requestId() <= 0) return;
-        String input = request.text();
-        if(input == null || input.length() > TEXT_LIMIT * 2 || input.isBlank()
-                || input.codePointCount(0, input.length()) > TEXT_LIMIT
-                || input.codePoints().anyMatch(c -> Character.isISOControl(c) || c == 0x2028 || c == 0x2029)) {
-            sendResult(ctx.session, request.requestId(), "invalid");
-            return;
-        }
-
-        synchronized(this) {
-            Long previous = lastSendNanos.get(ctx.session);
-            if(previous == null) return;
-            long now = System.nanoTime();
-            if(now - previous < SEND_INTERVAL_NANOS) {
-                sendResult(ctx.session, request.requestId(), "rate");
+    public void onConnect(WsContext ctx) {
+        synchronized(messagesLock) {
+            if(closed) {
+                ctx.closeSession(1000, "Server is stopping.");
                 return;
             }
-            lastSendNanos.put(ctx.session, now);
+            subscribe(ctx.session, ChatPacket.SEND, String.class, (msgCtx, text) -> sendChat(text));
+            sendMessage(ctx.session, new ChatPacket<>(ChatPacket.INIT, Map.of(
+                    "messageLimit", MESSAGE_LIMIT,
+                    "messages", List.copyOf(recentMessages)
+            )));
         }
+    }
+
+    @Override
+    public void onShutdown() {
+        synchronized(messagesLock) {
+            closed = true;
+            EventManager.get().off(EventType.PLAYER_CHAT, chatListener);
+            publisher.shutdownNow();
+            recentMessages.clear();
+        }
+    }
+
+    private void sendChat(String input) {
+        if(closed || input == null || containsInvalidChar(input)) return;
 
         String text = input.strip();
-        server.broadcastChat(text, () -> !closed && System.nanoTime() - receivedAt < SEND_MAX_AGE_NANOS,
-                success -> onBroadcastComplete(ctx.session, request.requestId(), text, success));
-    }
+        if(text.isEmpty() || text.codePointCount(0, text.length()) > TEXT_LIMIT) return;
 
-    private void onBroadcastComplete(Session session, long requestId, String text, boolean success) {
-        if(!success) {
-            sendResult(session, requestId, "failed");
-            return;
-        }
+        server.broadcastChat(text);
         long time = System.currentTimeMillis();
-        boolean queued = submitMessage(() -> publish(time, "Server", null, text));
-        sendResult(session, requestId, queued ? "sent" : "unsynced");
+        submitMessage(() -> publish(time, "Server", null, text));
     }
 
-    private void sendResult(Session session, long requestId, String status) {
-        sendMessage(session, new Packet<>("send-result", new SendResult(requestId, status)));
+    private boolean containsInvalidChar(String text) {
+        return text.codePoints().anyMatch(c -> Character.isISOControl(c) || c == 0x2028 || c == 0x2029);
     }
 
-    private boolean submitMessage(Runnable task) {
+    private void submitMessage(Runnable task) {
         try {
             publisher.execute(task);
-            return true;
         } catch (RejectedExecutionException e) {
             if(!publisher.isShutdown() && publishOverflow.compareAndSet(false, true)) {
                 plugin.logger.warn("Chat publish queue is full. Some messages were not sent to the panel.");
             }
-            return false;
         }
     }
 
-    private synchronized void publish(long time, String name, String uuid, String text) {
+    private void publish(long time, String name, String uuid, String text) {
         int length = text.codePointCount(0, text.length());
-        if(length > TEXT_LIMIT) text = text.substring(0, text.offsetByCodePoints(0, TEXT_LIMIT)) + "…";
-        if(closed) return;
-        Message message = new Message(++messageId, time, name, uuid, text);
-        if(recentMessages.size() == MESSAGE_LIMIT) recentMessages.removeFirst();
-        recentMessages.addLast(message);
-        publishOverflow.set(false);
-        broadcast(new Packet<>("message", message));
-    }
-
-    @Override
-    public synchronized void onClose(WsCloseContext ctx) {
-        lastSendNanos.remove(ctx.session);
-    }
-
-    @Override
-    public synchronized void onShutdown() {
-        closed = true;
-        EventManager.get().off(EventType.PLAYER_CHAT, listener);
-        publisher.shutdownNow();
-        lastSendNanos.clear();
-        recentMessages.clear();
+        if(length > TEXT_LIMIT) {
+            text = text.substring(0, text.offsetByCodePoints(0, TEXT_LIMIT)) + "…";
+        }
+        synchronized(messagesLock) {
+            if(closed) return;
+            ChatMessage message = new ChatMessage(++messageId, time, name, uuid, text);
+            if(recentMessages.size() == MESSAGE_LIMIT) {
+                recentMessages.removeFirst();
+            }
+            recentMessages.addLast(message);
+            publishOverflow.set(false);
+            broadcast(new ChatPacket<>(ChatPacket.MESSAGE, message));
+        }
     }
 }

@@ -825,11 +825,7 @@
   "chat.search-empty": "没有匹配的聊天消息",
   "chat.placeholder": "向全服广播消息…",
   "chat.send": "发送",
-  "chat.error.send": "消息发送失败",
-  "chat.sent-unsynced": "消息已在游戏内广播，未显示在面板中。",
   "chat.latest": "回到最新消息",
   "chat.unavailable": "此服务端暂不支持聊天",
-  "chat.error.send-unknown": "无法确认消息是否已发送，请先在游戏内核对，再决定是否重发。",
-  "chat.error.invalid": "请输入 1 至 256 个字符的单行消息",
-  "chat.error.rate": "发送太快，请稍后重试"
+  "chat.error.invalid": "请输入 1 至 256 个字符的单行消息"
 }

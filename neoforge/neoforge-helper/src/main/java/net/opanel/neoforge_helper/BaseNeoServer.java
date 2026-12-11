@@ -29,8 +29,6 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
@@ -155,25 +153,10 @@ public abstract class BaseNeoServer implements OPanelServer {
     }
 
     @Override
-    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
-        try {
-            server.execute(() -> {
-                if(!sessionActive.getAsBoolean()) {
-                    completed.accept(false);
-                    return;
-                }
-                try {
-                    server.getPlayerList().broadcastSystemMessage(
-                            Component.translatable("chat.type.announcement", "Server", text), false);
-                } catch (RuntimeException ignored) {
-                    completed.accept(false);
-                    return;
-                }
-                completed.accept(true);
-            });
-        } catch (RuntimeException ignored) {
-            completed.accept(false);
-        }
+    public void broadcastChat(String text) {
+        server.execute(() -> server.getPlayerList().broadcastSystemMessage(
+                Component.translatable("chat.type.announcement", "Server", text), false
+        ));
     }
 
     @Override

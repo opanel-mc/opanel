@@ -18,8 +18,6 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.regex.Matcher;
 
 public abstract class BaseForgeServer implements OPanelServer {
@@ -98,25 +96,10 @@ public abstract class BaseForgeServer implements OPanelServer {
     }
 
     @Override
-    public void broadcastChat(String text, BooleanSupplier sessionActive, Consumer<Boolean> completed) {
-        try {
-            server.execute(() -> {
-                if(!sessionActive.getAsBoolean()) {
-                    completed.accept(false);
-                    return;
-                }
-                try {
-                    server.getPlayerList().broadcastSystemMessage(
-                            Component.translatable("chat.type.announcement", "Server", text), false);
-                } catch (RuntimeException ignored) {
-                    completed.accept(false);
-                    return;
-                }
-                completed.accept(true);
-            });
-        } catch (RuntimeException ignored) {
-            completed.accept(false);
-        }
+    public void broadcastChat(String text) {
+        server.execute(() -> server.getPlayerList().broadcastSystemMessage(
+                Component.translatable("chat.type.announcement", "Server", text), false
+        ));
     }
 
     @Override

@@ -825,11 +825,7 @@
   "chat.search-empty": "일치하는 메시지가 없습니다",
   "chat.placeholder": "전체 메시지 보내기…",
   "chat.send": "보내기",
-  "chat.error.send": "메시지를 보내지 못했습니다",
-  "chat.sent-unsynced": "게임 내 전송은 완료되었습니다. 패널에는 표시되지 않았습니다.",
   "chat.latest": "최신 메시지로 이동",
   "chat.unavailable": "이 서버에서는 채팅을 사용할 수 없습니다",
-  "chat.error.send-unknown": "메시지 전송 여부를 확인할 수 없습니다. 다시 보내기 전에 게임에서 확인하세요.",
-  "chat.error.invalid": "1~256자의 메시지를 한 줄로 입력하세요",
-  "chat.error.rate": "전송이 너무 빠릅니다. 잠시 후 다시 시도하세요."
+  "chat.error.invalid": "1~256자의 메시지를 한 줄로 입력하세요"
 }

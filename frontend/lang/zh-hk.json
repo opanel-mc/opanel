@@ -825,11 +825,7 @@
   "chat.search-empty": "沒有符合的聊天訊息",
   "chat.placeholder": "向全服廣播訊息…",
   "chat.send": "傳送",
-  "chat.error.send": "訊息傳送失敗",
-  "chat.sent-unsynced": "訊息已在遊戲內廣播，未在面板顯示。",
   "chat.latest": "返回最新訊息",
   "chat.unavailable": "此伺服器暫不支援聊天",
-  "chat.error.send-unknown": "無法確認訊息是否已傳送，請先在遊戲內核對，再決定是否重傳。",
-  "chat.error.invalid": "請輸入 1 至 256 個字元的單行訊息",
-  "chat.error.rate": "傳送太快，請稍後再試"
+  "chat.error.invalid": "請輸入 1 至 256 個字元的單行訊息"
 }
