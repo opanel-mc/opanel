@@ -20,7 +20,8 @@ export default defineConfig(({ command, mode }) => {
     build: {
       rolldownOptions: {
         checks: {
-          pluginTimings: false,
+          eval: false,
+          bundlerTimings: false,
           filenameConflict: false
         }
       }

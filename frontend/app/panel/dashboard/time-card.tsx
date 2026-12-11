@@ -1,5 +1,3 @@
-"use client";
-
 import { useContext, useEffect, useState } from "react";
 import { Clock } from "lucide-react";
 import { FunctionalCard } from "@/components/functional-card";

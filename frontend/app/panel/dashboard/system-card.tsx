@@ -1,5 +1,3 @@
-"use client";
-
 import { type ExoticComponent, type PropsWithChildren, useContext } from "react";
 import { type LucideIcon, Computer, Cpu,  Gpu,  MemoryStick,  Server } from "lucide-react";
 import { FunctionalCard } from "@/components/functional-card";
