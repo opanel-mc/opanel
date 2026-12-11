@@ -6,6 +6,7 @@ import net.opanel.OPanel;
 import net.opanel.event.EventManager;
 import net.opanel.event.EventType;
 import net.opanel.event.OPanelPlayerChatEvent;
+import net.opanel.utils.Utils;
 
 import java.util.ArrayDeque;
 import java.util.List;
@@ -64,7 +65,7 @@ public class ChatEndpoint extends BaseEndpoint {
     private void sendChat(String input) {
         if(input == null) return;
 
-        String text = input.strip();
+        String text = Utils.base64ToString(input).strip();
         if(
             text.isEmpty()
             || text.contains("\n")
@@ -77,7 +78,7 @@ public class ChatEndpoint extends BaseEndpoint {
     }
 
     private void broadcastMessage(long time, String name, String uuid, String text) {
-        ChatMessage message = new ChatMessage(time, name, uuid, text);
+        ChatMessage message = new ChatMessage(time, name, uuid, Utils.stringToBase64(text));
         synchronized(messagesLock) {
             if(recentMessages.size() == MESSAGE_LIMIT) {
                 recentMessages.removeFirst();

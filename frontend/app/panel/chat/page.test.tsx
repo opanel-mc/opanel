@@ -1,11 +1,19 @@
 import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { VersionContext } from "@/contexts/api-context";
+import { stringToBase64 } from "@/lib/utils";
 import { createMockVersionContext } from "@/test/contexts-helper";
 import ChatPage from "./page";
 
 afterEach(() => cleanup());
+
+beforeEach(() => {
+  Object.defineProperty(HTMLElement.prototype, "scrollTo", {
+    configurable: true,
+    value: vi.fn()
+  });
+});
 
 const { listeners, send, push } = vi.hoisted(() => ({
   listeners: new Map<string, (data: unknown) => void>(),
@@ -35,7 +43,7 @@ vi.mock("../sub-page", () => ({
   SubPage: ({ children }: { children: ReactNode }) => <main>{children}</main>
 }));
 
-const message = (id: number) => ({ time: id, name: "Server", text: `Message ${id}` });
+const message = (id: number) => ({ time: id, name: "Server", text: stringToBase64(`Message ${id}`) });
 
 it("shows the initial snapshot and appends arriving messages", () => {
   render(
@@ -74,7 +82,7 @@ it("sends trimmed messages directly and clears the draft", () => {
   send.mockClear();
   fireEvent.change(input, { target: { value: "  Hello  " } });
   fireEvent.keyDown(input, { key: "Enter" });
-  expect(send).toHaveBeenLastCalledWith("send", "Hello");
+  expect(send).toHaveBeenLastCalledWith("send", stringToBase64("Hello"));
   expect(input).toHaveValue("");
 });
 

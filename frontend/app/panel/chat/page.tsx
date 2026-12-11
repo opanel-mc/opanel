@@ -28,6 +28,7 @@ import { useWebSocket } from "@/hooks/use-websocket";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { isPumpkin } from "@/lib/server-type";
+import { base64ToString, stringToBase64 } from "@/lib/utils";
 import { ChatClient } from "@/lib/ws/chat";
 
 const MAX_CHAT_MESSAGES = 3000;
@@ -89,7 +90,7 @@ function ChatView() {
     const trimmed = inputRef.current.value.trim();
     if(!trimmed) return;
 
-    client.send("send", trimmed);
+    client.send("send", stringToBase64(trimmed));
     inputRef.current.value = "";
     inputRef.current.focus();
   };
@@ -106,11 +107,22 @@ function ChatView() {
       followLatestRef.current = true;
       setAwayFromBottom(false);
       setInitialized(true);
-      setMessages(initialMessages.slice(-MAX_CHAT_MESSAGES).map((message) => ({ ...message, id: uuidv7() })));
+      setMessages(initialMessages.slice(-MAX_CHAT_MESSAGES).map((message) => ({
+        ...message,
+        id: uuidv7(),
+        text: base64ToString(message.text)
+      })));
     });
 
     client.subscribe("message", (message: ChatMessage) => {
-      setMessages((current) => [...current, { ...message, id: uuidv7() }].slice(-MAX_CHAT_MESSAGES));
+      setMessages((current) => [
+        ...current,
+        {
+          ...message,
+          id: uuidv7(),
+          text: base64ToString(message.text)
+        }
+      ].slice(-MAX_CHAT_MESSAGES));
     });
   }, [client]);
 
