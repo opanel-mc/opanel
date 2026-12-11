@@ -20,6 +20,7 @@ export default defineConfig(({ command, mode }) => {
     build: {
       rolldownOptions: {
         checks: {
+          eval: false,
           pluginTimings: false,
           filenameConflict: false
         }

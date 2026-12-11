@@ -1,5 +1,3 @@
-"use-client";
-
 import { useContext } from "react";
 import { Area, AreaChart, CartesianGrid, YAxis } from "recharts";
 import { Server } from "lucide-react";

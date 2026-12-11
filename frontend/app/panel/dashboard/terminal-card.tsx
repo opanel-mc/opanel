@@ -1,5 +1,3 @@
-"use client";
-
 import { useRouter } from "next/navigation";
 import { SquareTerminal } from "lucide-react";
 import { FunctionalCard } from "@/components/functional-card";
