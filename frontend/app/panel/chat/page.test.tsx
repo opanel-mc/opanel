@@ -80,46 +80,6 @@ it("accepts the initial snapshot after offering reconnect", () => {
   }
 });
 
-it("opens search from the toolbar and filters cached and arriving messages", () => {
-  render(
-    <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
-      <ChatPage/>
-    </VersionContext.Provider>
-  );
-  act(() => listeners.get("init")?.([
-    { ...message(1), name: "Alex" }, { ...message(2), text: "alex said hello" }, message(3)
-  ]));
-  const search = /chat\.search|Search chat messages|\u641c\u7d22\u804a\u5929\u6d88\u606f/;
-  const toggle = screen.getByRole("button", { name: search });
-  fireEvent.click(toggle);
-  expect(toggle).toHaveAttribute("aria-expanded", "true");
-
-  const input = screen.getByRole("textbox", { name: search });
-  expect(input).toHaveFocus();
-  fireEvent.change(input, { target: { value: "alex" } });
-  expect(screen.getByText("Message 1")).toBeInTheDocument();
-  expect(screen.getByText("alex said hello")).toBeInTheDocument();
-  expect(screen.queryByText("Message 3")).not.toBeInTheDocument();
-
-  act(() => listeners.get("message")?.({ ...message(4), text: "Hi Alex" }));
-  expect(screen.getByText("Hi Alex")).toBeInTheDocument();
-
-  expect(screen.queryByRole("button", { name: /search\.regex|Regular expression|\u6b63\u5219\u8868\u8fbe\u5f0f/ })).not.toBeInTheDocument();
-  const matchCase = screen.getByRole("button", { name: /search\.case-sensitive|Match case|\u533a\u5206\u5927\u5c0f\u5199/ });
-  fireEvent.click(matchCase);
-  expect(matchCase).toHaveAttribute("aria-pressed", "true");
-  expect(screen.queryByText("Message 1")).not.toBeInTheDocument();
-  expect(screen.getByText("alex said hello")).toBeInTheDocument();
-
-  act(() => listeners.get("message")?.({ ...message(5), text: "[literal]" }));
-  fireEvent.change(input, { target: { value: "[" } });
-  expect(screen.getByText("[literal]")).toBeInTheDocument();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  fireEvent.click(toggle);
-  expect(screen.queryByRole("textbox", { name: search })).not.toBeInTheDocument();
-  expect(screen.getByText("Message 3")).toBeInTheDocument();
-});
-
 it("sends trimmed messages directly and clears the draft", () => {
   render(
     <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>

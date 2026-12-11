@@ -1,22 +1,24 @@
 "use client";
 
-import { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { Search, Send } from "lucide-react";
+import type { ChatMessage } from "@/lib/ws/chat";
+import {
+  memo,
+  useContext,
+  useEffect,
+  useRef,
+  useState
+} from "react";
+import { ArrowUp } from "lucide-react";
 import { v7 as uuidv7 } from "uuid";
-import { MessageSearch } from "@/components/message-search";
-import { matchesSearch } from "@/lib/message-search";
+import { SubPage } from "../sub-page";
 import { PlayerAvatar } from "@/components/player-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { VersionContext, VersionFailedContext } from "@/contexts/api-context";
-import { useKeydown } from "@/hooks/use-keydown";
+import { VersionContext } from "@/contexts/api-context";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
-import { getSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
-import { ChatClient, type ChatMessage } from "@/lib/ws/chat";
-import { SubPage } from "../sub-page";
+import { ChatClient } from "@/lib/ws/chat";
 
 const CONNECT_TIMEOUT_MS = 10_000;
 const MAX_CHAT_MESSAGES = 3000;
@@ -24,13 +26,12 @@ const MAX_CHAT_MESSAGES = 3000;
 const chatTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
 const ChatMessages = memo(function ChatMessages({ messages }: { messages: ChatMessage[] }) {
-  const avatarProvider = getSettings("players.avatar-provider");
   return (
     <>
       {messages.map(({ id, name, uuid, text, time }) => (
         <div key={id} className={cn("flex flex-col items-start gap-1", !uuid && "items-end")}>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {uuid && <PlayerAvatar name={name} provider={avatarProvider} className="rounded-sm"/>}
+            {uuid && <PlayerAvatar name={name} className="rounded-sm"/>}
             <span className="font-semibold text-foreground">{name}</span>
             <time dateTime={new Date(time).toISOString()}>
               {chatTimeFormatter.format(time)}
@@ -44,28 +45,45 @@ const ChatMessages = memo(function ChatMessages({ messages }: { messages: ChatMe
 });
 
 export default function ChatPage() {
-  const data = useContext(VersionContext);
-  const versionFailed = useContext(VersionFailedContext);
-  const supported = data !== undefined && data.serverType !== "Pumpkin";
-  const versionLoaded = data !== undefined;
+  const versionCtx = useContext(VersionContext);
+  const supported = versionCtx !== undefined && versionCtx.serverType !== "Pumpkin";
+  const versionLoaded = versionCtx !== undefined;
+
+  const clientRef = useRef<ChatClient | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const followLatestRef = useRef(true);
+
   const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState<"connecting" | "slow" | "connected" | "disconnected" | "unauthorized">("connecting");
-  const [hasSnapshot, setHasSnapshot] = useState(false);
+  const [status, setStatus] = useState<"connecting" | "slow" | "connected" | "disconnected">("connecting");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [showSearch, setShowSearch] = useState(false);
-  const [query, setQuery] = useState("");
-  const [caseSensitive, setCaseSensitive] = useState(false);
   const [text, setText] = useState("");
   const [invalid, setInvalid] = useState(false);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
-  const searchField = useRef<HTMLInputElement>(null);
-  const viewport = useRef<HTMLDivElement>(null);
-  const followLatest = useRef(true);
-  const client = useRef<ChatClient>(null);
 
-  const reconnect = () => {
+  const handleReconnect = () => {
     setStatus("connecting");
     setAttempt((value) => value + 1);
+  };
+
+  const scrollToLatest = () => {
+    const elem = viewportRef.current;
+    if(elem) elem.scrollTop = elem.scrollHeight;
+  };
+
+  const handleSend = () => {
+    if(status !== "connected" || !clientRef.current?.isOpen()) return;
+    const trimmed = text.trim();
+    if(!trimmed) return;
+    if([...trimmed].length > 256) {
+      setInvalid(true);
+      return;
+    }
+
+    setInvalid(false);
+    clientRef.current.send("send", trimmed);
+    setText("");
+    inputRef.current?.focus();
   };
 
   useEffect(() => {
@@ -73,179 +91,142 @@ export default function ChatPage() {
       if(versionLoaded) emitter.emit("loading-done");
       return;
     }
+
     let active = true;
     let initialized = false;
-    const disconnect = (unauthorized = false) => {
+    const disconnect = () => {
       if(!active) return;
       window.clearTimeout(connectTimer);
       emitter.emit("loading-done");
-      setStatus(unauthorized ? "unauthorized" : "disconnected");
+      setStatus("disconnected");
     };
+
     const ws = new ChatClient(disconnect);
     const connectTimer = window.setTimeout(() => {
       emitter.emit("loading-done");
       setStatus("slow");
     }, CONNECT_TIMEOUT_MS);
-    client.current = ws;
+    clientRef.current = ws;
+
     ws.subscribe("init", (initialMessages: ChatMessage[]) => {
       if(!active) return;
       window.clearTimeout(connectTimer);
       emitter.emit("loading-done");
-      followLatest.current = true;
+      followLatestRef.current = true;
       setAwayFromBottom(false);
       initialized = true;
       setMessages(initialMessages.slice(-MAX_CHAT_MESSAGES).map((message) => ({ ...message, id: uuidv7() })));
-      setHasSnapshot(true);
       setStatus("connected");
     });
+
     ws.subscribe("message", (message: ChatMessage) => {
       if(!active || !initialized) return;
       setMessages((current) => [...current, { ...message, id: uuidv7() }].slice(-MAX_CHAT_MESSAGES));
     });
+
     return () => {
       active = false;
       window.clearTimeout(connectTimer);
-      client.current = null;
+      clientRef.current = null;
       ws.close();
     };
   }, [supported, attempt, versionLoaded]);
 
-  const visibleMessages = useMemo(() => {
-    if(!query) return messages;
-    return messages.filter(({ name, text }) => (
-      matchesSearch(name, query, caseSensitive) || matchesSearch(text, query, caseSensitive)
-    ));
-  }, [caseSensitive, messages, query]);
-
-  const closeSearch = () => {
-    setShowSearch(false);
-    setQuery("");
-  };
-
-  useKeydown("f", { ctrl: true }, (event) => {
-    if(!supported) return;
-    event.preventDefault();
-    if(showSearch) searchField.current?.focus();
-    else setShowSearch(true);
-  });
-  useKeydown("Escape", {}, () => {
-    if(showSearch) closeSearch();
-  });
-
-  const scrollToLatest = () => {
-    const element = viewport.current;
-    if(element) element.scrollTop = element.scrollHeight;
-  };
-
   useEffect(() => {
-    if(followLatest.current) scrollToLatest();
-  }, [visibleMessages, status, showSearch]);
+    if(followLatestRef.current) scrollToLatest();
+  }, [messages, status, invalid]);
 
-  const send = () => {
-    if(status !== "connected" || !client.current?.isOpen()) return;
-    const trimmed = text.trim();
-    if(!trimmed) return;
-    if([...trimmed].length > 256) {
-      setInvalid(true);
-      return;
-    }
-    setInvalid(false);
-    client.current.send("send", trimmed);
-    setText("");
-  };
+  if(!versionCtx) return <></>;
 
   return (
-    <SubPage title={$("sidebar.server.chat")} showHeader={false} className="min-h-0 gap-0">
+    <SubPage
+      title={$("sidebar.server.chat")}
+      showHeader={false}
+      outerClassName="max-h-[100dvh] overflow-y-hidden"
+      className="min-h-0 min-w-0 bg-background p-0! gap-0">
       {!supported
         ? (
-          <div className="flex items-center gap-2">
-            {data
-              ? <p className="text-muted-foreground">{$("chat.unavailable")}</p>
-              : !versionFailed && <p className="text-muted-foreground">{$("chat.connecting")}</p>}
+          <div className="p-8 max-sm:p-4 flex items-center gap-2">
+            <p className="text-muted-foreground">{$("chat.unavailable")}</p>
           </div>
         )
         : (
-          <section className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col overflow-hidden rounded-xl border bg-background">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-4 py-2">
-              <span role="status" className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
-                {status !== "connected" && (
-                  <span>{$(status === "connecting" ? "chat.connecting" : "dashboard.error")}</span>
-                )}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={$("chat.search")}
-                  aria-expanded={showSearch}
-                  onClick={() => showSearch ? closeSearch() : setShowSearch(true)}>
-                  <Search />
-                </Button>
-                {status === "unauthorized" && <Button asChild variant="outline" size="sm"><Link href="/login">{$("login.form.enter")}</Link></Button>}
-                {(status === "unauthorized" || status === "disconnected" || status === "slow") && (
-                  <Button variant="outline" size="sm" onClick={() => reconnect()}>
-                    {$("chat.reconnect")}
-                  </Button>
-                )}
-              </div>
-            </div>
-            {showSearch && (
-              <div className="border-b px-4 py-2">
-                <MessageSearch
-                  inputRef={searchField}
-                  placeholder={$("chat.search")}
-                  maxLength={256}
-                  searchString={query}
-                  setSearchString={setQuery}
-                  searchCaseSensitive={caseSensitive}
-                  setSearchCaseSensitive={setCaseSensitive}/>
-              </div>
-            )}
-            <div className="relative flex min-h-0 flex-1 flex-col">
+          <div className="flex-1 min-w-0 min-h-0 bg-background flex flex-col overflow-hidden">
+            <div className="relative flex-1 min-h-0 flex flex-col">
               <div
-                ref={viewport}
-                className="o-scrollbar flex-1 space-y-4 overflow-y-auto p-4"
+                ref={viewportRef}
+                className="o-scrollbar flex-1 space-y-4 overflow-y-auto px-4 py-3"
                 onScroll={({ currentTarget }) => {
                   const nearBottom = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 32;
-                  followLatest.current = nearBottom;
+                  followLatestRef.current = nearBottom;
                   setAwayFromBottom(!nearBottom);
                 }}>
-                {visibleMessages.length === 0 && status === "connected" && (
-                  <p className="py-8 text-center text-sm text-muted-foreground">{$(query && hasSnapshot ? "chat.search-empty" : "chat.empty")}</p>
+                {messages.length === 0 && status === "connected" && (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    {$("chat.empty")}
+                  </p>
                 )}
-                <ChatMessages messages={visibleMessages}/>
+                <ChatMessages messages={messages}/>
               </div>
               {awayFromBottom && (
-                <Button variant="outline" size="sm" className="absolute bottom-2 left-1/2 -translate-x-1/2" onClick={() => {
-                  followLatest.current = true;
-                  setAwayFromBottom(false);
-                  scrollToLatest();
-                }}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="absolute bottom-2 left-1/2 -translate-x-1/2 cursor-pointer"
+                  onClick={() => {
+                    followLatestRef.current = true;
+                    setAwayFromBottom(false);
+                    scrollToLatest();
+                  }}>
                   {$("chat.latest")}
                 </Button>
               )}
             </div>
-            <div className="border-t p-3">
-              <div className="flex items-center gap-2">
+            {status !== "connected" && (
+              <div className="shrink-0 px-3 pt-1 flex flex-wrap items-center gap-2">
+                <span role="status" className="text-xs text-muted-foreground">
+                  {$(status === "connecting" ? "chat.connecting" : "dashboard.error")}
+                </span>
+                {(status === "disconnected" || status === "slow") && (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    className="cursor-pointer"
+                    onClick={() => handleReconnect()}>
+                    {$("chat.reconnect")}
+                  </Button>
+                )}
+              </div>
+            )}
+            <div className="shrink-0 p-3 pt-2 flex flex-col gap-1.5">
+              <div className="flex gap-2">
                 <Input
+                  className="flex-1 w-full rounded-sm"
                   aria-label={$("chat.placeholder")}
                   placeholder={$("chat.placeholder")}
+                  autoFocus
                   value={text}
-                  onChange={(event) => {
-                    setText(event.target.value);
+                  onChange={(e) => {
+                    setText(e.target.value);
                     if(invalid) setInvalid(false);
                   }}
-                  onKeyDown={(event) => {
-                    if(event.key === "Enter" && !event.nativeEvent.isComposing) send();
-                  }}/>
-                <Button disabled={status !== "connected" || !text.trim()} onClick={send}>
-                  <Send />
-                  {$("chat.send")}
+                  onKeyDown={(e) => {
+                    if(e.key === "Enter" && !e.nativeEvent.isComposing) handleSend();
+                  }}
+                  ref={inputRef}/>
+                <Button
+                  size="icon"
+                  className="cursor-pointer"
+                  title={$("chat.send")}
+                  aria-label={$("chat.send")}
+                  disabled={status !== "connected" || !text.trim()}
+                  onClick={() => handleSend()}>
+                  <ArrowUp />
                 </Button>
               </div>
-              {invalid && <p role="alert" className="mt-2 text-sm text-destructive">{$("chat.error.invalid")}</p>}
+              {invalid && <p role="alert" className="text-xs text-destructive">{$("chat.error.invalid")}</p>}
             </div>
-          </section>
+          </div>
         )}
     </SubPage>
   );

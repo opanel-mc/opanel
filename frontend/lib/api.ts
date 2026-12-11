@@ -35,26 +35,24 @@ export function toastError(e: AxiosError, message: string, descriptions: [number
   toast.error(message, { description: e.message });
 }
 
-export async function sendGetRequest<R>(route: string, withCredentials = true, timeout?: number): Promise<APIResponse<R>> {
+export async function sendGetRequest<R>(route: string, withCredentials = true): Promise<APIResponse<R>> {
   return (await axios.request({
     method: "get",
     url: apiUrl + route,
     withCredentials,
-    timeout,
   })).data as APIResponse<R>;
 }
 
-export async function sendGetBlobRequest(route: string, withCredentials = true, timeout?: number): Promise<Blob> {
+export async function sendGetBlobRequest(route: string, withCredentials = true): Promise<Blob> {
   return (await axios.request({
     method: "get",
     url: apiUrl + route,
     withCredentials,
-    timeout,
     responseType: "blob",
   })).data;
 }
 
-export async function sendPostRequest<R, T = any>(route: string, body?: T, withCredentials = true, timeout?: number): Promise<APIResponse<R>> {
+export async function sendPostRequest<R, T = any>(route: string, body?: T, withCredentials = true): Promise<APIResponse<R>> {
   const data = body ? (
     typeof body === "string"
     ? body
@@ -63,7 +61,6 @@ export async function sendPostRequest<R, T = any>(route: string, body?: T, withC
   
   return (await axios.request({
     method: "post",
-    timeout,
     maxBodyLength: Infinity,
     url: apiUrl + route,
     withCredentials,
@@ -138,13 +135,9 @@ export async function uploadFile(route: string, file: File, onProgress?: (progre
   })).data as APIResponse<never>;
 }
 
-export function requestAuthCheck(timeout?: number) {
-  return sendPostRequest("/api/auth/check", undefined, true, timeout);
-}
-
 export async function checkAuth(): Promise<boolean> {
   try {
-    await requestAuthCheck();
+    await sendPostRequest("/api/auth/check");
     return true;
   } catch (e: any) {
     return false;

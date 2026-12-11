@@ -9,11 +9,11 @@ export interface ChatMessage {
 }
 
 export class ChatClient extends WebSocketClient<"init" | "message" | "send"> {
-  constructor(private readonly disconnected: (unauthorized?: boolean) => void) {
-    super("/socket/chat", false);
+  constructor(private readonly disconnected: () => void) {
+    super("/socket/chat");
   }
 
   protected onOpen() {}
-  protected onClose(event: CloseEvent) { this.disconnected(event.code === 1008 && event.reason === "Unauthorized."); }
+  protected onClose() { this.disconnected(); }
   protected onError() { this.disconnected(); }
 }

@@ -10,9 +10,6 @@ function getAPIContext<R>() {
 export const VersionContext = getAPIContext<VersionResponse>();
 export const InfoContext = getAPIContext<InfoResponse>();
 
-export const VersionFailedContext = React.createContext(false);
-VersionFailedContext.displayName = "VersionFailedContext";
-
 export const ExtensionsContext = React.createContext<ExtensionPage[]>([]);
 ExtensionsContext.displayName = "ExtensionsContext";
 
