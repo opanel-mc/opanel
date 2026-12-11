@@ -1,8 +1,8 @@
 "use client";
 
 import type { ChatMessage } from "@/lib/ws/chat";
-import { type PropsWithChildren, useMemo, useState } from "react";
-import { Search, SearchX } from "lucide-react";
+import { type PropsWithChildren, useMemo, useRef, useState } from "react";
+import { Search, SearchX, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -17,9 +17,15 @@ import {
   EmptyMedia,
   EmptyTitle
 } from "@/components/ui/empty";
-import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput
+} from "@/components/ui/input-group";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { $ } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { ChatMessageItem } from "./chat-message-item";
 
 type SearchTab = "all" | "message" | "player" | "server";
@@ -35,17 +41,18 @@ export function SearchDialog({
   asChild?: boolean
 }) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [searchString, setSearchString] = useState("");
   const [tab, setTab] = useState<SearchTab>("all");
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedSearchString = searchString.trim().toLowerCase();
 
   const results = useMemo(() => {
-    if(!normalizedQuery) return [];
+    if(!normalizedSearchString) return [];
 
     return messages.filter((message) => {
-      const textMatch = message.text.toLowerCase().includes(normalizedQuery);
-      const nameMatch = message.name.toLowerCase().includes(normalizedQuery);
+      const textMatch = message.text.toLowerCase().includes(normalizedSearchString);
+      const nameMatch = message.name.toLowerCase().includes(normalizedSearchString);
 
       switch(tab) {
         case "message":
@@ -58,7 +65,7 @@ export function SearchDialog({
           return textMatch || nameMatch;
       }
     });
-  }, [messages, normalizedQuery, tab]);
+  }, [messages, normalizedSearchString, tab]);
 
   const handleSelect = (messageId?: string) => {
     setOpen(false);
@@ -73,16 +80,31 @@ export function SearchDialog({
           <DialogTitle>{$("chat.search.title")}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/>
-            <Input
-              className="pl-8"
+          <InputGroup>
+            <InputGroupAddon>
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
               placeholder={$("chat.search.placeholder")}
               aria-label={$("chat.search.placeholder")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              autoFocus/>
-          </div>
+              value={searchString}
+              onChange={(e) => setSearchString(e.target.value)}
+              autoFocus
+              ref={inputRef}/>
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                className={cn(
+                  "hover:bg-transparent! cursor-pointer",
+                  searchString.length === 0 && "hidden"
+                )}
+                onClick={() => {
+                  setSearchString("");
+                  inputRef.current?.focus();
+                }}>
+                <X />
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
           <Tabs value={tab} onValueChange={(value) => setTab(value as SearchTab)}>
             <TabsList>
               <TabsTrigger value="all">{$("chat.search.tab.all")}</TabsTrigger>
@@ -93,7 +115,7 @@ export function SearchDialog({
           </Tabs>
           <div className="o-scrollbar flex h-80 flex-col overflow-y-auto pr-1">
             {
-              !normalizedQuery
+              !normalizedSearchString
               ? (
                 <Empty className="p-4 md:p-6">
                   <EmptyHeader>
