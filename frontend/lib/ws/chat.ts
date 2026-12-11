@@ -14,6 +14,7 @@ export type ChatMessageType = (
   /* server packet */
   "init"
   | "message"
+  | "clear"
   /* client packet */
   | "send"
 );

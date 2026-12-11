@@ -86,6 +86,24 @@ it("sends trimmed messages directly and clears the draft", () => {
   expect(input).toHaveValue("");
 });
 
+it("clears messages when clicking clear and receiving clear packet", () => {
+  render(
+    <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
+      <ChatPage/>
+    </VersionContext.Provider>
+  );
+  act(() => listeners.get("init")?.([message(1), message(2)]));
+  expect(screen.getByText("Message 1")).toBeInTheDocument();
+
+  send.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: /chat\.clear|清空聊天|Clear chat/ }));
+  expect(send).toHaveBeenLastCalledWith("clear", null);
+
+  act(() => listeners.get("clear")?.(null));
+  expect(screen.queryByText("Message 1")).not.toBeInTheDocument();
+  expect(screen.getByText(/chat\.empty\.title|暂无聊天消息|No chat messages yet/)).toBeInTheDocument();
+});
+
 it("redirects to dashboard on unsupported Pumpkin servers", () => {
   push.mockClear();
   render(

@@ -478,6 +478,7 @@
   "chat.jump-to-bottom": "Retour en bas",
   "chat.input.placeholder": "Envoyer un message dans le chat...",
   "chat.send": "Envoyer",
+  "chat.clear": "Effacer le chat",
   "chat.ws.error": "Impossible de se connecter au WebSocket du chat",
 
   "map.title": "Carte",

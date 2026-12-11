@@ -478,6 +478,7 @@
   "chat.jump-to-bottom": "맨 아래로",
   "chat.input.placeholder": "채팅에 메시지 보내기...",
   "chat.send": "보내기",
+  "chat.clear": "채팅 비우기",
   "chat.ws.error": "채팅 웹소켓 연결 실패",
 
   "map.title": "지도",

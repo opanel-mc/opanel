@@ -20,6 +20,7 @@ public class ChatEndpoint extends BaseEndpoint {
         public static final String INIT = "init";
         public static final String MESSAGE = "message";
         public static final String SEND = "send";
+        public static final String CLEAR = "clear";
 
         public ChatPacket(String type, D data) {
             super(type, data);
@@ -45,6 +46,7 @@ public class ChatEndpoint extends BaseEndpoint {
     @Override
     public void onConnect(WsContext ctx) {
         subscribe(ctx.session, ChatPacket.SEND, String.class, (msgCtx, text) -> sendChat(text));
+        subscribe(ctx.session, ChatPacket.CLEAR, msgCtx -> clearMessages());
 
         List<ChatMessage> snapshot;
         synchronized(messagesLock) {
@@ -75,6 +77,13 @@ public class ChatEndpoint extends BaseEndpoint {
 
         server.sendServerChat(text);
         broadcastMessage(System.currentTimeMillis(), "Server", null, text);
+    }
+
+    private void clearMessages() {
+        synchronized(messagesLock) {
+            recentMessages.clear();
+        }
+        broadcast(new ChatPacket<>(ChatPacket.CLEAR, null));
     }
 
     private void broadcastMessage(long time, String name, String uuid, String text) {

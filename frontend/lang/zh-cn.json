@@ -478,6 +478,7 @@
   "chat.jump-to-bottom": "回到底部",
   "chat.input.placeholder": "向聊天发送消息...",
   "chat.send": "发送",
+  "chat.clear": "清空聊天",
   "chat.ws.error": "无法连接到聊天WebSocket",
 
   "map.title": "地图",

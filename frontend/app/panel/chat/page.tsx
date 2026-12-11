@@ -9,7 +9,7 @@ import {
   useState
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownToLine, ArrowUp, Crown, MessageSquare } from "lucide-react";
+import { ArrowDownToLine, ArrowUp, BrushCleaning, Crown, MessageSquareMore } from "lucide-react";
 import { format } from "date-format-parse";
 import { v7 as uuidv7 } from "uuid";
 import { SubPage } from "../sub-page";
@@ -95,6 +95,12 @@ function ChatView() {
     inputRef.current.focus();
   };
 
+  const handleClear = () => {
+    if(!client) return;
+    
+    client.send("clear", null);
+  };
+
   useEffect(() => {
     if(!client) return;
 
@@ -124,6 +130,12 @@ function ChatView() {
         }
       ].slice(-MAX_CHAT_MESSAGES));
     });
+
+    client.subscribe("clear", () => {
+      followLatestRef.current = true;
+      setAwayFromBottom(false);
+      setMessages([]);
+    });
   }, [client]);
 
   useEffect(() => {
@@ -144,7 +156,7 @@ function ChatView() {
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
-                    <MessageSquare />
+                    <MessageSquareMore />
                   </EmptyMedia>
                   <EmptyTitle>{$("chat.empty.title")}</EmptyTitle>
                   <EmptyDescription>{$("chat.empty.description")}</EmptyDescription>
@@ -189,6 +201,15 @@ function ChatView() {
               if(e.key === "Enter" && !e.nativeEvent.isComposing) handleSend();
             }}
             ref={inputRef}/>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="cursor-pointer"
+            title={$("chat.clear")}
+            aria-label={$("chat.clear")}
+            onClick={() => handleClear()}>
+            <BrushCleaning />
+          </Button>
           <Button
             size="icon"
             className="cursor-pointer"

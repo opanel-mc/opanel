@@ -478,6 +478,7 @@
   "chat.jump-to-bottom": "Nach unten",
   "chat.input.placeholder": "Nachricht an den Chat senden...",
   "chat.send": "Senden",
+  "chat.clear": "Chat leeren",
   "chat.ws.error": "Verbindung zum Chat-WebSocket fehlgeschlagen",
 
   "map.title": "Karte",

@@ -478,6 +478,7 @@
   "chat.jump-to-bottom": "最下部へ戻る",
   "chat.input.placeholder": "チャットにメッセージを送信...",
   "chat.send": "送信",
+  "chat.clear": "チャットをクリア",
   "chat.ws.error": "チャットのWebSocketに接続できません",
 
   "map.title": "マップ",
