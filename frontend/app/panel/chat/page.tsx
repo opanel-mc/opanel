@@ -9,19 +9,25 @@ import {
   useState
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp } from "lucide-react";
+import { ArrowDownToLine, ArrowUp, Crown, MessageSquare } from "lucide-react";
 import { format } from "date-format-parse";
 import { v7 as uuidv7 } from "uuid";
 import { SubPage } from "../sub-page";
 import { PlayerAvatar } from "@/components/player-avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle
+} from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { VersionContext } from "@/contexts/api-context";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { isPumpkin } from "@/lib/server-type";
-import { cn } from "@/lib/utils";
 import { ChatClient } from "@/lib/ws/chat";
 
 const MAX_CHAT_MESSAGES = 3000;
@@ -31,18 +37,35 @@ const ChatMessageItem = memo(({
   uuid,
   text,
   time
-}: ChatMessage) => (
-  <div className={cn("flex flex-col items-start gap-1", !uuid && "items-end")}>
-    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-      {uuid && <PlayerAvatar name={name} className="rounded-sm"/>}
-      <span className="font-semibold text-foreground">{name}</span>
-      <time dateTime={new Date(time).toISOString()}>
-        {format(new Date(time), "HH:mm")}
-      </time>
+}: ChatMessage) => {
+  const isServer = !uuid;
+  const date = new Date(time);
+
+  return (
+    <div className="flex items-start gap-4">
+      {
+        isServer
+        ? (
+          <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground">
+            <Crown className="size-4"/>
+          </div>
+        )
+        : <PlayerAvatar name={name} className="mt-0.5 size-8 shrink-0 rounded-xs"/>
+      }
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center gap-1.5">
+          <span className="text-sm font-semibold leading-tight text-foreground">{name}</span>
+          <time className="text-xs text-muted-foreground" dateTime={date.toISOString()}>
+            {format(date, "YYYY-MM-DD HH:mm:ss")}
+          </time>
+        </div>
+        <p className="mt-1 text-sm whitespace-pre-wrap wrap-anywhere">
+          {text}
+        </p>
+      </div>
     </div>
-    <p className={cn("max-w-[90%] rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]", !uuid && "bg-primary text-primary-foreground")}>{text}</p>
-  </div>
-));
+  );
+});
 
 function ChatView() {
   const client = useWebSocket(ChatClient);
@@ -53,9 +76,11 @@ function ChatView() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
 
-  const scrollToLatest = () => {
+  const scrollToLatest = (smooth = false) => {
     const elem = viewportRef.current;
-    if(elem) elem.scrollTop = elem.scrollHeight;
+    if(!elem) return;
+
+    elem.scrollTo({ top: elem.scrollHeight, behavior: smooth ? "smooth" : "auto" });
   };
 
   const handleSend = () => {
@@ -98,45 +123,54 @@ function ChatView() {
       title={$("chat.title")}
       showHeader={false}
       outerClassName="max-h-[100dvh] overflow-y-hidden"
-      className="min-h-0 min-w-0 bg-background p-0! gap-0">
-      <div className="flex-1 min-w-0 min-h-0 bg-background flex flex-col overflow-hidden">
+      className="min-h-0 min-w-0 p-0! gap-0">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
         <div className="relative flex-1 min-h-0 flex flex-col">
-          <div
-            ref={viewportRef}
-            className="o-scrollbar flex-1 space-y-4 overflow-y-auto px-4 py-3"
-            onScroll={({ currentTarget }) => {
-              const nearBottom = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 32;
-              followLatestRef.current = nearBottom;
-              setAwayFromBottom(!nearBottom);
-            }}>
-            {initialized && messages.length === 0 && (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                {$("chat.empty")}
-              </p>
-            )}
-            {messages.map((message) => (
-              <ChatMessageItem {...message} key={message.id}/>
-            ))}
-          </div>
+          {
+            (initialized && messages.length === 0)
+            ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <MessageSquare />
+                  </EmptyMedia>
+                  <EmptyTitle>{$("chat.empty.title")}</EmptyTitle>
+                  <EmptyDescription>{$("chat.empty.description")}</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            )
+            : (
+              <div
+                ref={viewportRef}
+                className="o-scrollbar flex-1 overflow-y-auto px-6 py-6"
+                onScroll={({ currentTarget }) => {
+                  const nearBottom = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 32;
+                  followLatestRef.current = nearBottom;
+                  setAwayFromBottom(!nearBottom);
+                }}>
+                <div className="flex min-h-full flex-col justify-end gap-6">
+                  {messages.map((message) => (
+                    <ChatMessageItem {...message} key={message.id}/>
+                  ))}
+                </div>
+              </div>
+            )
+          }
           {awayFromBottom && (
             <Button
-              variant="outline"
-              size="sm"
-              className="absolute bottom-2 left-1/2 -translate-x-1/2 cursor-pointer"
-              onClick={() => {
-                followLatestRef.current = true;
-                setAwayFromBottom(false);
-                scrollToLatest();
-              }}>
-              {$("chat.latest")}
+              size="xs"
+              className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2.5! gap-1.5 rounded-full shadow-md hover:bg-primary cursor-pointer"
+              onClick={() => scrollToLatest(true)}>
+              <ArrowDownToLine />
+              {$("chat.jump-to-bottom")}
             </Button>
           )}
         </div>
         <div className="shrink-0 p-3 pt-2 flex gap-2">
           <Input
             className="flex-1 w-full rounded-sm"
-            aria-label={$("chat.placeholder")}
-            placeholder={$("chat.placeholder")}
+            aria-label={$("chat.input.placeholder")}
+            placeholder={$("chat.input.placeholder")}
             autoFocus
             maxLength={256}
             onKeyDown={(e) => {

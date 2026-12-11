@@ -472,6 +472,14 @@
   "terminal.shortcut.form.command.placeholder": "実行するコマンドを入力してください...",
   "terminal.shortcut.form.command.empty": "命令は空にできません",
 
+  "chat.title": "チャット",
+  "chat.empty.title": "メッセージはまだありません",
+  "chat.empty.description": "サーバー内のプレイヤーが送信したチャットメッセージがここに表示されます。下の入力欄からチャットにメッセージを送信することもできます。",
+  "chat.jump-to-bottom": "最下部へ戻る",
+  "chat.input.placeholder": "チャットにメッセージを送信...",
+  "chat.send": "送信",
+  "chat.ws.error": "チャットのWebSocketに接続できません",
+
   "map.title": "マップ",
   "map.fetch-enabled.error": "マップ機能の状態の取得に失敗しました",
   "map.toggle.enable.error": "マップ機能の有効化に失敗しました",
@@ -810,12 +818,5 @@
   "settings.update.release-note.title": "{0} 更新ログ",
   "settings.update.preview-channel": "プレビュー版",
   "settings.update.download-update": "ダウンロード",
-  "settings.reset": "デフォルト設定に戻す",
-
-  "chat.title": "チャット",
-  "chat.empty": "メッセージはまだありません",
-  "chat.latest": "最新のメッセージへ",
-  "chat.placeholder": "全体にメッセージを送信…",
-  "chat.send": "送信",
-  "chat.ws.error": "チャットのWebSocketに接続できません"
+  "settings.reset": "デフォルト設定に戻す"
 }

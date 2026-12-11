@@ -472,6 +472,14 @@
   "terminal.shortcut.form.command.placeholder": "请输入要执行的命令...",
   "terminal.shortcut.form.command.empty": "命令不可为空",
 
+  "chat.title": "聊天",
+  "chat.empty.title": "暂无聊天消息",
+  "chat.empty.description": "玩家在服务器中发送的聊天消息会显示在这里，你也可以在下方输入消息发送至聊天。",
+  "chat.jump-to-bottom": "回到底部",
+  "chat.input.placeholder": "向聊天发送消息...",
+  "chat.send": "发送",
+  "chat.ws.error": "无法连接到聊天WebSocket",
+
   "map.title": "地图",
   "map.fetch-enabled.error": "获取地图功能状态失败",
   "map.toggle.enable.error": "启用地图功能失败",
@@ -810,12 +818,5 @@
   "settings.update.release-note.title": "{0} 更新日志",
   "settings.update.preview-channel": "预览版",
   "settings.update.download-update": "下载更新",
-  "settings.reset": "恢复默认设置",
-
-  "chat.title": "聊天",
-  "chat.empty": "暂无聊天消息",
-  "chat.latest": "回到最新消息",
-  "chat.placeholder": "向全服广播消息…",
-  "chat.send": "发送",
-  "chat.ws.error": "无法连接到聊天WebSocket"
+  "settings.reset": "恢复默认设置"
 }

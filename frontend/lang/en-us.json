@@ -472,6 +472,14 @@
   "terminal.shortcut.form.command.placeholder": "Please enter the command to execute...",
   "terminal.shortcut.form.command.empty": "Command cannot be empty",
 
+  "chat.title": "Chat",
+  "chat.empty.title": "No chat messages yet",
+  "chat.empty.description": "Messages sent by players on the server will appear here. You can also send a message to chat below.",
+  "chat.jump-to-bottom": "Back to bottom",
+  "chat.input.placeholder": "Send message to chat...",
+  "chat.send": "Send",
+  "chat.ws.error": "Unable to connect to the WebSocket of chat",
+
   "map.title": "Map",
   "map.fetch-enabled.error": "Failed to get map feature status",
   "map.toggle.enable.error": "Failed to enable map feature",
@@ -810,12 +818,5 @@
   "settings.update.release-note.title": "{0} Release Notes",
   "settings.update.preview-channel": "Preview Channel",
   "settings.update.download-update": "Download",
-  "settings.reset": "Reset Settings",
-
-  "chat.title": "Chat",
-  "chat.empty": "No chat messages yet",
-  "chat.latest": "Jump to latest",
-  "chat.placeholder": "Broadcast a message…",
-  "chat.send": "Send",
-  "chat.ws.error": "Unable to connect to the WebSocket of chat"
+  "settings.reset": "Reset Settings"
 }

@@ -59,7 +59,7 @@ it("shows empty state when initial snapshot has no messages", () => {
     </VersionContext.Provider>
   );
   act(() => listeners.get("init")?.([]));
-  expect(screen.getByText(/chat\.empty|暂无聊天消息|No chat messages yet/)).toBeInTheDocument();
+  expect(screen.getByText(/chat\.empty\.title|暂无聊天消息|No chat messages yet/)).toBeInTheDocument();
 });
 
 it("sends trimmed messages directly and clears the draft", () => {

@@ -472,6 +472,14 @@
   "terminal.shortcut.form.command.placeholder": "Geben Sie den auszuführenden Befehl ein...",
   "terminal.shortcut.form.command.empty": "Der Befehl darf nicht leer sein",
 
+  "chat.title": "Chat",
+  "chat.empty.title": "Noch keine Nachrichten",
+  "chat.empty.description": "Chatnachrichten von Spielern auf dem Server erscheinen hier. Du kannst unten auch eine Nachricht an den Chat senden.",
+  "chat.jump-to-bottom": "Nach unten",
+  "chat.input.placeholder": "Nachricht an den Chat senden...",
+  "chat.send": "Senden",
+  "chat.ws.error": "Verbindung zum Chat-WebSocket fehlgeschlagen",
+
   "map.title": "Karte",
   "map.fetch-enabled.error": "Status der Kartenfunktion konnte nicht abgerufen werden",
   "map.toggle.enable.error": "Aktivierung der Kartenfunktion fehlgeschlagen",
@@ -810,12 +818,5 @@
   "settings.update.release-note.title": "Versionshinweise - {0}",
   "settings.update.preview-channel": "Beta- / Vorschauversion",
   "settings.update.download-update": "Update herunterladen",
-  "settings.reset": "Auf Standardeinstellungen zurücksetzen",
-
-  "chat.title": "Chat",
-  "chat.empty": "Noch keine Nachrichten",
-  "chat.latest": "Zur neuesten Nachricht",
-  "chat.placeholder": "Nachricht an alle senden…",
-  "chat.send": "Senden",
-  "chat.ws.error": "Verbindung zum Chat-WebSocket fehlgeschlagen"
+  "settings.reset": "Auf Standardeinstellungen zurücksetzen"
 }
