@@ -72,7 +72,7 @@ public class ChatEndpoint extends BaseEndpoint {
             text.isEmpty()
             || text.contains("\n")
             || text.contains("\r")
-            || text.codePointCount(0, text.length()) > TEXT_LIMIT
+            || text.length() > TEXT_LIMIT
         ) return;
 
         server.sendServerChat(text);
