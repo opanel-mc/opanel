@@ -205,7 +205,14 @@ impl Save {
 
     pub(crate) fn snapshot(&self) -> Result<SaveSnapshot, SaveError> {
         let metadata = read_save_metadata(self.path(), self.fallback)?;
-        let settings = self.resolved_settings(&metadata);
+        let hardcore = if self.is_current() {
+            Some(self.fallback.hardcore)
+        } else if self.is_running() {
+            Some(self.server.basic_config.hardcore)
+        } else {
+            None
+        };
+        let settings = self.resolved_settings(&metadata, hardcore);
         Ok(SaveSnapshot {
             name: self.name.clone(),
             display_name: metadata.display_name,
@@ -221,22 +228,26 @@ impl Save {
         })
     }
 
-    fn resolved_settings(&self, metadata: &SaveMetadata) -> SaveSettings {
+    fn resolved_settings(&self, metadata: &SaveMetadata, hardcore: Option<bool>) -> SaveSettings {
         let runtime = if self.is_running() {
             let level_info = self.server.level_info.load();
             Some((level_info.difficulty, level_info.difficulty_locked))
         } else {
             None
         };
-        resolve_save_settings(metadata, runtime)
+        resolve_save_settings(metadata, runtime, hardcore)
     }
 
     fn settings_sync(&self) -> Result<SaveSettings, SaveError> {
         let metadata = read_save_metadata(self.path(), self.fallback)?;
-        Ok(self.resolved_settings(&metadata))
+        Ok(self.resolved_settings(&metadata, None))
     }
 
-    pub(crate) async fn apply_edit(&self, edit: SaveEdit) -> Result<(), SaveError> {
+    pub(crate) async fn apply_edit(
+        &self,
+        edit: SaveEdit,
+        name_only: bool,
+    ) -> Result<(), SaveError> {
         let is_running = self.is_running();
         if is_running {
             self.server
@@ -246,6 +257,12 @@ impl Save {
         }
 
         let path = self.path.clone();
+        if name_only {
+            return tokio::task::spawn_blocking(move || {
+                rename_save_metadata(&path, edit.display_name)
+            })
+            .await?;
+        }
         let file_edit = edit.clone();
         tokio::task::spawn_blocking(move || edit_save_metadata(&path, &file_edit, !is_running))
             .await??;
@@ -363,6 +380,7 @@ struct SaveMetadata {
 fn resolve_save_settings(
     metadata: &SaveMetadata,
     runtime: Option<(Difficulty, bool)>,
+    hardcore: Option<bool>,
 ) -> SaveSettings {
     let (difficulty, difficulty_locked) =
         runtime.unwrap_or((metadata.difficulty, metadata.difficulty_locked));
@@ -370,7 +388,7 @@ fn resolve_save_settings(
         game_mode: metadata.game_mode,
         difficulty,
         difficulty_locked,
-        hardcore: metadata.hardcore,
+        hardcore: hardcore.unwrap_or(metadata.hardcore),
     }
 }
 
@@ -470,6 +488,12 @@ fn read_save_metadata(path: &Path, fallback: SaveSettings) -> Result<SaveMetadat
         hardcore,
         datapacks,
     })
+}
+
+fn rename_save_metadata(path: &Path, display_name: String) -> Result<(), SaveError> {
+    let mut root = read_level_data(path)?;
+    data_compound_mut(&mut root)?.put_string("LevelName", display_name);
+    write_level_data(path, root)
 }
 
 fn edit_save_metadata(
@@ -729,17 +753,68 @@ mod tests {
             datapacks: BTreeMap::new(),
         };
 
-        let stopped = resolve_save_settings(&metadata, None);
+        let stopped = resolve_save_settings(&metadata, None, None);
         assert_eq!(stopped.game_mode, GameMode::Creative);
         assert_eq!(stopped.difficulty, Difficulty::Easy);
         assert!(!stopped.difficulty_locked);
         assert!(stopped.hardcore);
 
-        let running = resolve_save_settings(&metadata, Some((Difficulty::Hard, true)));
+        let running = resolve_save_settings(&metadata, Some((Difficulty::Hard, true)), None);
         assert_eq!(running.game_mode, GameMode::Creative);
         assert_eq!(running.difficulty, Difficulty::Hard);
         assert!(running.difficulty_locked);
         assert!(running.hardcore);
+    }
+
+    #[test]
+    fn configured_hardcore_overrides_level_data() {
+        let directory = temporary_directory("configured-hardcore");
+        write_test_level_data(&directory);
+        let fallback = SaveSettings {
+            game_mode: GameMode::Survival,
+            difficulty: Difficulty::Hard,
+            difficulty_locked: true,
+            hardcore: true,
+        };
+        let metadata = read_save_metadata(&directory, fallback).unwrap();
+        assert!(!metadata.hardcore);
+
+        let running = resolve_save_settings(&metadata, Some((Difficulty::Hard, true)), Some(true));
+        assert!(running.hardcore);
+        assert_eq!(running.difficulty, Difficulty::Hard);
+        assert!(resolve_save_settings(&metadata, None, Some(true)).hardcore);
+        assert!(!resolve_save_settings(&metadata, None, None).hardcore);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn renaming_only_preserves_game_settings() {
+        let directory = temporary_directory("rename-only");
+        write_test_level_data(&directory);
+        let mut root = read_level_data(&directory).unwrap();
+        let data = data_compound_mut(&mut root).unwrap();
+        let mut modern = NbtCompound::new();
+        modern.put_string("difficulty", "easy".to_string());
+        modern.put_bool("locked", false);
+        modern.put_bool("hardcore", false);
+        data.put_compound("difficulty_settings", modern);
+        write_level_data(&directory, root).unwrap();
+
+        rename_save_metadata(&directory, "Renamed".to_string()).unwrap();
+
+        let root = read_level_data(&directory).unwrap();
+        let data = root.get_compound("Data").unwrap();
+        assert_eq!(data.get_string("LevelName"), Some("Renamed"));
+        assert_eq!(data.get_int("GameType"), Some(GameMode::Creative as i32));
+        assert_eq!(data.get_byte("Difficulty"), Some(Difficulty::Easy as i8));
+        assert_eq!(data.get_bool("DifficultyLocked"), Some(false));
+        assert_eq!(data.get_bool("hardcore"), Some(false));
+        let modern = data.get_compound("difficulty_settings").unwrap();
+        assert_eq!(modern.get_string("difficulty"), Some("easy"));
+        assert_eq!(modern.get_bool("locked"), Some(false));
+        assert_eq!(modern.get_bool("hardcore"), Some(false));
+        assert_eq!(data.get_long("UnknownField"), Some(42));
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
