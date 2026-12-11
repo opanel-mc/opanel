@@ -2,18 +2,15 @@
 
 import type { ChatMessage } from "@/lib/ws/chat";
 import {
-  memo,
   useContext,
   useEffect,
   useRef,
   useState
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownToLine, ArrowUp, BrushCleaning, Crown, MessageSquareMore } from "lucide-react";
-import { format } from "date-format-parse";
+import { ArrowDownToLine, ArrowUp, BrushCleaning, History, MessageSquareMore } from "lucide-react";
 import { v7 as uuidv7 } from "uuid";
 import { SubPage } from "../sub-page";
-import { PlayerAvatar } from "@/components/player-avatar";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -30,52 +27,21 @@ import { $ } from "@/lib/i18n";
 import { isPumpkin } from "@/lib/server-type";
 import { base64ToString, stringToBase64 } from "@/lib/utils";
 import { ChatClient } from "@/lib/ws/chat";
+import { ChatMessageItem } from "./chat-message-item";
+import { SearchDialog } from "./search-dialog";
 
 const MAX_CHAT_MESSAGES = 3000;
-
-const ChatMessageItem = memo(({
-  name,
-  uuid,
-  text,
-  time
-}: ChatMessage) => {
-  const isServer = !uuid;
-  const date = new Date(time);
-
-  return (
-    <div className="flex items-start gap-4">
-      {
-        isServer
-        ? (
-          <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground">
-            <Crown className="size-4"/>
-          </div>
-        )
-        : <PlayerAvatar name={name} className="mt-0.5 size-8 shrink-0 rounded-xs"/>
-      }
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-1.5">
-          <span className="text-sm font-semibold leading-tight text-foreground">{name}</span>
-          <time className="text-xs text-muted-foreground" dateTime={date.toISOString()}>
-            {format(date, "YYYY-MM-DD HH:mm:ss")}
-          </time>
-        </div>
-        <p className="mt-1 text-sm whitespace-pre-wrap wrap-anywhere">
-          {text}
-        </p>
-      </div>
-    </div>
-  );
-});
 
 function ChatView() {
   const client = useWebSocket(ChatClient);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const followLatestRef = useRef(true);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [initialized, setInitialized] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const scrollToLatest = (smooth = false) => {
     const elem = viewportRef.current;
@@ -97,9 +63,32 @@ function ChatView() {
 
   const handleClear = () => {
     if(!client) return;
-    
+
     client.send("clear", null);
   };
+
+  const handleJumpToMessage = (messageId: string) => {
+    const target = viewportRef.current?.querySelector(`[data-message-id="${messageId}"]`);
+    if(target) {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    if(highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+    }
+
+    setHighlightedId(messageId);
+    highlightTimerRef.current = setTimeout(() => {
+      setHighlightedId(null);
+      highlightTimerRef.current = null;
+    }, 1000);
+  };
+
+  useEffect(() => () => {
+    if(highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+    }
+  }, []);
 
   useEffect(() => {
     if(!client) return;
@@ -166,7 +155,7 @@ function ChatView() {
             : (
               <div
                 ref={viewportRef}
-                className="o-scrollbar flex-1 overflow-y-auto px-6 py-6"
+                className="o-scrollbar flex-1 overflow-y-auto py-6"
                 onScroll={({ currentTarget }) => {
                   const nearBottom = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 32;
                   followLatestRef.current = nearBottom;
@@ -174,7 +163,11 @@ function ChatView() {
                 }}>
                 <div className="flex min-h-full flex-col justify-end gap-6">
                   {messages.map((message) => (
-                    <ChatMessageItem {...message} key={message.id}/>
+                    <ChatMessageItem
+                      {...message}
+                      highlighted={message.id === highlightedId}
+                      className="-my-1.5 px-5 py-1.5"
+                      key={message.id}/>
                   ))}
                 </div>
               </div>
@@ -201,6 +194,16 @@ function ChatView() {
               if(e.key === "Enter" && !e.nativeEvent.isComposing) handleSend();
             }}
             ref={inputRef}/>
+          <SearchDialog messages={messages} onSelect={handleJumpToMessage} asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="cursor-pointer"
+              title={$("chat.history")}
+              aria-label={$("chat.history")}>
+              <History />
+            </Button>
+          </SearchDialog>
           <Button
             variant="ghost"
             size="icon"

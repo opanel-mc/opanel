@@ -13,6 +13,10 @@ beforeEach(() => {
     configurable: true,
     value: vi.fn()
   });
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: vi.fn()
+  });
 });
 
 const { listeners, send, push } = vi.hoisted(() => ({
@@ -102,6 +106,39 @@ it("clears messages when clicking clear and receiving clear packet", () => {
   act(() => listeners.get("clear")?.(null));
   expect(screen.queryByText("Message 1")).not.toBeInTheDocument();
   expect(screen.getByText(/chat\.empty\.title|暂无聊天消息|No chat messages yet/)).toBeInTheDocument();
+});
+
+it("opens search dialog and filters messages by query and tab", () => {
+  render(
+    <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
+      <ChatPage/>
+    </VersionContext.Provider>
+  );
+  act(() => {
+    listeners.get("init")?.([
+      { time: 1, name: "Steve", uuid: "u-1", text: stringToBase64("Hello world") },
+      { time: 2, name: "Server", text: stringToBase64("Server notice") }
+    ]);
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: /chat\.history|历史记录|History/ }));
+  expect(screen.getByText(/chat\.search\.idle\.description|输入关键词|Enter keywords/)).toBeInTheDocument();
+
+  const searchInput = screen.getByRole("textbox", { name: /chat\.search\.placeholder|搜索聊天记录|Search chat history/ });
+  fireEvent.change(searchInput, { target: { value: "Steve" } });
+  const matches = screen.getAllByText("Hello world");
+  expect(matches).toHaveLength(2);
+
+  fireEvent.click(matches[1]);
+  expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+  expect(screen.queryByRole("textbox", { name: /chat\.search\.placeholder|搜索聊天记录|Search chat history/ })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: /chat\.history|历史记录|History/ }));
+  const reopenedInput = screen.getByRole("textbox", { name: /chat\.search\.placeholder|搜索聊天记录|Search chat history/ });
+  expect(reopenedInput).toHaveValue("Steve");
+
+  fireEvent.change(reopenedInput, { target: { value: "nonexistent" } });
+  expect(screen.getByText(/chat\.search\.empty\.title|未找到匹配的聊天记录|No matching messages found/)).toBeInTheDocument();
 });
 
 it("redirects to dashboard on unsupported Pumpkin servers", () => {
