@@ -52,7 +52,7 @@ public interface OPanelServer {
     void setWhitelistEnabled(boolean enabled);
     OPanelWhitelist getWhitelist();
     void sendServerCommand(String command);
-    void broadcastChat(String text);
+    void sendServerChat(String text);
     List<String> getCommands();
     List<String> getCommandTabList(int argIndex, String command);
     HashMap<String, Object> getGamerules(OPanelDimension dimension);

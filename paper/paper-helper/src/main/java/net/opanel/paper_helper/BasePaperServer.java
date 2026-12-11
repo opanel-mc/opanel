@@ -126,9 +126,8 @@ public abstract class BasePaperServer implements OPanelServer, PaperRealtimeMotd
     }
 
     @Override
-    public void broadcastChat(String text) {
+    public void sendServerChat(String text) {
         runner.runTaskSync(() -> {
-            if(!plugin.isEnabled()) return;
             Component message = Component.translatable("chat.type.announcement", Component.text("Server"), Component.text(text));
             Bukkit.getConsoleSender().sendMessage(message);
             for(Audience player : Bukkit.getOnlinePlayers()) {

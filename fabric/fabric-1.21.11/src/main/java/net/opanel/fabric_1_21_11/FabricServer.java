@@ -190,7 +190,7 @@ public class FabricServer extends BaseFabricServer implements OPanelServer, Code
     }
 
     @Override
-    public void broadcastChat(String text) {
+    public void sendServerChat(String text) {
         Text message = Text.translatable("chat.type.announcement", "Server", text);
         server.execute(() -> server.getPlayerManager().broadcast(message, false));
     }

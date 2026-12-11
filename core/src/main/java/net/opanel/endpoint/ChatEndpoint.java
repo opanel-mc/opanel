@@ -35,7 +35,7 @@ public class ChatEndpoint extends BaseEndpoint {
         super(ws, plugin);
 
         chatListener = (OPanelPlayerChatEvent event) -> {
-            publish(event.getTime(), event.getName(), event.getUUID(), event.getText());
+            broadcastMessage(event.getTime(), event.getName(), event.getUUID(), event.getText());
         };
 
         EventManager.get().on(EventType.PLAYER_CHAT, chatListener);
@@ -72,11 +72,11 @@ public class ChatEndpoint extends BaseEndpoint {
             || text.codePointCount(0, text.length()) > TEXT_LIMIT
         ) return;
 
-        server.broadcastChat(text);
-        publish(System.currentTimeMillis(), "Server", null, text);
+        server.sendServerChat(text);
+        broadcastMessage(System.currentTimeMillis(), "Server", null, text);
     }
 
-    private void publish(long time, String name, String uuid, String text) {
+    private void broadcastMessage(long time, String name, String uuid, String text) {
         ChatMessage message = new ChatMessage(time, name, uuid, text);
         synchronized(messagesLock) {
             if(recentMessages.size() == MESSAGE_LIMIT) {

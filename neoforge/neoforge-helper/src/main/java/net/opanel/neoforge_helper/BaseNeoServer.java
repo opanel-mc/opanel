@@ -153,9 +153,10 @@ public abstract class BaseNeoServer implements OPanelServer {
     }
 
     @Override
-    public void broadcastChat(String text) {
+    public void sendServerChat(String text) {
         server.execute(() -> server.getPlayerList().broadcastSystemMessage(
-                Component.translatable("chat.type.announcement", "Server", text), false
+                Component.translatable("chat.type.announcement", "Server", text),
+                false
         ));
     }
 
