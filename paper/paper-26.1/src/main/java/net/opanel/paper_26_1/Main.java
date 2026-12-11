@@ -130,4 +130,9 @@ public class Main extends JavaPlugin implements Listener, TaskRunner {
             }
         }
     }
+
+    @Override
+    public void runTaskSync(Runnable task) {
+        Bukkit.getScheduler().runTask(this, task);
+    }
 }

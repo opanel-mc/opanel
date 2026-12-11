@@ -6,6 +6,7 @@ import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.status.ServerStatus;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -149,6 +150,14 @@ public abstract class BaseNeoServer implements OPanelServer {
         Commands manager = server.getCommands();
         CommandSourceStack source = server.createCommandSourceStack();
         manager.performPrefixedCommand(source, command);
+    }
+
+    @Override
+    public void sendServerChat(String text) {
+        server.execute(() -> server.getPlayerList().broadcastSystemMessage(
+                Component.translatable("chat.type.announcement", "Server", text),
+                false
+        ));
     }
 
     @Override

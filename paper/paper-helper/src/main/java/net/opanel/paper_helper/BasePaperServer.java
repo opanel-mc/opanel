@@ -1,5 +1,7 @@
 package net.opanel.paper_helper;
 
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
 import net.opanel.paper_helper.utils.MotdQueryCache;
 import net.opanel.paper_helper.utils.PaperUtils;
 import net.opanel.common.OPanelPlayer;
@@ -121,6 +123,17 @@ public abstract class BasePaperServer implements OPanelServer, PaperRealtimeMotd
     @Override
     public void setWhitelistEnabled(boolean enabled) {
         runner.runTask(() -> server.setWhitelist(enabled));
+    }
+
+    @Override
+    public void sendServerChat(String text) {
+        runner.runTaskSync(() -> {
+            Component message = Component.translatable("chat.type.announcement", Component.text("Server"), Component.text(text));
+            Bukkit.getConsoleSender().sendMessage(message);
+            for(Audience player : Bukkit.getOnlinePlayers()) {
+                player.sendMessage(message);
+            }
+        });
     }
 
     @Override

@@ -3,6 +3,7 @@ package net.opanel.forge_helper;
 import com.cozooo.dlc_fileops_helper.api.FileOpsHelperApi;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import net.opanel.common.OPanelPlayer;
@@ -92,6 +93,14 @@ public abstract class BaseForgeServer implements OPanelServer {
         Commands manager = server.getCommands();
         CommandSourceStack source = server.createCommandSourceStack();
         manager.performPrefixedCommand(source, command);
+    }
+
+    @Override
+    public void sendServerChat(String text) {
+        server.execute(() -> server.getPlayerList().broadcastSystemMessage(
+                Component.translatable("chat.type.announcement", "Server", text),
+                false
+        ));
     }
 
     @Override

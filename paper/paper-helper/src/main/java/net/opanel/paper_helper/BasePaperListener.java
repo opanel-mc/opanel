@@ -1,9 +1,12 @@
 package net.opanel.paper_helper;
 
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.opanel.common.OPanelPlayerPosition;
 import net.opanel.event.EventManager;
 import net.opanel.event.EventType;
 import net.opanel.event.OPanelChunkDirtyEvent;
+import net.opanel.event.OPanelPlayerChatEvent;
 import net.opanel.event.OPanelPlayerMoveEvent;
 import net.opanel.utils.PlayerPositionTracker;
 import org.bukkit.Bukkit;
@@ -150,6 +153,17 @@ public abstract class BasePaperListener implements Listener {
         mainWorld = worlds.get(0);
         cachedMainWorld = mainWorld;
         return mainWorld;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlayerChat(AsyncChatEvent event) {
+        Player player = event.getPlayer();
+        EventManager.get().emit(EventType.PLAYER_CHAT, new OPanelPlayerChatEvent(
+                player.getName(),
+                player.getUniqueId().toString(),
+                PlainTextComponentSerializer.plainText().serialize(event.message()),
+                System.currentTimeMillis()
+        ));
     }
 
     @EventHandler

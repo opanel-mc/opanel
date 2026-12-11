@@ -127,6 +127,11 @@ public class Main extends JavaPlugin implements Listener, TaskRunner {
             }
         }
     }
+
+    @Override
+    public void runTaskSync(Runnable task) {
+        Bukkit.getGlobalRegionScheduler().run(this, scheduledTask -> task.run());
+    }
     
     public void runTaskLater(Runnable task, long delay) {
         // Use Folia's global region scheduler with delay

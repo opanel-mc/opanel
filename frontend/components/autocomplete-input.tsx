@@ -195,8 +195,8 @@ export function AutocompleteInput({
     }
   }, [selected]);
 
-  useKeydown("a", { ctrl: true }, () => {
-    inputRef.current?.select();
+  useKeydown("a", { ctrl: true }, (e) => {
+    if(e.target === inputRef.current) inputRef.current?.select();
   });
 
   return (

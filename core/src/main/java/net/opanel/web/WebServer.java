@@ -64,6 +64,7 @@ public class WebServer {
         ws("/socket/players", ws -> registerEndpoint(new PlayersEndpoint(ws, plugin)));
         ws("/socket/inventory/{uuid}", ws -> registerEndpoint(new InventoryEndpoint(ws, plugin)));
         ws("/socket/terminal", ws -> registerEndpoint(new TerminalEndpoint(ws, plugin)));
+        ws("/socket/chat", ws -> registerEndpoint(new ChatEndpoint(ws, plugin)));
         ws("/socket/map", ws -> registerEndpoint(new MapEndpoint(ws, plugin)));
         ws("/socket/monitor", ws -> registerEndpoint(new MonitorEndpoint(ws, plugin)));
 

@@ -61,7 +61,10 @@ export default function PanelLayout({
     fetchExtensionPages();
   });
 
-  useKeydown("a", { ctrl: true }, (e) => e.preventDefault());
+  useKeydown("a", { ctrl: true }, (e) => {
+    if(e.target instanceof HTMLElement && (e.target.matches("input, textarea") || e.target.isContentEditable)) return;
+    e.preventDefault();
+  });
   useKeydown("p", { ctrl: true }, (e) => e.preventDefault());
   useKeydown("s", { ctrl: true }, (e) => e.preventDefault());
 

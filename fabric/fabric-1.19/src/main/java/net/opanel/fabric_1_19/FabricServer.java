@@ -8,6 +8,8 @@ import net.minecraft.server.ServerMetadata;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.network.message.MessageType;
+import net.minecraft.text.Text;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.world.GameRules;
 import net.opanel.common.*;
@@ -167,6 +169,12 @@ public class FabricServer extends BaseFabricServer implements OPanelServer {
         CommandManager manager = server.getCommandManager();
         ServerCommandSource source = server.getCommandSource();
         runTask(() -> manager.executeWithPrefix(source, command));
+    }
+
+    @Override
+    public void sendServerChat(String text) {
+        Text message = Text.translatable("chat.type.announcement", "Server", text);
+        server.execute(() -> server.getPlayerManager().broadcast(message, MessageType.SYSTEM));
     }
 
     @Override
