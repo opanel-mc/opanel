@@ -1,4 +1,6 @@
+import { toast } from "sonner";
 import { WebSocketClient } from ".";
+import { $ } from "../i18n";
 
 export interface ChatMessage {
   id?: string
@@ -8,12 +10,29 @@ export interface ChatMessage {
   text: string
 }
 
-export class ChatClient extends WebSocketClient<"init" | "message" | "send"> {
-  constructor(private readonly disconnected: () => void) {
+export type ChatMessageType = (
+  /* server packet */
+  "init"
+  | "message"
+  /* client packet */
+  | "send"
+);
+
+export class ChatClient extends WebSocketClient<ChatMessageType> {
+  constructor() {
     super("/socket/chat");
   }
 
-  protected onOpen() {}
-  protected onClose() { this.disconnected(); }
-  protected onError() { this.disconnected(); }
+  protected override onOpen() {
+    console.log("Chat connected.");
+  }
+
+  protected override onClose() {
+    console.log("Chat disconnected.");
+  }
+
+  protected override onError(err: Event) {
+    console.log("Chat connection failed. ", err);
+    toast.error($("chat.ws.error"));
+  }
 }

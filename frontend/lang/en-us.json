@@ -812,12 +812,10 @@
   "settings.update.download-update": "Download",
   "settings.reset": "Reset Settings",
 
-  "chat.connecting": "Connecting",
-  "chat.reconnect": "Reconnect",
+  "chat.title": "Chat",
   "chat.empty": "No chat messages yet",
+  "chat.latest": "Jump to latest",
   "chat.placeholder": "Broadcast a message…",
   "chat.send": "Send",
-  "chat.latest": "Jump to latest",
-  "chat.unavailable": "Chat is unavailable on this server",
-  "chat.error.invalid": "Enter a single line of 1 to 256 characters"
+  "chat.ws.error": "Unable to connect to the WebSocket of chat"
 }

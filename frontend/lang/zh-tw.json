@@ -812,12 +812,10 @@
   "settings.update.download-update": "下載更新",
   "settings.reset": "恢復預設",
 
-  "chat.connecting": "連線中",
-  "chat.reconnect": "重新連線",
+  "chat.title": "聊天",
   "chat.empty": "暫無聊天訊息",
+  "chat.latest": "回到最新訊息",
   "chat.placeholder": "向全服廣播訊息…",
   "chat.send": "傳送",
-  "chat.latest": "回到最新訊息",
-  "chat.unavailable": "此伺服器暫不支援聊天",
-  "chat.error.invalid": "請輸入 1 至 256 個字元的單行訊息"
+  "chat.ws.error": "無法連接到聊天WebSocket"
 }

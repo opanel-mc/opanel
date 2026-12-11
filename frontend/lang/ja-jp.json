@@ -812,12 +812,10 @@
   "settings.update.download-update": "ダウンロード",
   "settings.reset": "デフォルト設定に戻す",
 
-  "chat.connecting": "接続中",
-  "chat.reconnect": "再接続",
+  "chat.title": "チャット",
   "chat.empty": "メッセージはまだありません",
+  "chat.latest": "最新のメッセージへ",
   "chat.placeholder": "全体にメッセージを送信…",
   "chat.send": "送信",
-  "chat.latest": "最新のメッセージへ",
-  "chat.unavailable": "このサーバーではチャットを利用できません",
-  "chat.error.invalid": "1～256文字の1行のメッセージを入力してください"
+  "chat.ws.error": "チャットのWebSocketに接続できません"
 }

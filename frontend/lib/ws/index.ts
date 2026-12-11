@@ -63,10 +63,6 @@ export abstract class WebSocketClient<M extends string> {
   protected abstract onClose(): void;
   protected abstract onError(err: any): void;
 
-  public isOpen() {
-    return this.socket?.readyState === WebSocket.OPEN;
-  }
-
   public send<D>(type: MessageType<M>, data: D) {
     if(!this.socket) {
       toast.error("WebSocket not initialized.");

@@ -7,20 +7,19 @@ import ChatPage from "./page";
 
 afterEach(() => cleanup());
 
-const { listeners, send } = vi.hoisted(() => ({
+const { listeners, send, push } = vi.hoisted(() => ({
   listeners: new Map<string, (data: unknown) => void>(),
-  send: vi.fn(() => true)
+  send: vi.fn(),
+  push: vi.fn()
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push })
 }));
 
 vi.mock("@/lib/ws/chat", () => ({
   ChatClient: class {
     send = send;
-
-    isOpen() { return true; }
-
-    constructor(onDisconnect: () => void) {
-      listeners.set("disconnect", onDisconnect);
-    }
 
     subscribe(type: string, listener: (data: unknown) => void) {
       listeners.set(type, listener);
@@ -37,7 +36,8 @@ vi.mock("../sub-page", () => ({
 }));
 
 const message = (id: number) => ({ time: id, name: "Server", text: `Message ${id}` });
-it("shows the server snapshot and replaces it on reconnect", () => {
+
+it("shows the initial snapshot and appends arriving messages", () => {
   render(
     <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
       <ChatPage/>
@@ -50,34 +50,16 @@ it("shows the server snapshot and replaces it on reconnect", () => {
   expect(screen.getByText("Message 1")).toBeInTheDocument();
   expect(screen.getByText("Message 2")).toBeInTheDocument();
   expect(screen.getByText("Message 3")).toBeInTheDocument();
-
-  act(() => listeners.get("disconnect")?.(undefined));
-  fireEvent.click(screen.getByRole("button", { name: /chat\.reconnect|Reconnect|重新连接/ }));
-  act(() => listeners.get("init")?.([message(3), message(4)]));
-  expect(screen.queryByText("Message 1")).not.toBeInTheDocument();
-  expect(screen.queryByText("Message 2")).not.toBeInTheDocument();
-  expect(screen.getByText("Message 3")).toBeInTheDocument();
-  expect(screen.getByText("Message 4")).toBeInTheDocument();
 });
 
-it("accepts the initial snapshot after offering reconnect", () => {
-  vi.useFakeTimers();
-  try {
-    render(
-      <VersionContext.Provider value={createMockVersionContext()}>
-        <ChatPage/>
-      </VersionContext.Provider>
-    );
-    act(() => vi.advanceTimersByTime(10_000));
-    const reconnect = /chat\.reconnect|Reconnect|重新连接/;
-    expect(screen.getByRole("button", { name: reconnect })).toBeInTheDocument();
-
-    act(() => listeners.get("init")?.([message(1)]));
-    expect(screen.getByText("Message 1")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: reconnect })).not.toBeInTheDocument();
-  } finally {
-    vi.useRealTimers();
-  }
+it("shows empty state when initial snapshot has no messages", () => {
+  render(
+    <VersionContext.Provider value={createMockVersionContext()}>
+      <ChatPage/>
+    </VersionContext.Provider>
+  );
+  act(() => listeners.get("init")?.([]));
+  expect(screen.getByText(/chat\.empty|暂无聊天消息|No chat messages yet/)).toBeInTheDocument();
 });
 
 it("sends trimmed messages directly and clears the draft", () => {
@@ -88,53 +70,21 @@ it("sends trimmed messages directly and clears the draft", () => {
   );
   act(() => listeners.get("init")?.([]));
   const input = screen.getByRole("textbox");
+  expect(input).toHaveAttribute("maxLength", "256");
   send.mockClear();
   fireEvent.change(input, { target: { value: "  Hello  " } });
   fireEvent.keyDown(input, { key: "Enter" });
   expect(send).toHaveBeenLastCalledWith("send", "Hello");
   expect(input).toHaveValue("");
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-it("rejects messages longer than 256 characters and preserves the draft", () => {
+it("redirects to dashboard on unsupported Pumpkin servers", () => {
+  push.mockClear();
   render(
-    <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
+    <VersionContext.Provider value={createMockVersionContext({ serverType: "Pumpkin" })}>
       <ChatPage/>
     </VersionContext.Provider>
   );
-  act(() => listeners.get("init")?.([]));
-  const input = screen.getByRole("textbox");
-  send.mockClear();
-  const longText = "a".repeat(257);
-  fireEvent.change(input, { target: { value: longText } });
-  fireEvent.keyDown(input, { key: "Enter" });
-  expect(send).not.toHaveBeenCalled();
-  expect(input).toHaveValue(longText);
-  expect(screen.getByRole("alert")).toHaveTextContent(/chat\.error\.invalid|请输入 1 至 256|Enter a single line/);
-});
-
-it("shows the connection state and keeps cached messages after a disconnect", () => {
-  render(
-    <VersionContext.Provider value={createMockVersionContext()}>
-      <ChatPage/>
-    </VersionContext.Provider>
-  );
-  act(() => listeners.get("init")?.([message(1)]));
-  act(() => listeners.get("disconnect")?.(undefined));
-  expect(screen.getByText("Message 1")).toBeInTheDocument();
-  expect(screen.getByRole("status")).toHaveTextContent(/dashboard\.error|无法连接到服务器|Unable to connect/);
-});
-
-it("reports the connection state instead of an empty history after a disconnect", () => {
-  render(
-    <VersionContext.Provider value={createMockVersionContext()}>
-      <ChatPage/>
-    </VersionContext.Provider>
-  );
-  const empty = /chat\.empty|暂无聊天消息|No chat messages yet/;
-  act(() => listeners.get("init")?.([]));
-  expect(screen.getByText(empty)).toBeInTheDocument();
-  act(() => listeners.get("disconnect")?.(undefined));
-  expect(screen.queryByText(empty)).not.toBeInTheDocument();
-  expect(screen.getByRole("status")).toHaveTextContent(/dashboard\.error|无法连接到服务器|Unable to connect/);
+  expect(push).toHaveBeenCalledWith("/panel/dashboard");
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });

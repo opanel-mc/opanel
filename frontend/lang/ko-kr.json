@@ -812,12 +812,10 @@
   "settings.update.download-update": "업데이트 다운로드",
   "settings.reset": "기본 설정으로 복원",
 
-  "chat.connecting": "연결 중",
-  "chat.reconnect": "다시 연결",
+  "chat.title": "채팅",
   "chat.empty": "채팅 메시지가 없습니다",
+  "chat.latest": "최신 메시지로 이동",
   "chat.placeholder": "전체 메시지 보내기…",
   "chat.send": "보내기",
-  "chat.latest": "최신 메시지로 이동",
-  "chat.unavailable": "이 서버에서는 채팅을 사용할 수 없습니다",
-  "chat.error.invalid": "1~256자의 메시지를 한 줄로 입력하세요"
+  "chat.ws.error": "채팅 웹소켓 연결 실패"
 }
