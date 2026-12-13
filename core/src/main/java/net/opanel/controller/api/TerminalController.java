@@ -50,41 +50,42 @@ public class TerminalController extends BaseController {
     };
 
     public Handler updateShortcut = ctx -> {
+        ShortcutRequestBodyType reqBody;
         try {
-            ShortcutRequestBodyType reqBody = ctx.bodyValidator(ShortcutRequestBodyType.class).get();
-            final String name = reqBody.name();
-            if(name == null || name.isBlank() || name.length() > SHORTCUT_NAME_MAX_LENGTH) {
-                sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid shortcut name.");
-                return;
-            }
-            if(reqBody.command() == null || reqBody.command().isBlank()) {
-                sendResponse(ctx, HttpStatus.BAD_REQUEST, "Shortcut command is missing.");
-                return;
-            }
+            reqBody = ctx.bodyValidator(ShortcutRequestBodyType.class)
+                    .check(body -> isValidShortcutName(body.name()), "Invalid shortcut name.")
+                    .check(body -> body.command() != null && !body.command().isBlank(), "Shortcut command is missing.")
+                    .get();
+        } catch (ValidationException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            return;
+        }
 
+        try {
             synchronized(shortcutsLock) {
                 Map<String, String> stored = Storage.get().getStoredData(StorageKey.TERMINAL_SHORTCUTS);
                 Map<String, String> shortcuts = new LinkedHashMap<>(stored);
-                shortcuts.put(name, reqBody.command());
+                shortcuts.put(reqBody.name(), reqBody.command());
                 Storage.get().setStoredData(StorageKey.TERMINAL_SHORTCUTS, shortcuts);
             }
             sendResponse(ctx, HttpStatus.OK);
-        } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid request body.");
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
     };
 
     public Handler removeShortcut = ctx -> {
+        final String name;
         try {
-            ShortcutRequestBodyType reqBody = ctx.bodyValidator(ShortcutRequestBodyType.class).get();
-            final String name = reqBody.name();
-            if(name == null || name.isBlank() || name.length() > SHORTCUT_NAME_MAX_LENGTH) {
-                sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid shortcut name.");
-                return;
-            }
+            name = ctx.bodyValidator(ShortcutRequestBodyType.class)
+                    .check(body -> isValidShortcutName(body.name()), "Invalid shortcut name.")
+                    .get().name();
+        } catch (ValidationException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            return;
+        }
 
+        try {
             synchronized(shortcutsLock) {
                 Map<String, String> stored = Storage.get().getStoredData(StorageKey.TERMINAL_SHORTCUTS);
                 Map<String, String> shortcuts = new LinkedHashMap<>(stored);
@@ -92,12 +93,14 @@ public class TerminalController extends BaseController {
                 Storage.get().setStoredData(StorageKey.TERMINAL_SHORTCUTS, shortcuts);
             }
             sendResponse(ctx, HttpStatus.OK);
-        } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid request body.");
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
     };
+
+    private static boolean isValidShortcutName(String name) {
+        return name != null && !name.isBlank() && name.length() <= SHORTCUT_NAME_MAX_LENGTH;
+    }
 
     private record ShortcutRequestBodyType(String name, String command) {}
 }
