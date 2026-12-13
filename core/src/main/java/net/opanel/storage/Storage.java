@@ -5,6 +5,7 @@ import net.opanel.config.MapConfiguration;
 import net.opanel.config.McpConfiguration;
 import net.opanel.config.OidcConfiguration;
 import net.opanel.config.OpenAPIConfiguration;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.monitor.ActivityData;
 import net.opanel.task.ScheduledTask;
 
@@ -85,14 +86,16 @@ public class Storage {
     }
 
     @SuppressWarnings("unchecked")
-    public <T> void setStoredData(StorageKey key, T data) {
+    public <T> void setStoredData(StorageKey key, T data) throws StorageWriteException {
         StorageFile<T> file = (StorageFile<T>) registeredStorageFiles.get(key);
-        if(file == null) return;
+        if(file == null) {
+            throw new IllegalArgumentException("Unregistered storage key: "+ key);
+        }
 
         try {
             file.write(data);
-        } catch (IOException e) {
-            System.err.println("Cannot read the storage file: "+ key.toString());
+        } catch (Exception e) {
+            throw new StorageWriteException(key, e);
         }
     }
 

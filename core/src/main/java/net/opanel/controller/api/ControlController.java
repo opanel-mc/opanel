@@ -9,6 +9,7 @@ import net.opanel.common.ServerType;
 import net.opanel.common.features.CodeOfConductFeature;
 import net.opanel.common.features.PaperConfigFeature;
 import net.opanel.controller.BaseController;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.storage.Storage;
 import net.opanel.storage.StorageKey;
 import net.opanel.utils.Utils;
@@ -298,6 +299,8 @@ public class ControlController extends BaseController {
 
             Storage.get().setStoredData(StorageKey.LAUNCH_COMMAND, launchCommand);
             sendResponse(ctx, HttpStatus.OK);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
         } catch (Exception e) {
             e.printStackTrace();
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());

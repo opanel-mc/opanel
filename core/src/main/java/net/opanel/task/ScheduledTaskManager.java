@@ -8,6 +8,7 @@ import com.cronutils.parser.CronParser;
 import net.opanel.OPanel;
 import net.opanel.common.OPanelServer;
 import net.opanel.exception.IllegalTaskCommandSyntaxException;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.storage.Storage;
 import net.opanel.storage.StorageKey;
 import net.opanel.utils.Utils;
@@ -17,6 +18,7 @@ import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Consumer;
 
 public class ScheduledTaskManager {
     private final OPanel plugin;
@@ -68,8 +70,29 @@ public class ScheduledTaskManager {
     }
 
     // Should be called within write lock
-    private void saveTasks() {
-        Storage.get().setStoredData(StorageKey.SCHEDULED_TASKS, new ArrayList<>(tasks));
+    private void saveTasks(List<ScheduledTask> newTasks) throws StorageWriteException {
+        Storage.get().setStoredData(StorageKey.SCHEDULED_TASKS, newTasks);
+    }
+
+    // Should be called within write lock
+    private void updateStoredTask(ScheduledTask task, Consumer<ScheduledTask> update) throws StorageWriteException {
+        ScheduledTask taskCopy = new ScheduledTask(
+            task.getId(),
+            task.getName(),
+            task.getCron(),
+            task.getCommands() == null ? null : new ArrayList<>(task.getCommands()),
+            task.isEnabled()
+        );
+        update.accept(taskCopy);
+        List<ScheduledTask> newTasks = new ArrayList<>(tasks);
+        newTasks.set(newTasks.indexOf(task), taskCopy);
+        saveTasks(newTasks);
+
+        // Scheduled callbacks keep a reference to the original task.
+        task.setName(taskCopy.getName());
+        task.setCron(taskCopy.getCron());
+        task.setCommands(taskCopy.getCommands());
+        task.setEnabled(taskCopy.isEnabled());
     }
 
     // Should be called within write lock
@@ -131,11 +154,12 @@ public class ScheduledTaskManager {
         }, timeout, TimeUnit.NANOSECONDS);
     }
 
-    public ScheduledTask createTask(String name, String cronExpression, List<String> commands) throws IllegalArgumentException, IllegalTaskCommandSyntaxException {
+    public ScheduledTask createTask(String name, String cronExpression, List<String> commands) throws IllegalArgumentException, IllegalTaskCommandSyntaxException, StorageWriteException {
         writeLock.lock();
         try {
             TaskCommandParser.parse(commands); // parse commands first to catch the syntax error if it has
             Cron cron = cronParser.parse(cronExpression); // parse cron first to catch the syntax error if it has
+            ExecutionTime executionTime = ExecutionTime.forCron(cron);
             ScheduledTask task = new ScheduledTask(
                 Utils.generateRandomCharSequence(16, false),
                 name,
@@ -143,18 +167,21 @@ public class ScheduledTaskManager {
                 new ArrayList<>(commands),
                 true
             );
+            List<ScheduledTask> newTasks = new ArrayList<>(tasks);
+            newTasks.add(task);
+            saveTasks(newTasks);
+
             tasks.add(task);
             if(started) {
-                scheduleTask(ExecutionTime.forCron(cron), task);
+                scheduleTask(executionTime, task);
             }
-            saveTasks();
             return task;
         } finally {
             writeLock.unlock();
         }
     }
 
-    public void deleteTask(String id) {
+    public void deleteTask(String id) throws StorageWriteException {
         writeLock.lock();
         try {
             ScheduledTask task = getTaskUnsafe(id);
@@ -162,13 +189,16 @@ public class ScheduledTaskManager {
                 throw new NoSuchElementException("Cannot find the task: " + id);
             }
 
+            List<ScheduledTask> newTasks = new ArrayList<>(tasks);
+            newTasks.remove(task);
+            saveTasks(newTasks);
+
             TaskFutureRef futureRef = taskFutureRefs.remove(id);
             if(futureRef != null && futureRef.future != null && !futureRef.future.isDone()) {
                 futureRef.future.cancel(false);
             }
 
             tasks.remove(task);
-            saveTasks();
         } finally {
             writeLock.unlock();
         }
@@ -197,7 +227,7 @@ public class ScheduledTaskManager {
             String name,
             String cronExpression,
             List<String> commands
-    ) throws IllegalArgumentException, IllegalTaskCommandSyntaxException {
+    ) throws IllegalArgumentException, IllegalTaskCommandSyntaxException, StorageWriteException {
         writeLock.lock();
         try {
             ScheduledTask task = getTaskUnsafe(id);
@@ -210,15 +240,15 @@ public class ScheduledTaskManager {
             TaskCommandParser.parse(commands);
             Cron cron = cronParser.parse(cronExpression);
             ExecutionTime executionTime = ExecutionTime.forCron(cron);
-            List<String> commandSnapshot = new ArrayList<>(commands);
-
-            task.setName(name);
-            task.setCron(cronExpression);
-            task.setCommands(commandSnapshot);
-            if(started) {
+            boolean cronChanged = !Objects.equals(task.getCron(), cronExpression);
+            updateStoredTask(task, taskCopy -> {
+                taskCopy.setName(name);
+                taskCopy.setCron(cronExpression);
+                taskCopy.setCommands(new ArrayList<>(commands));
+            });
+            if(started && cronChanged) {
                 scheduleTask(executionTime, task);
             }
-            saveTasks();
             return task;
         } finally {
             writeLock.unlock();
@@ -234,7 +264,7 @@ public class ScheduledTaskManager {
         return null;
     }
 
-    public void setTaskName(String id, String name) {
+    public void setTaskName(String id, String name) throws StorageWriteException {
         writeLock.lock();
         try {
             ScheduledTask task = getTaskUnsafe(id);
@@ -242,14 +272,13 @@ public class ScheduledTaskManager {
                 throw new NoSuchElementException("Cannot find the task: "+ id);
             }
 
-            task.setName(name);
-            saveTasks();
+            updateStoredTask(task, taskCopy -> taskCopy.setName(name));
         } finally {
             writeLock.unlock();
         }
     }
 
-    public void setTaskCron(String id, String cronExpression) throws IllegalArgumentException {
+    public void setTaskCron(String id, String cronExpression) throws IllegalArgumentException, StorageWriteException {
         writeLock.lock();
         try {
             ScheduledTask task = getTaskUnsafe(id);
@@ -258,17 +287,18 @@ public class ScheduledTaskManager {
             }
 
             Cron cron = cronParser.parse(cronExpression); // parse cron first to catch the syntax error if it has
-            task.setCron(cronExpression);
-            if(started) {
-                scheduleTask(ExecutionTime.forCron(cron), task);
+            ExecutionTime executionTime = ExecutionTime.forCron(cron);
+            boolean cronChanged = !Objects.equals(task.getCron(), cronExpression);
+            updateStoredTask(task, taskCopy -> taskCopy.setCron(cronExpression));
+            if(started && cronChanged) {
+                scheduleTask(executionTime, task);
             }
-            saveTasks();
         } finally {
             writeLock.unlock();
         }
     }
 
-    public void setTaskCommands(String id, List<String> commands) throws IllegalTaskCommandSyntaxException {
+    public void setTaskCommands(String id, List<String> commands) throws IllegalTaskCommandSyntaxException, StorageWriteException {
         writeLock.lock();
         try {
             ScheduledTask task = getTaskUnsafe(id);
@@ -277,14 +307,13 @@ public class ScheduledTaskManager {
             }
 
             TaskCommandParser.parse(commands); // parse commands first to catch syntax error if it has
-            task.setCommands(new ArrayList<>(commands));
-            saveTasks();
+            updateStoredTask(task, taskCopy -> taskCopy.setCommands(new ArrayList<>(commands)));
         } finally {
             writeLock.unlock();
         }
     }
 
-    public void setTaskEnabled(String id, boolean enabled) {
+    public void setTaskEnabled(String id, boolean enabled) throws StorageWriteException {
         writeLock.lock();
         try {
             ScheduledTask task = getTaskUnsafe(id);
@@ -292,8 +321,7 @@ public class ScheduledTaskManager {
                 throw new NoSuchElementException("Cannot find the task: "+ id);
             }
 
-            task.setEnabled(enabled);
-            saveTasks();
+            updateStoredTask(task, taskCopy -> taskCopy.setEnabled(enabled));
         } finally {
             writeLock.unlock();
         }
@@ -309,7 +337,9 @@ public class ScheduledTaskManager {
             }
             taskFutureRefs.clear();
             executor.shutdownNow();
-            saveTasks();
+            saveTasks(new ArrayList<>(tasks));
+        } catch (StorageWriteException e) {
+            plugin.logger.error("Failed to save scheduled tasks during shutdown: "+ e.getCause());
         } finally {
             writeLock.unlock();
         }

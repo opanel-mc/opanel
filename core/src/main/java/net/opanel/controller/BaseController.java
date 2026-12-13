@@ -7,6 +7,7 @@ import io.javalin.validation.ValidationError;
 import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.common.OPanelServer;
+import net.opanel.exception.StorageWriteException;
 
 import java.io.*;
 import java.nio.file.Files;
@@ -97,6 +98,21 @@ public abstract class BaseController {
         }
     }
 
+    protected void sendBodyValidationError(Context ctx, ValidationException e) {
+        String errMsg = e.getErrors().values().stream()
+                .flatMap(List::stream)
+                .map(ValidationError::getMessage)
+                .filter(message -> !message.equals("DESERIALIZATION_FAILED") && !message.equals("NULLCHECK_FAILED"))
+                .findFirst()
+                .orElse("Request body is invalid.");
+        sendResponse(ctx, HttpStatus.BAD_REQUEST, errMsg);
+    }
+
+    protected void sendStorageWriteError(Context ctx, StorageWriteException e) {
+        plugin.logger.error(e.getMessage());
+        sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save data.");
+    }
+
     protected boolean handleEtag(Context ctx, String etag) {
         ctx.header("ETag", etag);
         String ifNoneMatch = ctx.header("If-None-Match");
@@ -146,14 +162,5 @@ public abstract class BaseController {
             }
         }
         return null;
-    }
-
-    protected static String getBodyValidationError(ValidationException e) {
-        return e.getErrors().values().stream()
-                .flatMap(List::stream)
-                .map(ValidationError::getMessage)
-                .filter(message -> !message.equals("DESERIALIZATION_FAILED") && !message.equals("NULLCHECK_FAILED"))
-                .findFirst()
-                .orElse("Request body is invalid.");
     }
 }

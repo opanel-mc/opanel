@@ -7,6 +7,7 @@ import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.controller.BaseController;
 import net.opanel.exception.IllegalTaskCommandSyntaxException;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.task.ScheduledTask;
 import net.opanel.task.ScheduledTaskManager;
 import net.opanel.utils.Utils;
@@ -50,7 +51,7 @@ public class TasksController extends BaseController {
             reqBody = getTaskRequestBody(ctx);
             name = Utils.base64ToString(reqBody.name());
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         } catch (IllegalArgumentException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid task name.");
@@ -67,6 +68,8 @@ public class TasksController extends BaseController {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Illegal commands syntax: "+ e.getMessage());
         } catch (IllegalArgumentException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Illegal cron expression: "+ e.getMessage());
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
@@ -79,7 +82,7 @@ public class TasksController extends BaseController {
         try {
             reqBody = getTaskRequestBody(ctx);
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         }
 
@@ -92,6 +95,8 @@ public class TasksController extends BaseController {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Illegal cron expression: "+ e.getMessage());
         } catch (NoSuchElementException e) {
             sendResponse(ctx, HttpStatus.NOT_FOUND, "Task not found: " + id);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
@@ -110,6 +115,8 @@ public class TasksController extends BaseController {
             sendResponse(ctx, HttpStatus.OK);
         } catch (NoSuchElementException e) {
             sendResponse(ctx, HttpStatus.NOT_FOUND, "Task not found: " + id);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
@@ -123,6 +130,8 @@ public class TasksController extends BaseController {
             sendResponse(ctx, HttpStatus.OK);
         } catch (NoSuchElementException e) {
             sendResponse(ctx, HttpStatus.NOT_FOUND, "Task not found: " + id);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }

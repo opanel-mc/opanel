@@ -7,6 +7,7 @@ import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.config.MapConfiguration;
 import net.opanel.controller.BaseController;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.map.MapRenderManager;
 import net.opanel.map.TileCompressor;
 import net.opanel.storage.Storage;
@@ -22,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 public class MapController extends BaseController {
-    private MapConfiguration config;
+    private volatile MapConfiguration config;
     private boolean originalEnabled;
 
     public MapController(OPanel plugin) {
@@ -45,9 +46,12 @@ public class MapController extends BaseController {
             return;
         }
 
-        config.enabled = enabled.equals("1");
-        Storage.get().setStoredData(StorageKey.MAP_CONFIG, config);
-        sendResponse(ctx, HttpStatus.OK);
+        try {
+            updateConfig(enabled.equals("1"));
+            sendResponse(ctx, HttpStatus.OK);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+        }
     };
 
     public Handler getAvailableTiles = ctx -> {
@@ -115,7 +119,7 @@ public class MapController extends BaseController {
                     )
                     .get();
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         }
 
@@ -185,7 +189,7 @@ public class MapController extends BaseController {
                     )
                     .get();
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         }
 
@@ -216,6 +220,12 @@ public class MapController extends BaseController {
 
         sendContent(ctx, tilesData, ContentType.APPLICATION_OCTET_STREAM);
     };
+
+    private synchronized void updateConfig(boolean enabled) throws StorageWriteException {
+        MapConfiguration newConfig = new MapConfiguration(enabled);
+        Storage.get().setStoredData(StorageKey.MAP_CONFIG, newConfig);
+        config = newConfig;
+    }
 
     private static String computeBundleHash(LinkedHashMap<Long, byte[]> tiles) {
         StringBuilder sb = new StringBuilder(tiles.size() * 16);
