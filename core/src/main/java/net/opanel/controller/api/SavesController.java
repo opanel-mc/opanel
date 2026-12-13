@@ -235,7 +235,7 @@ public class SavesController extends BaseController {
                     .get();
             displayName = Utils.base64ToString(reqBody.displayName());
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         } catch (IllegalArgumentException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid display name.");

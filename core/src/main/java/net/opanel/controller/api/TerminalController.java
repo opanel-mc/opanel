@@ -58,7 +58,7 @@ public class TerminalController extends BaseController {
                     .check(body -> body.command() != null && !body.command().isBlank(), "Shortcut command is missing.")
                     .get();
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         }
 
@@ -84,7 +84,7 @@ public class TerminalController extends BaseController {
                     .check(body -> isValidShortcutName(body.name()), "Invalid shortcut name.")
                     .get().name();
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         }
 

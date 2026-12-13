@@ -46,7 +46,7 @@ public class AuthController extends BaseController {
                     .check(body -> AccessKeyHasher.isValidInputLength(body.accessKey()), "Access key is invalid.")
                     .get();
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         }
 

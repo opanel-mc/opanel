@@ -41,7 +41,7 @@ public class GamerulesController extends BaseController {
                     .check(body -> body.gamerules() != null, "Gamerules is missing.")
                     .get();
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         }
 

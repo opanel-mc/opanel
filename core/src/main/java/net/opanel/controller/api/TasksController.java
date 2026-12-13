@@ -51,7 +51,7 @@ public class TasksController extends BaseController {
             reqBody = getTaskRequestBody(ctx);
             name = Utils.base64ToString(reqBody.name());
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         } catch (IllegalArgumentException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid task name.");
@@ -82,7 +82,7 @@ public class TasksController extends BaseController {
         try {
             reqBody = getTaskRequestBody(ctx);
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         }
 

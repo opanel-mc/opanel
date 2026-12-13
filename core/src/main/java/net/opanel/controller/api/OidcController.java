@@ -146,7 +146,7 @@ public class OidcController extends BaseController {
                     .check(body -> AccessKeyHasher.isValidInputLength(body.accessKey()), "Access key is missing.")
                     .get();
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         }
 
@@ -223,7 +223,7 @@ public class OidcController extends BaseController {
         try {
             userId = getAllowedUserId(ctx);
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         }
 
@@ -245,7 +245,7 @@ public class OidcController extends BaseController {
         try {
             userId = getAllowedUserId(ctx);
         } catch (ValidationException e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            sendBodyValidationError(ctx, e);
             return;
         }
 
