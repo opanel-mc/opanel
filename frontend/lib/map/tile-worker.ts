@@ -29,10 +29,6 @@ function getTileKey(save: string, x: number, z: number): string {
   return `${save}/${x}.${z}`;
 }
 
-function getTileBundleKey(save: string, xMin: number, zMin: number, xMax: number, zMax: number): string {
-  return `${save}:${xMin},${zMin},${xMax},${zMax}`;
-}
-
 class TileWorker {
   private canvas: OffscreenCanvas | null = null;
   private ctx: OffscreenCanvasRenderingContext2D | null = null;
@@ -52,7 +48,6 @@ class TileWorker {
   private readonly loadedTiles = new Set<string>();
   private readonly macroCanvases = new Map<string, OffscreenCanvas>();
   private readonly inflight = new Set<string>();
-  private readonly inflightBundles = new Set<string>();
 
   private readonly frameTimes: number[] = [];
   private fpsReportTimer: NodeJS.Timeout | null = null;
@@ -145,7 +140,6 @@ class TileWorker {
     this.loadedTiles.clear();
     this.macroCanvases.clear();
     this.inflight.clear();
-    this.inflightBundles.clear();
 
     this.render(this.currentViewport);
     this.loadTilesInBounds(this.currentViewport);
@@ -210,10 +204,7 @@ class TileWorker {
       return;
     }
 
-    const bKey = getTileBundleKey(this.saveName, xMin, zMin, xMax, zMax);
-    if(this.inflightBundles.has(bKey)) return;
-    this.inflightBundles.add(bKey);
-
+    // Dedupe per tile via `inflight` only, so a settings change can request tiles a pending bundle does not cover
     for(const key of pendingKeys) {
       this.inflight.add(key);
     }
@@ -232,7 +223,6 @@ class TileWorker {
         for(const key of pendingKeys) {
           this.inflight.delete(key);
         }
-        this.inflightBundles.delete(bKey);
       }
       this.reloadPendingTiles();
     }
