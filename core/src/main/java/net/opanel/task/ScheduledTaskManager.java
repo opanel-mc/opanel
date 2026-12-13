@@ -240,12 +240,13 @@ public class ScheduledTaskManager {
             TaskCommandParser.parse(commands);
             Cron cron = cronParser.parse(cronExpression);
             ExecutionTime executionTime = ExecutionTime.forCron(cron);
+            boolean cronChanged = !Objects.equals(task.getCron(), cronExpression);
             updateStoredTask(task, taskCopy -> {
                 taskCopy.setName(name);
                 taskCopy.setCron(cronExpression);
                 taskCopy.setCommands(new ArrayList<>(commands));
             });
-            if(started) {
+            if(started && cronChanged) {
                 scheduleTask(executionTime, task);
             }
             return task;
@@ -287,8 +288,9 @@ public class ScheduledTaskManager {
 
             Cron cron = cronParser.parse(cronExpression); // parse cron first to catch the syntax error if it has
             ExecutionTime executionTime = ExecutionTime.forCron(cron);
+            boolean cronChanged = !Objects.equals(task.getCron(), cronExpression);
             updateStoredTask(task, taskCopy -> taskCopy.setCron(cronExpression));
-            if(started) {
+            if(started && cronChanged) {
                 scheduleTask(executionTime, task);
             }
         } finally {
