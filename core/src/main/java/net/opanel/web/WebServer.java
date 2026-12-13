@@ -214,6 +214,9 @@ public class WebServer {
             path("terminal", Set.of(PANEL_OR_MCP), () -> {
                 get("/", terminalController.getCommands); // for mcp
                 post("/", terminalController.sendCommand); // for mcp
+                get("shortcuts", terminalController.getShortcuts);
+                post("shortcuts", terminalController.updateShortcut);
+                delete("shortcuts", terminalController.removeShortcut);
             });
             post("security", securityController.updateAccessKey, PANEL_SESSION);
             get("version", versionController.getVersionInfo, PANEL_OR_MCP);

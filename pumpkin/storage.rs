@@ -5,7 +5,7 @@ use std::{
 };
 
 use serde::{Serialize, de::DeserializeOwned};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use thiserror::Error;
 use tokio::{fs, sync::Mutex};
 
@@ -172,6 +172,19 @@ impl Storage {
         merge_json_values(&mut document.raw, update);
         write_json_value(&path, &document.raw).await?;
         Ok(result)
+    }
+
+    /// Every key belongs to the map, so merging the old document would restore deleted entries.
+    pub(crate) async fn update_json_map(
+        &self,
+        file: &JsonFile<Map<String, Value>>,
+        update: impl FnOnce(&mut Map<String, Value>),
+    ) -> Result<(), StorageError> {
+        let _access = self.access.lock().await;
+        let path = self.resolve(file.file_name)?;
+        let mut map = self.load_json_document_unlocked(file).await?.value;
+        update(&mut map);
+        write_json_value(&path, &map).await
     }
 
     pub(crate) async fn read_text(&self, file: &TextFile) -> Result<String, StorageError> {

@@ -1,6 +1,6 @@
 "use client";
 
-import type { CommandShortcut } from "@/lib/types";
+import type { CommandShortcut, TerminalShortcutsResponse } from "@/lib/types";
 import {
   type KeyboardEvent,
   useCallback,
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { AutocompleteInput } from "@/components/autocomplete-input";
 import { cn, getCurrentArgumentIndex } from "@/lib/utils";
 import { SubPage } from "../sub-page";
+import { sendDeleteRequest, sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
 import { changeSettings, getSettings } from "@/lib/settings";
 import { googleSansCode } from "@/lib/fonts";
 import { $ } from "@/lib/i18n";
@@ -70,7 +71,8 @@ export default function Terminal() {
   const [showWarnLevel, setShowWarnLevel] = useState(getSettings("terminal.log-levels").includes("WARN"));
   const [showErrorLevel, setShowErrorLevel] = useState(getSettings("terminal.log-levels").includes("ERROR"));
   const [fullscreen, setFullscreen] = useState(false);
-  const [shortcuts, setShortcuts] = useState<CommandShortcut[]>(getSettings("terminal.shortcuts"));
+  const [legacyShortcuts, setLegacyShortcuts] = useState(getSettings("terminal.shortcuts") ?? []);
+  const [serverShortcuts, setServerShortcuts] = useState<Record<string, string>>({});
   const [editingShortcuts, setEditingShortcuts] = useState(false);
   const [isTypingMCDRCommand, setTypingMCDRCommand] = useState(false);
 
@@ -79,6 +81,14 @@ export default function Terminal() {
   const [searchCaseSensitive, setSearchCaseSensitive] = useState(false);
   const [searchRegexMode, setSearchRegexMode] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const shortcuts = new Map<string, CommandShortcut>();
+  for(const shortcut of legacyShortcuts) {
+    if(!shortcuts.has(shortcut.name)) shortcuts.set(shortcut.name, shortcut);
+  }
+  for(const [name, command] of Object.entries(serverShortcuts)) {
+    if(!shortcuts.has(name)) shortcuts.set(name, { name, command });
+  }
 
   const handleSend = useCallback(() => {
     if(!inputRef.current || !client) return;
@@ -180,15 +190,72 @@ export default function Terminal() {
     setFullscreen(!!document.fullscreenElement);
   };
 
-  const handleRemoveShortcut = (index: number) => {
-    const original = getSettings("terminal.shortcuts");
-    if(index < 0 || index >= original.length) return;
-
-    const newShortcuts = [];
-    for(let i = 0; i < original.length; i++) {
-      if(i !== index) newShortcuts.push(original[i]);
+  const fetchShortcuts = async () => {
+    try {
+      const res = await sendGetRequest<TerminalShortcutsResponse>("/api/terminal/shortcuts");
+      setServerShortcuts((current) => ({ ...res.shortcuts, ...current }));
+    } catch (e: any) {
+      toastError(e, $("terminal.shortcut.fetch.error"), [
+        [401, $("common.error.401")],
+        [500, $("common.error.500")]
+      ]);
     }
-    setShortcuts(newShortcuts);
+  };
+
+  const handleCreateShortcut = async (shortcut: CommandShortcut) => {
+    try {
+      await sendPostRequest("/api/terminal/shortcuts", shortcut);
+      setServerShortcuts((current) => ({ ...current, [shortcut.name]: shortcut.command }));
+    } catch (e: any) {
+      toastError(e, $("terminal.shortcut.create.error"), [
+        [400, $("common.error.400")],
+        [401, $("common.error.401")],
+        [500, $("common.error.500")]
+      ]);
+    }
+  };
+
+  const handleRemoveShortcut = async (shortcut: CommandShortcut) => {
+    if(legacyShortcuts.includes(shortcut)) {
+      const remaining = legacyShortcuts.filter((item) => item !== shortcut);
+      changeSettings("terminal.shortcuts", remaining);
+      setLegacyShortcuts(remaining);
+      return;
+    }
+
+    try {
+      const { name } = shortcut;
+      await sendDeleteRequest("/api/terminal/shortcuts", { name });
+      setServerShortcuts((current) => {
+        const remaining = { ...current };
+        delete remaining[name];
+        return remaining;
+      });
+    } catch (e: any) {
+      toastError(e, $("terminal.shortcut.remove.error"), [
+        [400, $("common.error.400")],
+        [401, $("common.error.401")],
+        [500, $("common.error.500")]
+      ]);
+    }
+  };
+
+  const handleMigrateShortcut = async (shortcut: CommandShortcut) => {
+    try {
+      await sendPostRequest("/api/terminal/shortcuts", shortcut);
+      setServerShortcuts((current) => ({ ...current, [shortcut.name]: shortcut.command }));
+
+      const remaining = legacyShortcuts.filter((item) => item !== shortcut);
+      changeSettings("terminal.shortcuts", remaining);
+      setLegacyShortcuts(remaining);
+      toast.success($("terminal.shortcut.migrate.success", shortcut.name));
+    } catch (e: any) {
+      toastError(e, $("terminal.shortcut.migrate.error"), [
+        [400, $("common.error.400")],
+        [401, $("common.error.401")],
+        [500, $("common.error.500")]
+      ]);
+    }
   };
 
   useEffect(() => {
@@ -210,8 +277,8 @@ export default function Terminal() {
   }, [historyList]);
 
   useEffect(() => {
-    changeSettings("terminal.shortcuts", shortcuts);
-  }, [shortcuts]);
+    fetchShortcuts();
+  }, []);
 
   useEffect(() => {
     changeSettings("terminal.log-levels", getLogLevels(showInfoLevel, showWarnLevel, showErrorLevel));
@@ -273,10 +340,10 @@ export default function Terminal() {
                 !!MCDR
               </Button>
             )}
-            {shortcuts.map((shortcut, i) => (
+            {Array.from(shortcuts.values()).map((shortcut) => (
               <div
                 className="relative *:cursor-pointer"
-                key={i}>
+                key={shortcut.name}>
                 <Button
                   variant="outline"
                   size="xs"
@@ -292,7 +359,7 @@ export default function Terminal() {
                 {editingShortcuts && (
                   <button
                     className="absolute -top-1 -left-2 rounded-full bg-accent p-0.5 z-10"
-                    onClick={() => handleRemoveShortcut(i)}>
+                    onClick={() => handleRemoveShortcut(shortcut)}>
                     <X size={13}/>
                   </button>
                 )}
@@ -300,7 +367,9 @@ export default function Terminal() {
             ))}
             <div className="flex *:cursor-pointer">
               <CreateShortcutDialog
-                onCreate={(shortcut) => setShortcuts((current) => [...current, shortcut])}
+                legacyShortcuts={legacyShortcuts}
+                onCreate={handleCreateShortcut}
+                onMigrate={handleMigrateShortcut}
                 asChild>
                 <Button
                   variant="ghost"

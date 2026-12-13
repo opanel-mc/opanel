@@ -1,5 +1,5 @@
 import type { CommandShortcut } from "@/lib/types";
-import { type PropsWithChildren, useEffect, useId, useState } from "react";
+import { type PropsWithChildren, useEffect, useId, useState, useTransition } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -36,12 +36,17 @@ const formSchema = z.object({
 export function CreateShortcutDialog({
   children,
   asChild,
-  onCreate
+  legacyShortcuts = [],
+  onCreate,
+  onMigrate
 }: PropsWithChildren & {
   asChild?: boolean
+  legacyShortcuts?: CommandShortcut[]
   onCreate?: (shortcut: CommandShortcut) => void
+  onMigrate?: (shortcut: CommandShortcut) => Promise<void>
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [migrating, startMigration] = useTransition();
   const formId = useId();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -72,7 +77,7 @@ export function CreateShortcutDialog({
   return (
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
       <DialogTrigger asChild={asChild}>{children}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <form className="flex flex-col gap-4" onSubmit={form.handleSubmit(handleSubmit)}>
           <DialogHeader>
             <DialogTitle>{$("terminal.shortcut.create.title")}</DialogTitle>
@@ -124,6 +129,34 @@ export function CreateShortcutDialog({
             <Button type="submit">{$("dialog.create")}</Button>
           </DialogFooter>
         </form>
+        
+        {(onMigrate && legacyShortcuts.length > 0) && (
+          <section className="min-w-0 border-t pt-4">
+            <h3 className="text-sm font-medium">{$("terminal.shortcut.migrate.title")}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{$("terminal.shortcut.migrate.description")}</p>
+            <ul className="mt-2 max-h-48 overflow-y-auto divide-y o-scrollbar">
+              {legacyShortcuts.map((shortcut, i) => (
+                <li key={i} className="flex items-center gap-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{shortcut.name}</p>
+                    <p className={`truncate text-xs text-muted-foreground ${googleSansCode.className}`} title={shortcut.command}>
+                      {shortcut.command}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="cursor-pointer"
+                    disabled={migrating}
+                    onClick={() => startMigration(() => onMigrate(shortcut))}>
+                    {$("terminal.shortcut.migrate")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </DialogContent>
     </Dialog>
   );

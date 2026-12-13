@@ -6,6 +6,7 @@ import { createMockTerminalWsClient, createTerminalSettingsState } from "@/test/
 import { createMockVersionContext } from "@/test/contexts-helper";
 import { mockUseIsMobile, setMockUseIsMobile } from "@/test/test-helper";
 import { VersionContext } from "@/contexts/api-context";
+import { sendGetRequest, sendPostRequest } from "@/lib/api";
 import Terminal from "./page";
 
 mockUseIsMobile();
@@ -22,6 +23,13 @@ const { wsRef, settingsRef, changeSettingsSpy } = vi.hoisted(() => ({
 
 vi.mock("@/hooks/use-websocket", () => ({
   useWebSocket: () => wsRef.current?.client ?? null
+}));
+
+vi.mock("@/lib/api", () => ({
+  sendGetRequest: vi.fn(async () => ({ shortcuts: { "Set Day": "time set noon", List: "list" } })),
+  sendPostRequest: vi.fn(),
+  sendDeleteRequest: vi.fn(),
+  toastError: vi.fn()
 }));
 
 vi.mock("@/lib/settings", () => ({
@@ -362,7 +370,10 @@ describe("test terminal page", () => {
     render(<Terminal />);
 
     const input = screen.getByTestId("terminal-input") as HTMLInputElement;
+    const listButton = await screen.findByRole("button", { name: "List" });
     const setDayButton = screen.getByRole("button", { name: "Set Day" });
+    expect(sendGetRequest).toHaveBeenCalledWith("/api/terminal/shortcuts");
+    expect(setDayButton).toAppearBefore(listButton);
     input.blur();
     fireEvent.click(setDayButton);
 
@@ -376,16 +387,11 @@ describe("test terminal page", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "create-shortcut" }));
-    expect(screen.getByRole("button", { name: "Hello Shortcut" })).toBeInTheDocument();
-
-    expect(changeSettingsSpy).toHaveBeenCalledWith(
-      "terminal.shortcuts",
-      expect.arrayContaining([
-        expect.objectContaining({ name: "Hello Shortcut", command: "say hello" })
-      ])
-    );
-
-    const helloShortcutButton = screen.getByRole("button", { name: "Hello Shortcut" });
+    const helloShortcutButton = await screen.findByRole("button", { name: "Hello Shortcut" });
+    expect(sendPostRequest).toHaveBeenCalledWith("/api/terminal/shortcuts", {
+      name: "Hello Shortcut", command: "say hello"
+    });
+    expect(changeSettingsSpy).not.toHaveBeenCalledWith("terminal.shortcuts", expect.anything());
     input.blur();
     fireEvent.click(helloShortcutButton);
 

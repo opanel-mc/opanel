@@ -24,34 +24,46 @@ public class StorageFile<T> {
     private final Type dataType;
     private final T defaultValue;
     private final JsonElement defaultJsonTree;
+    private final boolean autoFillMissingValues;
     private final boolean isPlainText;
 
     public StorageFile(String fileName, Type dataType, T defaultValue) {
+        this(fileName, dataType, defaultValue, true);
+    }
+
+    public StorageFile(String fileName, Type dataType, T defaultValue, boolean autoFillMissingValues) {
         this(
             fileName,
             dataType,
             createGsonBuilder().create(),
-            defaultValue
+            defaultValue,
+            autoFillMissingValues
         );
     }
 
     public StorageFile(String fileName, Type dataType, Object typeAdapter, T defaultValue) {
+        this(fileName, dataType, typeAdapter, defaultValue, true);
+    }
+
+    public StorageFile(String fileName, Type dataType, Object typeAdapter, T defaultValue, boolean autoFillMissingValues) {
         this(
             fileName,
             dataType,
             createGsonBuilder()
                 .registerTypeAdapter(dataType, typeAdapter)
                 .create(),
-            defaultValue
+            defaultValue,
+            autoFillMissingValues
         );
     }
 
-    private StorageFile(String fileName, Type dataType, Gson gson, T defaultValue) {
+    private StorageFile(String fileName, Type dataType, Gson gson, T defaultValue, boolean autoFillMissingValues) {
         filePath = OPanel.OPANEL_DIR_PATH.resolve(fileName);
         this.dataType = dataType;
         this.gson = gson;
         this.defaultValue = defaultValue;
-        this.defaultJsonTree = gson.toJsonTree(defaultValue, dataType);
+        this.autoFillMissingValues = autoFillMissingValues;
+        this.defaultJsonTree = autoFillMissingValues ? gson.toJsonTree(defaultValue, dataType) : null;
         isPlainText = false;
 
         if(!Files.exists(filePath)) {
@@ -70,6 +82,7 @@ public class StorageFile<T> {
         gson = null;
         this.defaultValue = (T) defaultValue;
         defaultJsonTree = null;
+        autoFillMissingValues = false;
         isPlainText = true;
 
         if(!Files.exists(filePath)) {
@@ -106,7 +119,7 @@ public class StorageFile<T> {
             return defaultValue;
         }
 
-        if(fillMissingValues(jsonTree, defaultJsonTree)) {
+        if(autoFillMissingValues && fillMissingValues(jsonTree, defaultJsonTree)) {
             Files.writeString(filePath, gson.toJson(jsonTree), StandardOpenOption.TRUNCATE_EXISTING);
         }
 

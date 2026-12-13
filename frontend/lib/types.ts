@@ -199,6 +199,11 @@ export interface CommandShortcut {
   command: string
 }
 
+/** `/api/terminal/shortcuts` */
+export interface TerminalShortcutsResponse {
+  shortcuts: Record<string, string>
+}
+
 /** `/api/version` */
 export interface VersionResponse {
   serverType: ServerType
