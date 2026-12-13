@@ -7,6 +7,7 @@ import io.javalin.validation.ValidationError;
 import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.common.OPanelServer;
+import net.opanel.exception.StorageWriteException;
 
 import java.io.*;
 import java.nio.file.Files;
@@ -51,6 +52,11 @@ public abstract class BaseController {
         jsonObj.put("code", okStatus.getCode());
         jsonObj.put("error", "");
         ctx.json(jsonObj);
+    }
+
+    protected void sendStorageWriteError(Context ctx, StorageWriteException e) {
+        plugin.logger.error(e.getMessage());
+        sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save data.");
     }
 
     protected void sendContent(Context ctx, byte[] bytes, ContentType contentType, String fileName) {

@@ -5,6 +5,7 @@ import io.javalin.http.HttpStatus;
 import net.opanel.OPanel;
 import net.opanel.config.OpenAPIConfiguration;
 import net.opanel.controller.BaseController;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.storage.Storage;
 import net.opanel.storage.StorageKey;
 
@@ -20,7 +21,12 @@ public class OpenAPIController extends BaseController {
     }
 
     public Handler getOpenAPIEnabled = ctx -> {
-        ensureInterfaceConfig();
+        try {
+            ensureInterfaceConfig();
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+            return;
+        }
 
         HashMap<String, Object> obj = new HashMap<>();
         obj.put("enabled", config.enabled);
@@ -34,11 +40,14 @@ public class OpenAPIController extends BaseController {
             return;
         }
 
-        ensureInterfaceConfig();
-
-        config.enabled = enabled.equals("1");
-        Storage.get().setStoredData(StorageKey.OPEN_API_CONFIG, config);
-        sendResponse(ctx, HttpStatus.OK);
+        try {
+            ensureInterfaceConfig();
+            config.enabled = enabled.equals("1");
+            Storage.get().setStoredData(StorageKey.OPEN_API_CONFIG, config);
+            sendResponse(ctx, HttpStatus.OK);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+        }
     };
 
     public Handler getInterfaceEnabled = ctx -> {
@@ -48,13 +57,18 @@ public class OpenAPIController extends BaseController {
             return;
         }
 
-        ensureInterfaceConfig();
-
-        Boolean enabled = config.interfaces.get(interfaceName);
-        if(enabled == null) {
-            enabled = true;
-            config.interfaces.put(interfaceName, true);
-            Storage.get().setStoredData(StorageKey.OPEN_API_CONFIG, config);
+        Boolean enabled;
+        try {
+            ensureInterfaceConfig();
+            enabled = config.interfaces.get(interfaceName);
+            if(enabled == null) {
+                enabled = true;
+                config.interfaces.put(interfaceName, true);
+                Storage.get().setStoredData(StorageKey.OPEN_API_CONFIG, config);
+            }
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+            return;
         }
 
         HashMap<String, Object> obj = new HashMap<>();
@@ -75,14 +89,17 @@ public class OpenAPIController extends BaseController {
             return;
         }
 
-        ensureInterfaceConfig();
-
-        config.interfaces.put(interfaceName, enabled.equals("1"));
-        Storage.get().setStoredData(StorageKey.OPEN_API_CONFIG, config);
-        sendResponse(ctx, HttpStatus.OK);
+        try {
+            ensureInterfaceConfig();
+            config.interfaces.put(interfaceName, enabled.equals("1"));
+            Storage.get().setStoredData(StorageKey.OPEN_API_CONFIG, config);
+            sendResponse(ctx, HttpStatus.OK);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+        }
     };
 
-    private void ensureInterfaceConfig() {
+    private void ensureInterfaceConfig() throws StorageWriteException {
         if(config == null) {
             config = new OpenAPIConfiguration(false, OpenAPIConfiguration.createDefaultInterfaces());
         }

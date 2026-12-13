@@ -5,6 +5,7 @@ import io.javalin.http.HttpStatus;
 import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.controller.BaseController;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.storage.Storage;
 import net.opanel.storage.StorageKey;
 
@@ -69,6 +70,8 @@ public class TerminalController extends BaseController {
                 Storage.get().setStoredData(StorageKey.TERMINAL_SHORTCUTS, shortcuts);
             }
             sendResponse(ctx, HttpStatus.OK);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
@@ -93,6 +96,8 @@ public class TerminalController extends BaseController {
                 Storage.get().setStoredData(StorageKey.TERMINAL_SHORTCUTS, shortcuts);
             }
             sendResponse(ctx, HttpStatus.OK);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }

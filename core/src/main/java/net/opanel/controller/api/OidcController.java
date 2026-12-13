@@ -9,6 +9,7 @@ import net.opanel.OPanel;
 import net.opanel.config.OPanelConfiguration;
 import net.opanel.config.OidcConfiguration;
 import net.opanel.controller.BaseController;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.storage.Storage;
 import net.opanel.storage.StorageKey;
 import net.opanel.web.AccessKeyHasher;
@@ -179,16 +180,11 @@ public class OidcController extends BaseController {
             }
         }
 
-        OidcConfiguration oidcConfig = Storage.get().getStoredData(StorageKey.OIDC_CONFIG);
-        if(oidcConfig == null) {
-            oidcConfig = new OidcConfiguration();
-        }
-        if(oidcConfig.allowedUserIds == null) {
-            oidcConfig.allowedUserIds = new java.util.ArrayList<>();
-        }
-        if(!oidcConfig.allowedUserIds.contains(pendingUserId)) {
-            oidcConfig.allowedUserIds.add(pendingUserId);
-            Storage.get().setStoredData(StorageKey.OIDC_CONFIG, oidcConfig);
+        try {
+            ensureAllowedUser(pendingUserId);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+            return;
         }
 
         String token = JwtManager.generateToken(activeHashedKey, config.salt);
@@ -231,16 +227,12 @@ public class OidcController extends BaseController {
             return;
         }
 
-        OidcConfiguration oidcConfig = Storage.get().getStoredData(StorageKey.OIDC_CONFIG);
-        if(oidcConfig == null) {
-            oidcConfig = new OidcConfiguration();
-        }
-        if(oidcConfig.allowedUserIds == null) {
-            oidcConfig.allowedUserIds = new java.util.ArrayList<>();
-        }
-        if(!oidcConfig.allowedUserIds.contains(userId)) {
-            oidcConfig.allowedUserIds.add(userId);
-            Storage.get().setStoredData(StorageKey.OIDC_CONFIG, oidcConfig);
+        OidcConfiguration oidcConfig;
+        try {
+            oidcConfig = ensureAllowedUser(userId);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+            return;
         }
 
         HashMap<String, Object> res = new HashMap<>();
@@ -264,12 +256,32 @@ public class OidcController extends BaseController {
         }
 
         oidcConfig.allowedUserIds.remove(userId);
-        Storage.get().setStoredData(StorageKey.OIDC_CONFIG, oidcConfig);
+        try {
+            Storage.get().setStoredData(StorageKey.OIDC_CONFIG, oidcConfig);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+            return;
+        }
 
         HashMap<String, Object> res = new HashMap<>();
         res.put("allowedUserIds", oidcConfig.allowedUserIds);
         sendResponse(ctx, res);
     };
+
+    private OidcConfiguration ensureAllowedUser(String userId) throws StorageWriteException {
+        OidcConfiguration oidcConfig = Storage.get().getStoredData(StorageKey.OIDC_CONFIG);
+        if(oidcConfig == null) {
+            oidcConfig = new OidcConfiguration();
+        }
+        if(oidcConfig.allowedUserIds == null) {
+            oidcConfig.allowedUserIds = new java.util.ArrayList<>();
+        }
+        if(!oidcConfig.allowedUserIds.contains(userId)) {
+            oidcConfig.allowedUserIds.add(userId);
+            Storage.get().setStoredData(StorageKey.OIDC_CONFIG, oidcConfig);
+        }
+        return oidcConfig;
+    }
 
     private String getAllowedUserId(Context ctx) {
         return ctx.bodyValidator(RequestBodyType.class)

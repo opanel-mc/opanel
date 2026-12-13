@@ -5,6 +5,7 @@ import io.javalin.http.HttpStatus;
 import net.opanel.OPanel;
 import net.opanel.config.McpConfiguration;
 import net.opanel.controller.BaseController;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.storage.Storage;
 import net.opanel.storage.StorageKey;
 import net.opanel.utils.Utils;
@@ -38,14 +39,23 @@ public class McpController extends BaseController {
         }
 
         config.enabled = enabled.equals("1");
-        Storage.get().setStoredData(StorageKey.MCP_CONFIG, config);
-        sendResponse(ctx, HttpStatus.OK);
+        try {
+            Storage.get().setStoredData(StorageKey.MCP_CONFIG, config);
+            sendResponse(ctx, HttpStatus.OK);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+        }
     };
 
     public Handler generateAccessToken = ctx -> {
         final String accessToken = "o-"+ Utils.generateRandomCharSequence(48, false);
         config.accessToken = accessToken;
-        Storage.get().setStoredData(StorageKey.MCP_CONFIG, config);
+        try {
+            Storage.get().setStoredData(StorageKey.MCP_CONFIG, config);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+            return;
+        }
 
         HashMap<String, Object> obj = new HashMap<>();
         obj.put("accessToken", accessToken);

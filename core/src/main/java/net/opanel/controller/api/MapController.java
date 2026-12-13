@@ -7,6 +7,7 @@ import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.config.MapConfiguration;
 import net.opanel.controller.BaseController;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.map.MapRenderManager;
 import net.opanel.map.TileCompressor;
 import net.opanel.storage.Storage;
@@ -46,8 +47,12 @@ public class MapController extends BaseController {
         }
 
         config.enabled = enabled.equals("1");
-        Storage.get().setStoredData(StorageKey.MAP_CONFIG, config);
-        sendResponse(ctx, HttpStatus.OK);
+        try {
+            Storage.get().setStoredData(StorageKey.MAP_CONFIG, config);
+            sendResponse(ctx, HttpStatus.OK);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+        }
     };
 
     public Handler getAvailableTiles = ctx -> {
