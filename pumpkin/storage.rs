@@ -5,7 +5,7 @@ use std::{
 };
 
 use serde::{Serialize, de::DeserializeOwned};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use thiserror::Error;
 use tokio::{fs, sync::Mutex};
 
@@ -37,6 +37,7 @@ struct JsonDocument<T> {
 pub(crate) struct JsonFile<T> {
     file_name: &'static str,
     default: fn() -> T,
+    auto_fill_missing_values: bool,
     marker: PhantomData<fn() -> T>,
 }
 
@@ -46,8 +47,14 @@ impl<T> JsonFile<T> {
         Self {
             file_name,
             default,
+            auto_fill_missing_values: true,
             marker: PhantomData,
         }
+    }
+
+    pub(crate) const fn without_auto_fill(mut self) -> Self {
+        self.auto_fill_missing_values = false;
+        self
     }
 }
 
@@ -122,6 +129,25 @@ impl Storage {
         })
     }
 
+    /// Writes the initial defaults only when the file is missing.
+    pub(crate) async fn seed_json<T: Serialize>(
+        &self,
+        file: &JsonFile<T>,
+    ) -> Result<(), StorageError> {
+        let _access = self.access.lock().await;
+        let path = self.resolve(file.file_name)?;
+        let exists = fs::try_exists(&path)
+            .await
+            .map_err(|source| StorageError::Read {
+                path: path.clone(),
+                source,
+            })?;
+        if !exists {
+            write_json_value(&path, &(file.default)()).await?;
+        }
+        Ok(())
+    }
+
     /// Loads and validates a JSON document without changing it on disk.
     pub(crate) async fn load_json<T>(
         &self,
@@ -174,6 +200,19 @@ impl Storage {
         Ok(result)
     }
 
+    /// Every key belongs to the map, so merging the old document would restore deleted entries.
+    pub(crate) async fn update_json_map(
+        &self,
+        file: &JsonFile<Map<String, Value>>,
+        update: impl FnOnce(&mut Map<String, Value>),
+    ) -> Result<(), StorageError> {
+        let _access = self.access.lock().await;
+        let path = self.resolve(file.file_name)?;
+        let mut map = self.load_json_document_unlocked(file).await?.value;
+        update(&mut map);
+        write_json_value(&path, &map).await
+    }
+
     pub(crate) async fn read_text(&self, file: &TextFile) -> Result<String, StorageError> {
         let _access = self.access.lock().await;
         self.read_text_unlocked(file).await
@@ -220,15 +259,13 @@ impl Storage {
         T: Serialize + DeserializeOwned,
     {
         let path = self.resolve(file.file_name)?;
-        let default = (file.default)();
-        let default_tree = serialize_json_value(&path, &default)?;
-
         let bytes = match fs::read(&path).await {
             Ok(bytes) => bytes,
             Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+                let default = (file.default)();
                 return Ok(JsonDocument {
+                    raw: serialize_json_value(&path, &default)?,
                     value: default,
-                    raw: default_tree,
                     needs_persist: true,
                 });
             }
@@ -253,7 +290,12 @@ impl Storage {
             });
         }
 
-        let changed = fill_missing_values(&mut json, &default_tree);
+        let changed = if file.auto_fill_missing_values {
+            let default_tree = serialize_json_value(&path, &(file.default)())?;
+            fill_missing_values(&mut json, &default_tree)
+        } else {
+            false
+        };
         let value = serde_json::from_value::<T>(json.clone()).map_err(|error| {
             StorageError::InvalidJson {
                 path,

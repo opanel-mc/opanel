@@ -67,15 +67,17 @@ function DialogExitObserver({ onExited }: { onExited?: () => void }) {
 function DialogContent({
   className,
   children,
+  container,
   showCloseButton = true,
   onExited,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  container?: React.ComponentProps<typeof DialogPrimitive.Portal>["container"]
   showCloseButton?: boolean
   onExited?: () => void
 }) {
   return (
-    <DialogPortal data-slot="dialog-portal">
+    <DialogPortal data-slot="dialog-portal" container={container}>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"

@@ -7,7 +7,8 @@ public enum StorageKey {
     LAUNCH_COMMAND("launch-command"),
     MAP_CONFIG("map-config"),
     OIDC_CONFIG("oidc-config"),
-    ACTIVITY("activity");
+    ACTIVITY("activity"),
+    TERMINAL_SHORTCUTS("terminal-shortcuts");
 
     private final String id;
 

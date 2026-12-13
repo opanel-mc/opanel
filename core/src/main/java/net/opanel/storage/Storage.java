@@ -8,10 +8,12 @@ import net.opanel.config.OpenAPIConfiguration;
 import net.opanel.monitor.ActivityData;
 import net.opanel.task.ScheduledTask;
 
-import java.util.ArrayList;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Storage {
     private static Storage instance;
@@ -52,6 +54,20 @@ public class Storage {
             "activity.json",
             new TypeToken<List<ActivityData>>() {}.getType(),
             new ArrayList<ActivityData>()
+        ));
+
+        Map<String, String> defaultShortcuts = new LinkedHashMap<>();
+        defaultShortcuts.put("设为白天", "time set day");
+        defaultShortcuts.put("设为正午", "time set noon");
+        defaultShortcuts.put("设为晚上", "time set night");
+        defaultShortcuts.put("和平模式", "difficulty peaceful");
+        defaultShortcuts.put("简单模式", "difficulty easy");
+        defaultShortcuts.put("困难模式", "difficulty hard");
+        registeredStorageFiles.put(StorageKey.TERMINAL_SHORTCUTS, new StorageFile<>(
+            "terminal-shortcuts.json",
+            new TypeToken<Map<String, String>>() {}.getType(),
+            defaultShortcuts,
+            false
         ));
     }
 

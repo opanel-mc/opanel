@@ -36,14 +36,16 @@ const formSchema = z.object({
 export function CreateShortcutDialog({
   children,
   asChild,
+  container,
   onCreate
 }: PropsWithChildren & {
   asChild?: boolean
-  onCreate?: (shortcut: CommandShortcut) => void
+  container?: HTMLElement | null
+  onCreate: (shortcut: CommandShortcut) => Promise<boolean>
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const formId = useId();
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<CommandShortcut>({
     resolver: zodResolver(formSchema),
     mode: "onChange",
     defaultValues: {
@@ -52,15 +54,8 @@ export function CreateShortcutDialog({
     }
   });
 
-  const handleSubmit = (values: z.infer<typeof formSchema>) => {
-    const shortcut: CommandShortcut = {
-      name: values.name.trim(),
-      command: values.command.trim()
-    };
-    onCreate && onCreate(shortcut);
-
-    form.reset();
-    setDialogOpen(false);
+  const handleSubmit = async (values: CommandShortcut) => {
+    if(await onCreate(values)) setDialogOpen(false);
   };
 
   useEffect(() => {
@@ -72,7 +67,7 @@ export function CreateShortcutDialog({
   return (
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
       <DialogTrigger asChild={asChild}>{children}</DialogTrigger>
-      <DialogContent>
+      <DialogContent container={container} className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <form className="flex flex-col gap-4" onSubmit={form.handleSubmit(handleSubmit)}>
           <DialogHeader>
             <DialogTitle>{$("terminal.shortcut.create.title")}</DialogTitle>
@@ -117,7 +112,7 @@ export function CreateShortcutDialog({
                 )}
               </Field>
             )}/>
-          <DialogFooter className="flex flex-row [&>*]:flex-1 [&_button]:cursor-pointer">
+          <DialogFooter className="flex flex-row *:flex-1 [&_button]:cursor-pointer">
             <DialogClose asChild>
               <Button type="button" variant="outline">{$("dialog.cancel")}</Button>
             </DialogClose>

@@ -9,6 +9,7 @@ use std::{
 };
 
 use serde::Serialize;
+use serde_json::{Map, Value};
 use tokio::{
     sync::{Mutex, broadcast},
     task::JoinHandle,
@@ -17,12 +18,29 @@ use tokio::{
 
 use crate::{
     managers::{Manager, ManagerContext},
+    storage::JsonFile,
     utils::{logs::LogTail, time::unix_time_millis},
 };
 // use crate::utils::server::CommandOutput;
 
 const MAX_LOG_LINES: usize = 20_000;
 const POLL_INTERVAL: Duration = Duration::from_millis(200);
+
+pub(crate) const SHORTCUTS: JsonFile<Map<String, Value>> =
+    JsonFile::new("terminal-shortcuts.json", || {
+        [
+            ("设为白天", "time set day"),
+            ("设为正午", "time set noon"),
+            ("设为晚上", "time set night"),
+            ("和平模式", "difficulty peaceful"),
+            ("简单模式", "difficulty easy"),
+            ("困难模式", "difficulty hard"),
+        ]
+        .into_iter()
+        .map(|(name, command)| (name.to_owned(), Value::from(command)))
+        .collect()
+    })
+    .without_auto_fill();
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
