@@ -473,7 +473,7 @@
   "terminal.shortcut.create.title": "명령어 단축키 생성",
   "terminal.shortcut.create.description": "클릭 한 번으로 명령어를 빠르게 실행할 수 있는 단축키를 생성합니다.",
   "terminal.shortcut.edit.title": "명령어 단축키 편집",
-  "terminal.shortcut.edit.description": "단축키 이름과 명령어를 수정하세요.",
+  "terminal.shortcut.edit.description": "이 단축키로 실행할 명령어를 수정하세요.",
   "terminal.shortcut.form.name.label": "이름",
   "terminal.shortcut.form.name.placeholder": "단축키 이름을 입력하세요...",
   "terminal.shortcut.form.name.empty": "이름은 비워 둘 수 없습니다",

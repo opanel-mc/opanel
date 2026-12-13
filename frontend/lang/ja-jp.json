@@ -473,7 +473,7 @@
   "terminal.shortcut.create.title": "新しいコマンドのショートカットを作成",
   "terminal.shortcut.create.description": "ここでコマンドのショートカットを作成し、ボタンをクリックすると指示を素早く実行できます。",
   "terminal.shortcut.edit.title": "コマンドのショートカットを編集",
-  "terminal.shortcut.edit.description": "ショートカットの名前とコマンドを変更します。",
+  "terminal.shortcut.edit.description": "ショートカットで実行するコマンドを変更します。",
   "terminal.shortcut.form.name.label": "名称",
   "terminal.shortcut.form.name.placeholder": "ショートカット名を入力してください...",
   "terminal.shortcut.form.name.empty": "名前は空にできません",

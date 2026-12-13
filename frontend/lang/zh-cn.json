@@ -473,7 +473,7 @@
   "terminal.shortcut.create.title": "新建命令快捷方式",
   "terminal.shortcut.create.description": "在此创建一个命令快捷方式，点击按钮后可快速执行指令。",
   "terminal.shortcut.edit.title": "编辑命令快捷方式",
-  "terminal.shortcut.edit.description": "修改快捷方式的名称和命令。",
+  "terminal.shortcut.edit.description": "修改快捷方式执行的命令。",
   "terminal.shortcut.form.name.label": "名称",
   "terminal.shortcut.form.name.placeholder": "请输入快捷方式名称...",
   "terminal.shortcut.form.name.empty": "名称不可为空",

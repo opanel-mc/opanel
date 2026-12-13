@@ -473,7 +473,7 @@
   "terminal.shortcut.create.title": "Befehlsverknüpfung erstellen",
   "terminal.shortcut.create.description": "Erstellen Sie hier eine Verknüpfung, um Befehle schnell mit einem Klick auszuführen.",
   "terminal.shortcut.edit.title": "Befehlsverknüpfung bearbeiten",
-  "terminal.shortcut.edit.description": "Ändern Sie den Namen und den Befehl der Verknüpfung.",
+  "terminal.shortcut.edit.description": "Ändern Sie den Befehl, den diese Verknüpfung ausführt.",
   "terminal.shortcut.form.name.label": "Name",
   "terminal.shortcut.form.name.placeholder": "Geben Sie den Namen der Verknüpfung ein...",
   "terminal.shortcut.form.name.empty": "Der Name darf nicht leer sein",

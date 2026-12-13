@@ -20,21 +20,11 @@ import { $ } from "@/lib/i18n";
 import { googleSansCode } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 
-const SHORTCUT_NAME_MAX_LENGTH = 30;
-
 const formSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .nonempty($("terminal.shortcut.form.name.empty"))
-    .max(
-      SHORTCUT_NAME_MAX_LENGTH,
-      $("terminal.shortcut.form.name.max-length", SHORTCUT_NAME_MAX_LENGTH.toString())
-    ),
   command: z.string().trim().nonempty($("terminal.shortcut.form.command.empty"))
 });
 
-type ShortcutAction = (shortcut: CommandShortcut, values: CommandShortcut) => Promise<boolean>;
+type ShortcutAction = (shortcut: CommandShortcut, command: string) => Promise<boolean>;
 
 export function EditShortcutDialog({
   children,
@@ -52,23 +42,23 @@ export function EditShortcutDialog({
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const formId = useId();
-  const form = useForm<CommandShortcut>({
+  const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     mode: "onChange",
-    defaultValues: shortcut
+    defaultValues: { command: shortcut.command }
   });
 
   const handleOpenChange = (open: boolean) => {
-    if(open) form.reset(shortcut);
+    if(open) form.reset({ command: shortcut.command });
     setDialogOpen(open);
   };
 
-  const handleSubmit = async (values: CommandShortcut) => {
-    if(await onEdit(shortcut, values)) setDialogOpen(false);
+  const handleSubmit = async (values: z.infer<typeof formSchema>) => {
+    if(await onEdit(shortcut, values.command)) setDialogOpen(false);
   };
 
-  const handleMigrateSubmit = async (values: CommandShortcut) => {
-    if(await onMigrate?.(shortcut, values)) setDialogOpen(false);
+  const handleMigrateSubmit = async (values: z.infer<typeof formSchema>) => {
+    if(await onMigrate?.(shortcut, values.command)) setDialogOpen(false);
   };
 
   return (
@@ -82,24 +72,10 @@ export function EditShortcutDialog({
               {onMigrate ? $("terminal.shortcut.migrate.description") : $("terminal.shortcut.edit.description")}
             </DialogDescription>
           </DialogHeader>
-          <Controller
-            control={form.control}
-            name="name"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${formId}-${field.name}`}>{$("terminal.shortcut.form.name.label")}</FieldLabel>
-                <Input
-                  id={`${formId}-${field.name}`}
-                  aria-invalid={fieldState.invalid}
-                  aria-describedby={fieldState.invalid ? `${formId}-${field.name}-error` : undefined}
-                  autoComplete="off"
-                  placeholder={$("terminal.shortcut.form.name.placeholder")}
-                  {...field}/>
-                {fieldState.invalid && (
-                  <FieldError id={`${formId}-${field.name}-error`} errors={[fieldState.error]}/>
-                )}
-              </Field>
-            )}/>
+          <Field>
+            <FieldLabel htmlFor={`${formId}-name`}>{$("terminal.shortcut.form.name.label")}</FieldLabel>
+            <Input id={`${formId}-name`} value={shortcut.name} disabled/>
+          </Field>
           <Controller
             control={form.control}
             name="command"

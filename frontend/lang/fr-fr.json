@@ -473,7 +473,7 @@
   "terminal.shortcut.create.title": "Créer un raccourci de commande",
   "terminal.shortcut.create.description": "Créez un raccourci ici pour exécuter rapidement des commandes en un clic.",
   "terminal.shortcut.edit.title": "Modifier le raccourci de commande",
-  "terminal.shortcut.edit.description": "Modifiez le nom et la commande du raccourci.",
+  "terminal.shortcut.edit.description": "Modifiez la commande exécutée par ce raccourci.",
   "terminal.shortcut.form.name.label": "Nom",
   "terminal.shortcut.form.name.placeholder": "Entrez le nom du raccourci...",
   "terminal.shortcut.form.name.empty": "Le nom ne peut pas être vide",

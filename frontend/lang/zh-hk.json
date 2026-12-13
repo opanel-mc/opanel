@@ -473,7 +473,7 @@
   "terminal.shortcut.create.title": "新增指令捷徑",
   "terminal.shortcut.create.description": "喺呢度建立一個指令捷徑，點擊按鈕後可以快速執行指令。",
   "terminal.shortcut.edit.title": "編輯指令捷徑",
-  "terminal.shortcut.edit.description": "修改捷徑嘅名稱同指令。",
+  "terminal.shortcut.edit.description": "修改捷徑執行嘅指令。",
   "terminal.shortcut.form.name.label": "名稱",
   "terminal.shortcut.form.name.placeholder": "請輸入捷徑名稱...",
   "terminal.shortcut.form.name.empty": "名稱唔可以為空",

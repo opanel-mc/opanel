@@ -473,7 +473,7 @@
   "terminal.shortcut.create.title": "Create Command Shortcut",
   "terminal.shortcut.create.description": "Create a command shortcut here for quick execution from the terminal.",
   "terminal.shortcut.edit.title": "Edit Command Shortcut",
-  "terminal.shortcut.edit.description": "Edit the shortcut name and command.",
+  "terminal.shortcut.edit.description": "Edit the command this shortcut runs.",
   "terminal.shortcut.form.name.label": "Name",
   "terminal.shortcut.form.name.placeholder": "Please enter a shortcut name...",
   "terminal.shortcut.form.name.empty": "Name cannot be empty",

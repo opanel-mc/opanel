@@ -250,21 +250,16 @@ export default function Terminal() {
     }
   };
 
-  const handleEditShortcut = async (shortcut: CommandShortcut, values: CommandShortcut) => {
-    if(shortcut.name !== values.name && shortcuts.has(values.name)) {
-      toast.error($("terminal.shortcut.form.name.duplicate"));
-      return false;
-    }
-
+  const handleEditShortcut = async (shortcut: CommandShortcut, command: string) => {
     try {
+      const { name } = shortcut;
       if(legacyShortcuts.includes(shortcut)) {
-        const updated = legacyShortcuts.map((item) => item === shortcut ? values : item);
+        const updated = legacyShortcuts.map((item) => item === shortcut ? { name, command } : item);
         changeSettings("terminal.shortcuts", updated);
         setLegacyShortcuts(updated);
       } else {
-        await sendPostRequest("/api/terminal/shortcuts", values);
-        setServerShortcuts((current) => ({ ...current, [values.name]: values.command }));
-        if(shortcut.name !== values.name) return handleRemoveShortcut(shortcut);
+        await sendPostRequest("/api/terminal/shortcuts", { name, command });
+        setServerShortcuts((current) => ({ ...current, [name]: command }));
       }
       return true;
     } catch (e: any) {
@@ -277,15 +272,16 @@ export default function Terminal() {
     }
   };
 
-  const handleMigrateShortcut = async (shortcut: CommandShortcut, values: CommandShortcut) => {
+  const handleMigrateShortcut = async (shortcut: CommandShortcut, command: string) => {
     try {
-      await sendPostRequest("/api/terminal/shortcuts", values);
-      setServerShortcuts((current) => ({ ...current, [values.name]: values.command }));
+      const { name } = shortcut;
+      await sendPostRequest("/api/terminal/shortcuts", { name, command });
+      setServerShortcuts((current) => ({ ...current, [name]: command }));
 
       const remaining = legacyShortcuts.filter((item) => item !== shortcut);
       changeSettings("terminal.shortcuts", remaining);
       setLegacyShortcuts(remaining);
-      toast.success($("terminal.shortcut.migrate.success", values.name));
+      toast.success($("terminal.shortcut.migrate.success", name));
       return true;
     } catch (e: any) {
       toastError(e, $("terminal.shortcut.migrate.error"), [
