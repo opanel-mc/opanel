@@ -151,7 +151,8 @@ public class OidcController extends BaseController {
         }
 
         OPanelConfiguration config = plugin.getConfig();
-        String activeHashedKey;
+        String activeHashedKey = config.accessKey;
+        final boolean needsUpgrade;
         try(AccessKeyHasher.RequestSlot slot = AccessKeyHasher.tryAcquireRequestSlot()) {
             if(slot == null) {
                 ctx.header("Retry-After", "1");
@@ -159,7 +160,7 @@ public class OidcController extends BaseController {
                 return;
             }
 
-            AccessKeyHasher.VerifyResult verifyResult = AccessKeyHasher.verify(reqBody.accessKey(), config.accessKey);
+            AccessKeyHasher.VerifyResult verifyResult = AccessKeyHasher.verify(reqBody.accessKey(), activeHashedKey);
             if(verifyResult == AccessKeyHasher.VerifyResult.INVALID) {
                 int current = failedVerifyRecords.merge(reqIp, 1, Integer::sum);
                 if(current >= MAX_VERIFY_TRIES) {
@@ -172,11 +173,9 @@ public class OidcController extends BaseController {
 
             failedVerifyRecords.remove(reqIp);
 
-            activeHashedKey = config.accessKey;
-            if(verifyResult == AccessKeyHasher.VerifyResult.VALID_NEEDS_UPGRADE) {
+            needsUpgrade = verifyResult == AccessKeyHasher.VerifyResult.VALID_NEEDS_UPGRADE;
+            if(needsUpgrade) {
                 activeHashedKey = AccessKeyHasher.hash(reqBody.accessKey());
-                config.accessKey = activeHashedKey;
-                plugin.setConfig(config);
             }
         }
 
@@ -185,6 +184,12 @@ public class OidcController extends BaseController {
         } catch (StorageWriteException e) {
             sendStorageWriteError(ctx, e);
             return;
+        }
+
+        // Defer the hash upgrade so a failed allowlist write won't invalidate existing sessions.
+        if(needsUpgrade) {
+            config.accessKey = activeHashedKey;
+            plugin.setConfig(config);
         }
 
         String token = JwtManager.generateToken(activeHashedKey, config.salt);
