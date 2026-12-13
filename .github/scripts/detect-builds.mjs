@@ -14,6 +14,7 @@ const publishingFiles = new Set([
   ".github/scripts/prepare-cos-matrix.mjs",
   ".github/scripts/prepare-cos-matrix.test.mjs",
   ".github/scripts/prepare-modrinth-matrix.mjs",
+  ".github/scripts/prepare-modrinth-matrix.test.mjs",
 ]);
 const detectionFiles = new Set([
   ".github/workflows/ci.yml",

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, createReadStream, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { createBuildMatrix } from "./build-matrix.mjs";
 
 const PLATFORM_NAMES = {
   fabric: "Fabric",
@@ -24,8 +25,10 @@ if(!statSync(assetsDir).isDirectory()) {
   throw new Error(`Release assets directory does not exist: ${assetsDir}`);
 }
 
+const { matrix: buildMatrix } = createBuildMatrix(process.env.RELEASE_SOURCE_DIR);
+const sourceTargets = new Set(buildMatrix.include.map(({ target }) => target));
 const supportedVersions = await fetchJson(supportedVersionListUrl);
-const expectedTargets = parseSupportedTargets(supportedVersions);
+const { expectedTargets, skippedTargets } = parseSupportedTargets(supportedVersions, sourceTargets);
 const releaseVersion = releaseTag.replace(/^v(?=\d)/, "");
 const channel = getReleaseChannel(releaseTag, process.env.RELEASE_PRERELEASE);
 const entries = [];
@@ -53,12 +56,14 @@ for(const asset of jarNames) {
   }
 
   const [, platform, buildVersion, artifactVersion] = match;
-  const targetKey = `${platform}:${buildVersion}`;
-  const gameVersions = expectedTargets.get(targetKey);
-
   if(artifactVersion !== releaseVersion) {
     errors.push(`${asset} contains version ${artifactVersion}, expected ${releaseVersion}`);
   }
+
+  const targetKey = `${platform}-${buildVersion}`;
+  if(skippedTargets.has(targetKey)) continue;
+
+  const gameVersions = expectedTargets.get(targetKey);
   if(!gameVersions) {
     errors.push(`No supported-version-list entry for ${platform} ${buildVersion}`);
     continue;
@@ -85,7 +90,7 @@ for(const asset of jarNames) {
 
 for(const targetKey of expectedTargets.keys()) {
   if(!foundTargets.has(targetKey)) {
-    errors.push(`Release jar is missing for ${targetKey.replace(":", " ")}`);
+    errors.push(`Release jar is missing for ${targetKey.replace("-", " ")}`);
   }
 }
 
@@ -104,12 +109,13 @@ if(process.env.GITHUB_OUTPUT) {
 
 console.log(`Prepared ${entries.length} Modrinth publishing targets with channel ${channel}.`);
 
-function parseSupportedTargets(value) {
+function parseSupportedTargets(value, sourceTargets) {
   if(!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Supported version list must be a JSON object");
   }
 
-  const targets = new Map();
+  const expectedTargets = new Map();
+  const skippedTargets = new Set();
   for(const [platform, versions] of Object.entries(value)) {
     if(platform === "pumpkin") {
       continue;
@@ -122,6 +128,13 @@ function parseSupportedTargets(value) {
     }
 
     for(const [buildVersion, gameVersions] of Object.entries(versions)) {
+      const target = `${platform}-${buildVersion}`;
+      if(!sourceTargets.has(target)) {
+        console.log(`Skipping ${target}: no matching module in ${releaseTag}.`);
+        skippedTargets.add(target);
+        continue;
+      }
+
       if(!Array.isArray(gameVersions) || gameVersions.length === 0) {
         throw new Error(`${platform} ${buildVersion} must contain at least one game version`);
       }
@@ -132,11 +145,11 @@ function parseSupportedTargets(value) {
         throw new Error(`${platform} ${buildVersion} contains duplicate game versions`);
       }
 
-      targets.set(`${platform}:${buildVersion}`, gameVersions);
+      expectedTargets.set(target, gameVersions);
     }
   }
 
-  return targets;
+  return { expectedTargets, skippedTargets };
 }
 
 async function fetchJson(url) {
