@@ -1,5 +1,5 @@
 import type { ScheduledTask } from "@/lib/types";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FileClock, Trash } from "lucide-react";
 import { FilesEditorSidebarListItem } from "@/components/ui/files-editor";
 import { base64ToString, cn } from "@/lib/utils";
@@ -39,6 +39,7 @@ export function TaskItem({
   const handleToggle = async (enabled: boolean) => {
     try {
       await sendPatchRequest(`/api/tasks/${task.id}?enabled=${enabled ? "1" : "0"}`);
+      setEnabled(enabled);
     } catch (e: any) {
       toastError(e, enabled ? $("tasks.toggle.enable.error") : $("tasks.toggle.disable.error"), [
         [400, $("common.error.400")],
@@ -48,11 +49,6 @@ export function TaskItem({
       ]);
     }
   };
-
-  useEffect(() => {
-    handleToggle(enabled);
-  // oxlint-disable-next-line react/exhaustive-deps
-  }, [enabled]);
 
   return (
     <FilesEditorSidebarListItem
@@ -87,7 +83,7 @@ export function TaskItem({
         className="ml-auto"
         checked={enabled}
         onClick={(e) => e.stopPropagation()}
-        onCheckedChange={setEnabled}/>
+        onCheckedChange={handleToggle}/>
     </FilesEditorSidebarListItem>
   );
 }
