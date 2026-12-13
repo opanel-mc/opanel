@@ -1,9 +1,8 @@
 package net.opanel.controller.api;
 
-import com.google.gson.JsonParseException;
-import io.javalin.http.BadRequestResponse;
 import io.javalin.http.Handler;
 import io.javalin.http.HttpStatus;
+import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.controller.BaseController;
 import net.opanel.storage.Storage;
@@ -52,9 +51,9 @@ public class TerminalController extends BaseController {
 
     public Handler updateShortcut = ctx -> {
         try {
-            ShortcutRequestBodyType reqBody = ctx.bodyAsClass(ShortcutRequestBodyType.class);
+            ShortcutRequestBodyType reqBody = ctx.bodyValidator(ShortcutRequestBodyType.class).get();
             final String name = reqBody.name();
-            if(name.isBlank() || name.length() > SHORTCUT_NAME_MAX_LENGTH) {
+            if(name == null || name.isBlank() || name.length() > SHORTCUT_NAME_MAX_LENGTH) {
                 sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid shortcut name.");
                 return;
             }
@@ -70,7 +69,7 @@ public class TerminalController extends BaseController {
                 Storage.get().setStoredData(StorageKey.TERMINAL_SHORTCUTS, shortcuts);
             }
             sendResponse(ctx, HttpStatus.OK);
-        } catch (JsonParseException | BadRequestResponse e) {
+        } catch (ValidationException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid request body.");
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
@@ -79,9 +78,9 @@ public class TerminalController extends BaseController {
 
     public Handler removeShortcut = ctx -> {
         try {
-            ShortcutRequestBodyType reqBody = ctx.bodyAsClass(ShortcutRequestBodyType.class);
+            ShortcutRequestBodyType reqBody = ctx.bodyValidator(ShortcutRequestBodyType.class).get();
             final String name = reqBody.name();
-            if(name.isBlank() || name.length() > SHORTCUT_NAME_MAX_LENGTH) {
+            if(name == null || name.isBlank() || name.length() > SHORTCUT_NAME_MAX_LENGTH) {
                 sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid shortcut name.");
                 return;
             }
@@ -93,7 +92,7 @@ public class TerminalController extends BaseController {
                 Storage.get().setStoredData(StorageKey.TERMINAL_SHORTCUTS, shortcuts);
             }
             sendResponse(ctx, HttpStatus.OK);
-        } catch (JsonParseException | BadRequestResponse e) {
+        } catch (ValidationException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid request body.");
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
