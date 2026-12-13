@@ -7,16 +7,16 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Deserialize;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::control::EmptyPayload;
 use crate::{
     opanel::OPanel,
-    storage::{JsonFile, StorageError},
+    storage::StorageError,
+    terminal::SHORTCUTS,
     web::response::{ApiError, ApiResponse},
 };
 
-const SHORTCUTS: JsonFile<Map<String, Value>> = JsonFile::new("terminal-shortcuts.json", Map::new);
 const SHORTCUT_NAME_MAX_LENGTH: usize = 30;
 
 #[derive(Deserialize)]

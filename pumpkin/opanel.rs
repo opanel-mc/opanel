@@ -9,6 +9,7 @@ use crate::{
     downloads::DownloadRegistry,
     managers::{ManagerContext, ManagerLifecycleError, Managers},
     storage::{Storage, StorageError},
+    terminal::SHORTCUTS,
     utils::time::Uptimer,
 };
 
@@ -35,22 +36,8 @@ impl OPanel {
     pub(crate) async fn initialize(context: Arc<Context>) -> Result<Arc<Self>, OPanelInitError> {
         let uptimer = Uptimer::new();
         let storage = Arc::new(Storage::open(PathBuf::from("opanel")).await?);
-        let shortcuts = storage.root().join("terminal-shortcuts.json");
-        if !shortcuts.exists() {
-            let default_shortcuts = serde_json::json!({
-                "设为白天": "time set day",
-                "设为正午": "time set noon",
-                "设为晚上": "time set night",
-                "和平模式": "difficulty peaceful",
-                "简单模式": "difficulty easy",
-                "困难模式": "difficulty hard"
-            });
-            tokio::fs::write(&shortcuts, format!("{default_shortcuts:#}"))
-                .await
-                .map_err(|source| StorageError::Write {
-                    path: shortcuts,
-                    source,
-                })?;
+        if let Err(error) = storage.seed_json(&SHORTCUTS).await {
+            tracing::warn!(%error, "Failed to initialize terminal shortcuts");
         }
         let shutdown = CancellationToken::new();
         let opanel = Arc::new_cyclic(move |opanel| {
