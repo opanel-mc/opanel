@@ -24,6 +24,7 @@ import { $ } from "@/lib/i18n";
 import { getLogLevels, TerminalClient } from "@/lib/ws/terminal";
 import { Toggle } from "@/components/ui/toggle";
 import { CreateShortcutDialog } from "./create-shortcut-dialog";
+import { EditShortcutDialog } from "./edit-shortcut-dialog";
 import { HistorySheet } from "./history-sheet";
 import { VersionContext } from "@/contexts/api-context";
 import { emitter } from "@/lib/emitter";
@@ -203,15 +204,22 @@ export default function Terminal() {
   };
 
   const handleCreateShortcut = async (shortcut: CommandShortcut) => {
+    if(shortcuts.has(shortcut.name)) {
+      toast.error($("terminal.shortcut.form.name.duplicate"));
+      return false;
+    }
+
     try {
       await sendPostRequest("/api/terminal/shortcuts", shortcut);
       setServerShortcuts((current) => ({ ...current, [shortcut.name]: shortcut.command }));
+      return true;
     } catch (e: any) {
       toastError(e, $("terminal.shortcut.create.error"), [
         [400, $("common.error.400")],
         [401, $("common.error.401")],
         [500, $("common.error.500")]
       ]);
+      return false;
     }
   };
 
@@ -220,7 +228,7 @@ export default function Terminal() {
       const remaining = legacyShortcuts.filter((item) => item !== shortcut);
       changeSettings("terminal.shortcuts", remaining);
       setLegacyShortcuts(remaining);
-      return;
+      return true;
     }
 
     try {
@@ -231,30 +239,61 @@ export default function Terminal() {
         delete remaining[name];
         return remaining;
       });
+      return true;
     } catch (e: any) {
       toastError(e, $("terminal.shortcut.remove.error"), [
         [400, $("common.error.400")],
         [401, $("common.error.401")],
         [500, $("common.error.500")]
       ]);
+      return false;
     }
   };
 
-  const handleMigrateShortcut = async (shortcut: CommandShortcut) => {
+  const handleEditShortcut = async (shortcut: CommandShortcut, values: CommandShortcut) => {
+    if(shortcut.name !== values.name && shortcuts.has(values.name)) {
+      toast.error($("terminal.shortcut.form.name.duplicate"));
+      return false;
+    }
+
     try {
-      await sendPostRequest("/api/terminal/shortcuts", shortcut);
-      setServerShortcuts((current) => ({ ...current, [shortcut.name]: shortcut.command }));
+      if(legacyShortcuts.includes(shortcut)) {
+        const updated = legacyShortcuts.map((item) => item === shortcut ? values : item);
+        changeSettings("terminal.shortcuts", updated);
+        setLegacyShortcuts(updated);
+      } else {
+        await sendPostRequest("/api/terminal/shortcuts", values);
+        setServerShortcuts((current) => ({ ...current, [values.name]: values.command }));
+        if(shortcut.name !== values.name) return handleRemoveShortcut(shortcut);
+      }
+      return true;
+    } catch (e: any) {
+      toastError(e, $("terminal.shortcut.edit.error"), [
+        [400, $("common.error.400")],
+        [401, $("common.error.401")],
+        [500, $("common.error.500")]
+      ]);
+      return false;
+    }
+  };
+
+  const handleMigrateShortcut = async (shortcut: CommandShortcut, values: CommandShortcut) => {
+    try {
+      await sendPostRequest("/api/terminal/shortcuts", values);
+      setServerShortcuts((current) => ({ ...current, [values.name]: values.command }));
 
       const remaining = legacyShortcuts.filter((item) => item !== shortcut);
       changeSettings("terminal.shortcuts", remaining);
       setLegacyShortcuts(remaining);
-      toast.success($("terminal.shortcut.migrate.success", shortcut.name));
+      toast.success($("terminal.shortcut.migrate.success", values.name));
+      return true;
     } catch (e: any) {
       toastError(e, $("terminal.shortcut.migrate.error"), [
         [400, $("common.error.400")],
         [401, $("common.error.401")],
         [500, $("common.error.500")]
       ]);
+      return false;
     }
   };
 
@@ -344,32 +383,41 @@ export default function Terminal() {
               <div
                 className="relative *:cursor-pointer"
                 key={shortcut.name}>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  disabled={editingShortcuts}
-                  onClick={() => {
-                    if(!inputRef.current) return;
-                    inputRef.current.value = shortcut.command;
-                    inputRef.current.focus();
-                  }}
-                  onDoubleClick={() => handleSend()}>
-                  {shortcut.name}
-                </Button>
-                {editingShortcuts && (
-                  <button
-                    className="absolute -top-1 -left-2 rounded-full bg-accent p-0.5 z-10"
-                    onClick={() => handleRemoveShortcut(shortcut)}>
-                    <X size={13}/>
-                  </button>
+                {editingShortcuts ? (
+                  <>
+                    <EditShortcutDialog
+                      container={fullscreen ? terminalContainerRef.current : undefined}
+                      shortcut={shortcut}
+                      onEdit={handleEditShortcut}
+                      onMigrate={legacyShortcuts.includes(shortcut) ? handleMigrateShortcut : undefined}
+                      asChild>
+                      <Button variant="outline" size="xs">{shortcut.name}</Button>
+                    </EditShortcutDialog>
+                    <button
+                      className="absolute -top-1 -left-2 rounded-full bg-accent p-0.5 z-10"
+                      onClick={() => handleRemoveShortcut(shortcut)}>
+                      <X size={13}/>
+                    </button>
+                  </>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => {
+                      if(!inputRef.current) return;
+                      inputRef.current.value = shortcut.command;
+                      inputRef.current.focus();
+                    }}
+                    onDoubleClick={() => handleSend()}>
+                    {shortcut.name}
+                  </Button>
                 )}
               </div>
             ))}
             <div className="flex *:cursor-pointer">
               <CreateShortcutDialog
-                legacyShortcuts={legacyShortcuts}
+                container={fullscreen ? terminalContainerRef.current : undefined}
                 onCreate={handleCreateShortcut}
-                onMigrate={handleMigrateShortcut}
                 asChild>
                 <Button
                   variant="ghost"

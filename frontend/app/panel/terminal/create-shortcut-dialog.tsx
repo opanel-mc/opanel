@@ -1,5 +1,5 @@
 import type { CommandShortcut } from "@/lib/types";
-import { type PropsWithChildren, useEffect, useId, useState, useTransition } from "react";
+import { type PropsWithChildren, useEffect, useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -36,19 +36,16 @@ const formSchema = z.object({
 export function CreateShortcutDialog({
   children,
   asChild,
-  legacyShortcuts = [],
-  onCreate,
-  onMigrate
+  container,
+  onCreate
 }: PropsWithChildren & {
   asChild?: boolean
-  legacyShortcuts?: CommandShortcut[]
-  onCreate?: (shortcut: CommandShortcut) => void
-  onMigrate?: (shortcut: CommandShortcut) => Promise<void>
+  container?: HTMLElement | null
+  onCreate: (shortcut: CommandShortcut) => Promise<boolean>
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [migrating, startMigration] = useTransition();
   const formId = useId();
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<CommandShortcut>({
     resolver: zodResolver(formSchema),
     mode: "onChange",
     defaultValues: {
@@ -57,15 +54,8 @@ export function CreateShortcutDialog({
     }
   });
 
-  const handleSubmit = (values: z.infer<typeof formSchema>) => {
-    const shortcut: CommandShortcut = {
-      name: values.name.trim(),
-      command: values.command.trim()
-    };
-    onCreate && onCreate(shortcut);
-
-    form.reset();
-    setDialogOpen(false);
+  const handleSubmit = async (values: CommandShortcut) => {
+    if(await onCreate(values)) setDialogOpen(false);
   };
 
   useEffect(() => {
@@ -77,7 +67,7 @@ export function CreateShortcutDialog({
   return (
     <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
       <DialogTrigger asChild={asChild}>{children}</DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent container={container} className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <form className="flex flex-col gap-4" onSubmit={form.handleSubmit(handleSubmit)}>
           <DialogHeader>
             <DialogTitle>{$("terminal.shortcut.create.title")}</DialogTitle>
@@ -122,41 +112,13 @@ export function CreateShortcutDialog({
                 )}
               </Field>
             )}/>
-          <DialogFooter className="flex flex-row [&>*]:flex-1 [&_button]:cursor-pointer">
+          <DialogFooter className="flex flex-row *:flex-1 [&_button]:cursor-pointer">
             <DialogClose asChild>
               <Button type="button" variant="outline">{$("dialog.cancel")}</Button>
             </DialogClose>
             <Button type="submit">{$("dialog.create")}</Button>
           </DialogFooter>
         </form>
-        
-        {(onMigrate && legacyShortcuts.length > 0) && (
-          <section className="min-w-0 border-t pt-4">
-            <h3 className="text-sm font-medium">{$("terminal.shortcut.migrate.title")}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{$("terminal.shortcut.migrate.description")}</p>
-            <ul className="mt-2 max-h-48 overflow-y-auto divide-y o-scrollbar">
-              {legacyShortcuts.map((shortcut, i) => (
-                <li key={i} className="flex items-center gap-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{shortcut.name}</p>
-                    <p className={`truncate text-xs text-muted-foreground ${googleSansCode.className}`} title={shortcut.command}>
-                      {shortcut.command}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="cursor-pointer"
-                    disabled={migrating}
-                    onClick={() => startMigration(() => onMigrate(shortcut))}>
-                    {$("terminal.shortcut.migrate")}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
       </DialogContent>
     </Dialog>
   );
