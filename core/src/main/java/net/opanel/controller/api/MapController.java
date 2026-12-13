@@ -104,8 +104,15 @@ public class MapController extends BaseController {
         TilesRangeRequestType reqBody;
         try {
             reqBody = ctx.bodyValidator(TilesRangeRequestType.class)
-                    .check(body -> body.x1() != null && body.z1() != null && body.x2() != null && body.z2() != null,
-                            "Incomplete range coords.")
+                    .check(
+                        body -> (
+                            body.x1() != null
+                            && body.z1() != null
+                            && body.x2() != null
+                            && body.z2() != null
+                        ),
+                        "Incomplete range coords."
+                    )
                     .get();
         } catch (ValidationException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
@@ -168,8 +175,14 @@ public class MapController extends BaseController {
         try {
             reqBody = ctx.bodyValidator(TileListRequestType.class)
                     .check(body -> body.tileCoords() != null, "Tile coordinates is missing.")
-                    .check(body -> body.tileCoords() == null || body.tileCoords().stream()
-                            .allMatch(coord -> coord != null && coord.length >= 2), "Invalid tile coordinates.")
+                    .check(
+                        body -> (
+                            body.tileCoords() == null
+                            || body.tileCoords().stream()
+                                    .allMatch(coord -> coord != null && coord.length >= 2)
+                        ),
+                        "Invalid tile coordinates."
+                    )
                     .get();
         } catch (ValidationException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));

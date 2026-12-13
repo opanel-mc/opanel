@@ -242,10 +242,16 @@ public class SavesController extends BaseController {
             return;
         }
 
-        OPanelGameMode gameMode = reqBody.isHardcore()
-                ? OPanelGameMode.SURVIVAL : OPanelGameMode.fromString(reqBody.defaultGameMode());
-        OPanelDifficulty difficulty = reqBody.isHardcore()
-                ? OPanelDifficulty.HARD : OPanelDifficulty.fromString(reqBody.difficulty());
+        OPanelGameMode gameMode = (
+            reqBody.isHardcore()
+            ? OPanelGameMode.SURVIVAL
+            : OPanelGameMode.fromString(reqBody.defaultGameMode())
+        );
+        OPanelDifficulty difficulty = (
+            reqBody.isHardcore()
+            ? OPanelDifficulty.HARD
+            : OPanelDifficulty.fromString(reqBody.difficulty())
+        );
         if(gameMode == null || difficulty == null) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid game mode or difficulty.");
             return;

@@ -50,8 +50,14 @@ public class WhitelistController extends BaseController {
             return;
         }
 
-        if(entries == null || entries.stream().anyMatch(entry ->
-                entry == null || entry.name() == null || entry.uuid() == null)) {
+        if(
+            entries == null
+            || entries.stream().anyMatch(entry -> (
+                entry == null
+                || entry.name() == null
+                || entry.uuid() == null
+            ))
+        ) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid whitelist payload.");
             return;
         }
