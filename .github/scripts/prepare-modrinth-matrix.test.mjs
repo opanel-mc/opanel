@@ -13,7 +13,7 @@ const supportedVersions = {
   folia: { "26.1.2": ["26.1.2"] },
 };
 
-function prepareMatrix(t, assets) {
+function prepareMatrix(t, assets, versionOverrides = {}) {
   const tempRoot = path.resolve(tmpdir());
   const root = fs.mkdtempSync(path.join(tempRoot, "opanel-modrinth-matrix-"));
   t.after(() => {
@@ -35,7 +35,8 @@ function prepareMatrix(t, assets) {
   fs.writeFileSync(path.join(source, "platform-modules.json"), JSON.stringify(registry));
   fs.writeFileSync(path.join(source, "gradle.properties"), "version=2.2.14");
   for(const target of assets) {
-    fs.writeFileSync(path.join(root, `opanel-${target}-build-2.2.14.jar`), "fixture");
+    const version = versionOverrides[target] ?? "2.2.14";
+    fs.writeFileSync(path.join(root, `opanel-${target}-build-${version}.jar`), "fixture");
   }
 
   const result = spawnSync(process.execPath, [script], {
@@ -66,10 +67,19 @@ test("a backport only requires listed modules present in the release source", (t
   ]);
 });
 
-test("a listed target without a source module is skipped even if a JAR is present", (t) => {
+test("a listed target without a source module is skipped when its JAR version matches", (t) => {
   const result = prepareMatrix(t, ["fabric-26.1", "folia-26.1.2", "fabric-26.4"]);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.matrix.include.map(({ buildVersion }) => buildVersion), ["26.1", "26.1.2"]);
+});
+
+test("a stale JAR fails validation even when its target has no source module", (t) => {
+  const result = prepareMatrix(t, ["fabric-26.1", "folia-26.1.2", "fabric-26.4"], {
+    "fabric-26.4": "2.2.13",
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /opanel-fabric-26\.4-build-2\.2\.13\.jar contains version 2\.2\.13, expected 2\.2\.14/);
+  assert.equal(result.matrix, null);
 });
 
 test("missing JARs for existing modules and unlisted JARs still fail validation", (t) => {

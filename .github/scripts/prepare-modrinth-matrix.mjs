@@ -56,13 +56,14 @@ for(const asset of jarNames) {
   }
 
   const [, platform, buildVersion, artifactVersion] = match;
-  const targetKey = `${platform}-${buildVersion}`;
-  if(skippedTargets.has(targetKey)) continue;
-  const gameVersions = expectedTargets.get(targetKey);
-
   if(artifactVersion !== releaseVersion) {
     errors.push(`${asset} contains version ${artifactVersion}, expected ${releaseVersion}`);
   }
+
+  const targetKey = `${platform}-${buildVersion}`;
+  if(skippedTargets.has(targetKey)) continue;
+
+  const gameVersions = expectedTargets.get(targetKey);
   if(!gameVersions) {
     errors.push(`No supported-version-list entry for ${platform} ${buildVersion}`);
     continue;
