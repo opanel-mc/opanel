@@ -18,6 +18,7 @@ import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Consumer;
 
 public class ScheduledTaskManager {
     private final OPanel plugin;
@@ -69,8 +70,29 @@ public class ScheduledTaskManager {
     }
 
     // Should be called within write lock
-    private void saveTasks() throws StorageWriteException {
-        Storage.get().setStoredData(StorageKey.SCHEDULED_TASKS, new ArrayList<>(tasks));
+    private void saveTasks(List<ScheduledTask> newTasks) throws StorageWriteException {
+        Storage.get().setStoredData(StorageKey.SCHEDULED_TASKS, newTasks);
+    }
+
+    // Should be called within write lock
+    private void updateStoredTask(ScheduledTask task, Consumer<ScheduledTask> update) throws StorageWriteException {
+        ScheduledTask taskCopy = new ScheduledTask(
+            task.getId(),
+            task.getName(),
+            task.getCron(),
+            task.getCommands() == null ? null : new ArrayList<>(task.getCommands()),
+            task.isEnabled()
+        );
+        update.accept(taskCopy);
+        List<ScheduledTask> newTasks = new ArrayList<>(tasks);
+        newTasks.set(newTasks.indexOf(task), taskCopy);
+        saveTasks(newTasks);
+
+        // Scheduled callbacks keep a reference to the original task.
+        task.setName(taskCopy.getName());
+        task.setCron(taskCopy.getCron());
+        task.setCommands(taskCopy.getCommands());
+        task.setEnabled(taskCopy.isEnabled());
     }
 
     // Should be called within write lock
@@ -137,6 +159,7 @@ public class ScheduledTaskManager {
         try {
             TaskCommandParser.parse(commands); // parse commands first to catch the syntax error if it has
             Cron cron = cronParser.parse(cronExpression); // parse cron first to catch the syntax error if it has
+            ExecutionTime executionTime = ExecutionTime.forCron(cron);
             ScheduledTask task = new ScheduledTask(
                 Utils.generateRandomCharSequence(16, false),
                 name,
@@ -144,11 +167,14 @@ public class ScheduledTaskManager {
                 new ArrayList<>(commands),
                 true
             );
+            List<ScheduledTask> newTasks = new ArrayList<>(tasks);
+            newTasks.add(task);
+            saveTasks(newTasks);
+
             tasks.add(task);
             if(started) {
-                scheduleTask(ExecutionTime.forCron(cron), task);
+                scheduleTask(executionTime, task);
             }
-            saveTasks();
             return task;
         } finally {
             writeLock.unlock();
@@ -163,13 +189,16 @@ public class ScheduledTaskManager {
                 throw new NoSuchElementException("Cannot find the task: " + id);
             }
 
+            List<ScheduledTask> newTasks = new ArrayList<>(tasks);
+            newTasks.remove(task);
+            saveTasks(newTasks);
+
             TaskFutureRef futureRef = taskFutureRefs.remove(id);
             if(futureRef != null && futureRef.future != null && !futureRef.future.isDone()) {
                 futureRef.future.cancel(false);
             }
 
             tasks.remove(task);
-            saveTasks();
         } finally {
             writeLock.unlock();
         }
@@ -211,15 +240,14 @@ public class ScheduledTaskManager {
             TaskCommandParser.parse(commands);
             Cron cron = cronParser.parse(cronExpression);
             ExecutionTime executionTime = ExecutionTime.forCron(cron);
-            List<String> commandSnapshot = new ArrayList<>(commands);
-
-            task.setName(name);
-            task.setCron(cronExpression);
-            task.setCommands(commandSnapshot);
+            updateStoredTask(task, taskCopy -> {
+                taskCopy.setName(name);
+                taskCopy.setCron(cronExpression);
+                taskCopy.setCommands(new ArrayList<>(commands));
+            });
             if(started) {
                 scheduleTask(executionTime, task);
             }
-            saveTasks();
             return task;
         } finally {
             writeLock.unlock();
@@ -243,8 +271,7 @@ public class ScheduledTaskManager {
                 throw new NoSuchElementException("Cannot find the task: "+ id);
             }
 
-            task.setName(name);
-            saveTasks();
+            updateStoredTask(task, taskCopy -> taskCopy.setName(name));
         } finally {
             writeLock.unlock();
         }
@@ -259,11 +286,11 @@ public class ScheduledTaskManager {
             }
 
             Cron cron = cronParser.parse(cronExpression); // parse cron first to catch the syntax error if it has
-            task.setCron(cronExpression);
+            ExecutionTime executionTime = ExecutionTime.forCron(cron);
+            updateStoredTask(task, taskCopy -> taskCopy.setCron(cronExpression));
             if(started) {
-                scheduleTask(ExecutionTime.forCron(cron), task);
+                scheduleTask(executionTime, task);
             }
-            saveTasks();
         } finally {
             writeLock.unlock();
         }
@@ -278,8 +305,7 @@ public class ScheduledTaskManager {
             }
 
             TaskCommandParser.parse(commands); // parse commands first to catch syntax error if it has
-            task.setCommands(new ArrayList<>(commands));
-            saveTasks();
+            updateStoredTask(task, taskCopy -> taskCopy.setCommands(new ArrayList<>(commands)));
         } finally {
             writeLock.unlock();
         }
@@ -293,8 +319,7 @@ public class ScheduledTaskManager {
                 throw new NoSuchElementException("Cannot find the task: "+ id);
             }
 
-            task.setEnabled(enabled);
-            saveTasks();
+            updateStoredTask(task, taskCopy -> taskCopy.setEnabled(enabled));
         } finally {
             writeLock.unlock();
         }
@@ -310,7 +335,7 @@ public class ScheduledTaskManager {
             }
             taskFutureRefs.clear();
             executor.shutdownNow();
-            saveTasks();
+            saveTasks(new ArrayList<>(tasks));
         } catch (StorageWriteException e) {
             plugin.logger.error("Failed to save scheduled tasks during shutdown: "+ e.getCause());
         } finally {

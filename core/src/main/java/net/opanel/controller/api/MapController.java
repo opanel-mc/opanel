@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 public class MapController extends BaseController {
-    private MapConfiguration config;
+    private volatile MapConfiguration config;
     private boolean originalEnabled;
 
     public MapController(OPanel plugin) {
@@ -46,9 +46,8 @@ public class MapController extends BaseController {
             return;
         }
 
-        config.enabled = enabled.equals("1");
         try {
-            Storage.get().setStoredData(StorageKey.MAP_CONFIG, config);
+            updateConfig(enabled.equals("1"));
             sendResponse(ctx, HttpStatus.OK);
         } catch (StorageWriteException e) {
             sendStorageWriteError(ctx, e);
@@ -221,6 +220,12 @@ public class MapController extends BaseController {
 
         sendContent(ctx, tilesData, ContentType.APPLICATION_OCTET_STREAM);
     };
+
+    private synchronized void updateConfig(boolean enabled) throws StorageWriteException {
+        MapConfiguration newConfig = new MapConfiguration(enabled);
+        Storage.get().setStoredData(StorageKey.MAP_CONFIG, newConfig);
+        config = newConfig;
+    }
 
     private static String computeBundleHash(LinkedHashMap<Long, byte[]> tiles) {
         StringBuilder sb = new StringBuilder(tiles.size() * 16);

@@ -11,9 +11,10 @@ import net.opanel.storage.StorageKey;
 import net.opanel.utils.Utils;
 
 import java.util.HashMap;
+import java.util.function.Consumer;
 
 public class McpController extends BaseController {
-    private McpConfiguration config;
+    private volatile McpConfiguration config;
 
     public McpController(OPanel plugin) {
         super(plugin);
@@ -38,9 +39,8 @@ public class McpController extends BaseController {
             return;
         }
 
-        config.enabled = enabled.equals("1");
         try {
-            Storage.get().setStoredData(StorageKey.MCP_CONFIG, config);
+            updateConfig(newConfig -> newConfig.enabled = enabled.equals("1"));
             sendResponse(ctx, HttpStatus.OK);
         } catch (StorageWriteException e) {
             sendStorageWriteError(ctx, e);
@@ -49,9 +49,8 @@ public class McpController extends BaseController {
 
     public Handler generateAccessToken = ctx -> {
         final String accessToken = "o-"+ Utils.generateRandomCharSequence(48, false);
-        config.accessToken = accessToken;
         try {
-            Storage.get().setStoredData(StorageKey.MCP_CONFIG, config);
+            updateConfig(newConfig -> newConfig.accessToken = accessToken);
         } catch (StorageWriteException e) {
             sendStorageWriteError(ctx, e);
             return;
@@ -81,4 +80,12 @@ public class McpController extends BaseController {
         obj.put("maskedAccessToken", masked);
         sendResponse(ctx, obj);
     };
+
+    private synchronized void updateConfig(Consumer<McpConfiguration> update) throws StorageWriteException {
+        McpConfiguration newConfig = new McpConfiguration(config.enabled);
+        newConfig.accessToken = config.accessToken;
+        update.accept(newConfig);
+        Storage.get().setStoredData(StorageKey.MCP_CONFIG, newConfig);
+        config = newConfig;
+    }
 }
