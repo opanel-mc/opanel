@@ -1,8 +1,10 @@
 package net.opanel.controller.api;
 
 import com.nimbusds.jwt.JWTClaimsSet;
+import io.javalin.http.Context;
 import io.javalin.http.Handler;
 import io.javalin.http.HttpStatus;
+import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.config.OPanelConfiguration;
 import net.opanel.config.OidcConfiguration;
@@ -139,14 +141,11 @@ public class OidcController extends BaseController {
 
         RequestBodyType reqBody;
         try {
-            if(ctx.body().isBlank()) throw new IllegalArgumentException();
-            reqBody = ctx.bodyAsClass(RequestBodyType.class);
-        } catch(Exception e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Request body is invalid.");
-            return;
-        }
-        if(reqBody == null || !AccessKeyHasher.isValidInputLength(reqBody.accessKey())) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Access key is missing.");
+            reqBody = ctx.bodyValidator(RequestBodyType.class)
+                    .check(body -> AccessKeyHasher.isValidInputLength(body.accessKey()), "Access key is missing.")
+                    .get();
+        } catch (ValidationException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
             return;
         }
 
@@ -224,9 +223,11 @@ public class OidcController extends BaseController {
     };
 
     public Handler addAllowedUser = ctx -> {
-        RequestBodyType reqBody = ctx.bodyAsClass(RequestBodyType.class);
-        if(reqBody == null || reqBody.userId() == null || reqBody.userId().isBlank()) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "User ID is missing.");
+        final String userId;
+        try {
+            userId = getAllowedUserId(ctx);
+        } catch (ValidationException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
             return;
         }
 
@@ -237,8 +238,8 @@ public class OidcController extends BaseController {
         if(oidcConfig.allowedUserIds == null) {
             oidcConfig.allowedUserIds = new java.util.ArrayList<>();
         }
-        if(!oidcConfig.allowedUserIds.contains(reqBody.userId())) {
-            oidcConfig.allowedUserIds.add(reqBody.userId());
+        if(!oidcConfig.allowedUserIds.contains(userId)) {
+            oidcConfig.allowedUserIds.add(userId);
             Storage.get().setStoredData(StorageKey.OIDC_CONFIG, oidcConfig);
         }
 
@@ -248,9 +249,11 @@ public class OidcController extends BaseController {
     };
 
     public Handler removeAllowedUser = ctx -> {
-        RequestBodyType reqBody = ctx.bodyAsClass(RequestBodyType.class);
-        if(reqBody == null || reqBody.userId() == null || reqBody.userId().isBlank()) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "User ID is missing.");
+        final String userId;
+        try {
+            userId = getAllowedUserId(ctx);
+        } catch (ValidationException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
             return;
         }
 
@@ -260,7 +263,7 @@ public class OidcController extends BaseController {
             return;
         }
 
-        oidcConfig.allowedUserIds.remove(reqBody.userId());
+        oidcConfig.allowedUserIds.remove(userId);
         Storage.get().setStoredData(StorageKey.OIDC_CONFIG, oidcConfig);
 
         HashMap<String, Object> res = new HashMap<>();
@@ -268,7 +271,13 @@ public class OidcController extends BaseController {
         sendResponse(ctx, res);
     };
 
-    private String buildRedirectUri(io.javalin.http.Context ctx) {
+    private String getAllowedUserId(Context ctx) {
+        return ctx.bodyValidator(RequestBodyType.class)
+                .check(body -> body.userId() != null && !body.userId().isBlank(), "User ID is missing.")
+                .get().userId();
+    }
+
+    private String buildRedirectUri(Context ctx) {
         String scheme = ctx.scheme();
         if(plugin.getConfig().proxyHeaders) {
             String forwardedProto = ctx.header("X-Forwarded-Proto");

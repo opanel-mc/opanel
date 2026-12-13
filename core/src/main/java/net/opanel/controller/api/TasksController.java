@@ -1,7 +1,9 @@
 package net.opanel.controller.api;
 
+import io.javalin.http.Context;
 import io.javalin.http.Handler;
 import io.javalin.http.HttpStatus;
+import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.controller.BaseController;
 import net.opanel.exception.IllegalTaskCommandSyntaxException;
@@ -42,9 +44,21 @@ public class TasksController extends BaseController {
     };
 
     public Handler createTask = ctx -> {
+        TaskEditRequestBodyType reqBody;
+        final String name;
         try {
-            TaskEditRequestBodyType reqBody = ctx.bodyAsClass(TaskEditRequestBodyType.class);
-            ScheduledTask task = scheduledTaskManager.createTask(Utils.base64ToString(reqBody.name()), reqBody.cron(), reqBody.commands());
+            reqBody = getTaskRequestBody(ctx);
+            name = Utils.base64ToString(reqBody.name());
+        } catch (ValidationException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            return;
+        } catch (IllegalArgumentException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid task name.");
+            return;
+        }
+
+        try {
+            ScheduledTask task = scheduledTaskManager.createTask(name, reqBody.cron(), reqBody.commands());
 
             HashMap<String, Object> obj = new HashMap<>();
             obj.put("taskId", task.getId());
@@ -60,9 +74,16 @@ public class TasksController extends BaseController {
 
     public Handler editTask = ctx -> {
         final String id = ctx.pathParam("id");
-        
+
+        TaskEditRequestBodyType reqBody;
         try {
-            TaskEditRequestBodyType reqBody = ctx.bodyAsClass(TaskEditRequestBodyType.class);
+            reqBody = getTaskRequestBody(ctx);
+        } catch (ValidationException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
+            return;
+        }
+
+        try {
             scheduledTaskManager.updateTask(id, reqBody.name(), reqBody.cron(), reqBody.commands());
             sendResponse(ctx, HttpStatus.OK);
         } catch (IllegalTaskCommandSyntaxException e) {
@@ -106,6 +127,14 @@ public class TasksController extends BaseController {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
     };
+
+    private TaskEditRequestBodyType getTaskRequestBody(Context ctx) {
+        return ctx.bodyValidator(TaskEditRequestBodyType.class)
+                .check(body -> body.name() != null && !body.name().isEmpty(), "Task name is missing.")
+                .check(body -> body.cron() != null && !body.cron().isBlank(), "Cron expression is missing.")
+                .check(body -> body.commands() != null && !body.commands().contains(null), "Invalid task commands.")
+                .get();
+    }
 
     private record TaskEditRequestBodyType(String name, String cron, List<String> commands) {}
 }

@@ -2,6 +2,7 @@ package net.opanel.controller.api;
 
 import io.javalin.http.Handler;
 import io.javalin.http.HttpStatus;
+import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.common.OPanelDimension;
 import net.opanel.controller.BaseController;
@@ -34,9 +35,13 @@ public class GamerulesController extends BaseController {
             return;
         }
 
-        GamerulesEditRequestBodyType reqBody = ctx.bodyAsClass(GamerulesEditRequestBodyType.class);
-        if(reqBody.gamerules() == null) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Gamerules is missing.");
+        GamerulesEditRequestBodyType reqBody;
+        try {
+            reqBody = ctx.bodyValidator(GamerulesEditRequestBodyType.class)
+                    .check(body -> body.gamerules() != null, "Gamerules is missing.")
+                    .get();
+        } catch (ValidationException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, getBodyValidationError(e));
             return;
         }
 
