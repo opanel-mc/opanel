@@ -2,6 +2,7 @@ package net.opanel.paper_helper;
 
 import de.tr7zw.changeme.nbtapi.NBT;
 import de.tr7zw.changeme.nbtapi.iface.ReadWriteNBT;
+import net.opanel.OPanel;
 import net.opanel.common.OPanelDifficulty;
 import net.opanel.common.OPanelGameMode;
 import net.opanel.common.OPanelSave;
@@ -17,9 +18,15 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Properties;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature {
     protected final JavaPlugin plugin;
@@ -239,6 +246,22 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
 
     @Override
     public void delete() throws IOException {
-        Utils.deleteDirectoryRecursively(savePath);
+        Path target = OPanel.TMP_DIR_PATH.resolve("save-delete-"+ UUID.randomUUID());
+        FutureTask<Boolean> move = new FutureTask<>(() -> {
+            if(isLoaded()) return false;
+            Files.move(savePath, target, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        });
+        runner.runTaskSync(move);
+        try {
+            if(!move.get()) throw new AccessDeniedException(getName());
+        } catch (InterruptedException e) {
+            move.cancel(false);
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
+        } catch (ExecutionException e) {
+            throw new IOException(e.getCause());
+        }
+        Utils.deleteDirectoryRecursively(target);
     }
 }

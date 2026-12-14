@@ -13,6 +13,7 @@ import net.opanel.controller.BaseController;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -330,6 +331,8 @@ public class SavesController extends BaseController {
         try {
             save.delete();
             sendResponse(ctx, HttpStatus.OK);
+        } catch (AccessDeniedException e) {
+            sendResponse(ctx, HttpStatus.FORBIDDEN, "Cannot delete the specified save.");
         } catch (IOException e) {
             e.printStackTrace();
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
