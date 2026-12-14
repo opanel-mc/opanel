@@ -108,6 +108,14 @@ public class Utils {
         }
         Files.walkFileTree(dirPath, new SimpleFileVisitor<>() {
             @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attr) throws IOException {
+                // Windows junctions are reported as directories even without FOLLOW_LINKS.
+                if(!attr.isOther()) return FileVisitResult.CONTINUE;
+                Files.delete(dir);
+                return FileVisitResult.SKIP_SUBTREE;
+            }
+
+            @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attr) throws IOException {
                 Files.delete(file);
                 return FileVisitResult.CONTINUE;

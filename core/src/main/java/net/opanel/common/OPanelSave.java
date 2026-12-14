@@ -16,7 +16,7 @@ public interface OPanelSave {
     boolean isPrimaryWorld();
 
     /** Whether this save contains a loaded world. Paper and Folia also return true if the path cannot be verified. */
-    default boolean isLoaded() throws IOException {
+    default boolean isLoaded() {
         return isPrimaryWorld();
     }
 

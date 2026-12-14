@@ -13,7 +13,6 @@ import net.opanel.controller.BaseController;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -50,9 +49,14 @@ public class SavesController extends BaseController {
             saveInfo.put("displayName", Utils.stringToBase64(save.getDisplayName()));
             saveInfo.put("path", save.getPath().toString());
             saveInfo.put("size", save.getSize());
-            saveInfo.put("isPrimaryWorld", save.isPrimaryWorld());
+            boolean primaryWorld = save.isPrimaryWorld();
+            boolean selected = save.isSelected();
+            saveInfo.put("isPrimaryWorld", primaryWorld);
             saveInfo.put("isLoaded", save.isLoaded());
-            saveInfo.put("isSelected", save.isSelected());
+            saveInfo.put("isSelected", selected);
+            // Keep the previous field names for older MCP clients.
+            saveInfo.put("isRunning", primaryWorld);
+            saveInfo.put("isCurrent", selected);
             saveInfo.put("defaultGameMode", save.getDefaultGameMode().getName());
             saveInfo.put("difficulty", save.getDifficulty().getName());
             saveInfo.put("isDifficultyLocked", save.isDifficultyLocked());
@@ -323,7 +327,7 @@ public class SavesController extends BaseController {
             sendResponse(ctx, HttpStatus.NOT_FOUND, "Cannot find the specified save.");
             return;
         }
-        if(save.isSelected() || save.isLoaded()) {
+        if(save.isLoaded() || save.isSelected()) {
             sendResponse(ctx, HttpStatus.FORBIDDEN, "You cannot delete current save.");
             return;
         }
@@ -331,8 +335,6 @@ public class SavesController extends BaseController {
         try {
             save.delete();
             sendResponse(ctx, HttpStatus.OK);
-        } catch (AccessDeniedException e) {
-            sendResponse(ctx, HttpStatus.FORBIDDEN, "Cannot delete the specified save.");
         } catch (IOException e) {
             e.printStackTrace();
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());

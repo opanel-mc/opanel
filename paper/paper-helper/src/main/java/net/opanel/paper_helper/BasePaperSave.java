@@ -2,7 +2,6 @@ package net.opanel.paper_helper;
 
 import de.tr7zw.changeme.nbtapi.NBT;
 import de.tr7zw.changeme.nbtapi.iface.ReadWriteNBT;
-import net.opanel.OPanel;
 import net.opanel.common.OPanelDifficulty;
 import net.opanel.common.OPanelGameMode;
 import net.opanel.common.OPanelSave;
@@ -18,17 +17,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.nio.file.AccessDeniedException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Properties;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature {
     protected final JavaPlugin plugin;
@@ -109,8 +100,10 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
             Path realDirectory = savePath.toRealPath();
             for(World world : server.getWorlds()) {
                 Path folder = world.getWorldFolder().toPath();
-                if(folder.toAbsolutePath().normalize().startsWith(directory)
-                        || folder.toRealPath().startsWith(realDirectory)) return true;
+                if(
+                        folder.toAbsolutePath().normalize().startsWith(directory)
+                        || folder.toRealPath().startsWith(realDirectory)
+                ) return true;
             }
             return false;
         } catch (IOException e) {
@@ -256,31 +249,6 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
 
     @Override
     public void delete() throws IOException {
-        Path target = OPanel.TMP_DIR_PATH.resolve("save-delete-"+ UUID.randomUUID());
-        CompletableFuture<Path> move = new CompletableFuture<>();
-        runner.runTaskSync(() -> {
-            try {
-                if(isLoaded()) throw new AccessDeniedException(getName());
-                synchronized(move) {
-                    if(!move.isDone()) move.complete(Files.move(savePath, target, StandardCopyOption.ATOMIC_MOVE));
-                }
-            } catch (Exception e) {
-                move.completeExceptionally(e);
-            }
-        });
-
-        try {
-            move.get(5, TimeUnit.SECONDS);
-        } catch (InterruptedException | TimeoutException e) {
-            if(e instanceof InterruptedException) Thread.currentThread().interrupt();
-            // Cancel before the rename, or finish cleanup if it already succeeded.
-            synchronized(move) {
-                if(move.cancel(false) || move.isCompletedExceptionally()) throw new IOException(e);
-            }
-        } catch (ExecutionException e) {
-            if(e.getCause() instanceof IOException cause) throw cause;
-            throw new IOException(e.getCause());
-        }
-        Utils.deleteDirectoryRecursively(target);
+        Utils.deleteDirectoryRecursively(savePath);
     }
 }
