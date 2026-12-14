@@ -25,8 +25,10 @@ import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature {
     protected final JavaPlugin plugin;
@@ -255,19 +257,28 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
     @Override
     public void delete() throws IOException {
         Path target = OPanel.TMP_DIR_PATH.resolve("save-delete-"+ UUID.randomUUID());
-        FutureTask<Boolean> move = new FutureTask<>(() -> {
-            if(isLoaded()) return false;
-            Files.move(savePath, target, StandardCopyOption.ATOMIC_MOVE);
-            return true;
+        CompletableFuture<Path> move = new CompletableFuture<>();
+        runner.runTaskSync(() -> {
+            try {
+                if(isLoaded()) throw new AccessDeniedException(getName());
+                synchronized(move) {
+                    if(!move.isDone()) move.complete(Files.move(savePath, target, StandardCopyOption.ATOMIC_MOVE));
+                }
+            } catch (Exception e) {
+                move.completeExceptionally(e);
+            }
         });
-        runner.runTaskSync(move);
+
         try {
-            if(!move.get()) throw new AccessDeniedException(getName());
-        } catch (InterruptedException e) {
-            move.cancel(false);
-            Thread.currentThread().interrupt();
-            throw new IOException(e);
+            move.get(5, TimeUnit.SECONDS);
+        } catch (InterruptedException | TimeoutException e) {
+            if(e instanceof InterruptedException) Thread.currentThread().interrupt();
+            // Cancel before the rename, or finish cleanup if it already succeeded.
+            synchronized(move) {
+                if(move.cancel(false) || move.isCompletedExceptionally()) throw new IOException(e);
+            }
         } catch (ExecutionException e) {
+            if(e.getCause() instanceof IOException cause) throw cause;
             throw new IOException(e.getCause());
         }
         Utils.deleteDirectoryRecursively(target);
