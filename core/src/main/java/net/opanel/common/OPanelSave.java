@@ -11,13 +11,13 @@ public interface OPanelSave {
     void setDisplayName(String displayName) throws IOException;
     Path getPath();
     long getSize() throws IOException;
-    boolean isRunning();
+    boolean isPrimaryWorld();
 
     default boolean isLoaded() throws IOException {
-        return isRunning();
+        return isPrimaryWorld();
     }
 
-    boolean isCurrent() throws IOException;
+    boolean isSelected() throws IOException;
     void setToCurrent() throws IOException;
     OPanelGameMode getDefaultGameMode();
     void setDefaultGameMode(OPanelGameMode gamemode) throws IOException;

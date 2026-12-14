@@ -63,9 +63,9 @@ export interface Save {
   displayName: string // base64
   path: string
   size: number
-  isRunning: boolean
+  isPrimaryWorld: boolean
   isLoaded?: boolean
-  isCurrent: boolean
+  isSelected: boolean
   defaultGameMode: GameMode
   difficulty: Difficulty
   isDifficultyLocked: boolean

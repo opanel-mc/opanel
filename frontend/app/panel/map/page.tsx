@@ -112,7 +112,7 @@ export default function ServerMap() {
   const fetchServerWorlds = async () => {
     try {
       const { saves } = await sendGetRequest<SavesResponse>("/api/saves");
-      const filteredSaves = saves.filter((item) => item.isRunning);
+      const filteredSaves = saves.filter((item) => item.isPrimaryWorld);
       setSaves(filteredSaves);
       setSave(filteredSaves[0]?.name ?? "");
     } catch (e: any) {

@@ -50,9 +50,9 @@ public class SavesController extends BaseController {
             saveInfo.put("displayName", Utils.stringToBase64(save.getDisplayName()));
             saveInfo.put("path", save.getPath().toString());
             saveInfo.put("size", save.getSize());
-            saveInfo.put("isRunning", save.isRunning());
+            saveInfo.put("isPrimaryWorld", save.isPrimaryWorld());
             saveInfo.put("isLoaded", save.isLoaded());
-            saveInfo.put("isCurrent", save.isCurrent());
+            saveInfo.put("isSelected", save.isSelected());
             saveInfo.put("defaultGameMode", save.getDefaultGameMode().getName());
             saveInfo.put("difficulty", save.getDifficulty().getName());
             saveInfo.put("isDifficultyLocked", save.isDifficultyLocked());
@@ -79,7 +79,7 @@ public class SavesController extends BaseController {
         }
 
         // force saving world before making zip if the save is currently running on the server
-        if(save.isRunning()) server.saveAll();
+        if(save.isPrimaryWorld()) server.saveAll();
 
         Path savePath = save.getPath();
         Path zipPath = OPanel.TMP_DIR_PATH.resolve(UUID.randomUUID() +".zip");
@@ -323,7 +323,7 @@ public class SavesController extends BaseController {
             sendResponse(ctx, HttpStatus.NOT_FOUND, "Cannot find the specified save.");
             return;
         }
-        if(save.isCurrent() || save.isLoaded()) {
+        if(save.isSelected() || save.isLoaded()) {
             sendResponse(ctx, HttpStatus.FORBIDDEN, "You cannot delete current save.");
             return;
         }

@@ -29,8 +29,8 @@ export function SaveCard({
     displayName,
     path,
     size,
-    isRunning,
-    isCurrent,
+    isPrimaryWorld,
+    isSelected,
     defaultGameMode
   } = save;
 
@@ -50,7 +50,7 @@ export function SaveCard({
   };
 
   const handleSetCurrent = async () => {
-    if(isCurrent) return;
+    if(isSelected) return;
     try {
       await sendPostRequest(`/api/control/world?save=${name}`);
       emitter.emit("refresh-data");
@@ -69,7 +69,7 @@ export function SaveCard({
     <Card
       className={cn(
         "rounded-md min-h-fit p-3 flex flex-col justify-between dark:bg-transparent hover:bg-muted cursor-pointer",
-        isCurrent && "bg-green-50 hover:bg-background border-green-600 dark:bg-green-950 dark:border-green-900",
+        isSelected && "bg-green-50 hover:bg-background border-green-600 dark:bg-green-950 dark:border-green-900",
         className
       )}
       onClick={() => handleSetCurrent()}>
@@ -85,7 +85,7 @@ export function SaveCard({
       <div className="flex justify-between items-center">
         <div className="flex items-center flex-wrap gap-3 pl-1">
           <span className="text-sm">{gameModeToString(defaultGameMode)}</span>
-          {isRunning && (
+          {isPrimaryWorld && (
             <Badge variant="outline" className="h-fit border-emerald-700 dark:border-green-900">
               <div className="w-2 h-2 rounded-full bg-green-600"/>
               {$("saves.list.item.current")}
@@ -95,7 +95,7 @@ export function SaveCard({
         </div>
         <div className="flex self-end [&_button]:cursor-pointer" onClick={(e) => e.stopPropagation()}>
           {
-            isCurrent
+            isSelected
             ? (
               <Alert
                 title={$("saves.list.item.download.alert.title", name)}
@@ -153,7 +153,7 @@ export function SaveCard({
             <Button
               variant="ghost"
               size="icon"
-              disabled={isRunning || isCurrent || save.isLoaded}
+              disabled={isPrimaryWorld || isSelected || save.isLoaded}
               title={$("saves.list.item.delete")}>
               <Trash2 />
             </Button>

@@ -43,12 +43,12 @@ public abstract class BaseNeoSave implements OPanelSave {
     }
 
     @Override
-    public boolean isRunning() {
+    public boolean isPrimaryWorld() {
         return server.getWorldPath(LevelResource.LEVEL_DATA_FILE).getParent().getFileName().toString().equals(getName());
     }
 
     @Override
-    public boolean isCurrent() throws IOException {
+    public boolean isSelected() throws IOException {
         Properties properties = new Properties();
         properties.load(new FileInputStream(OPanelServer.serverPropertiesPath.toFile()));
         return properties.getProperty("level-name").replaceAll("\u00c2", "").equals(getName());
@@ -56,7 +56,7 @@ public abstract class BaseNeoSave implements OPanelSave {
 
     @Override
     public void setToCurrent() throws IOException {
-        if(isCurrent()) return;
+        if(isSelected()) return;
         OPanelServer.writePropertiesContent(OPanelServer.getPropertiesContent().replaceAll("level-name=.+", "level-name="+ getName()));
     }
 

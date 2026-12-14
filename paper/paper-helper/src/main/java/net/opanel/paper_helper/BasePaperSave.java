@@ -96,13 +96,13 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
     }
 
     @Override
-    public boolean isRunning() {
+    public boolean isPrimaryWorld() {
         return getCurrentWorld().getName().equals(getName());
     }
 
     @Override
     public boolean isLoaded() {
-        if(isRunning()) return true;
+        if(isPrimaryWorld()) return true;
 
         try {
             Path directory = getPath().normalize();
@@ -120,7 +120,7 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
     }
 
     @Override
-    public boolean isCurrent() throws IOException {
+    public boolean isSelected() throws IOException {
         Properties properties = new Properties();
         properties.load(new FileInputStream(OPanelServer.serverPropertiesPath.toFile()));
         return properties.getProperty("level-name").replaceAll("\u00c2", "").equals(getName());
@@ -128,13 +128,13 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
 
     @Override
     public void setToCurrent() throws IOException {
-        if(isCurrent()) return;
+        if(isSelected()) return;
         OPanelServer.writePropertiesContent(OPanelServer.getPropertiesContent().replaceAll("level-name=.+", "level-name="+ getName()));
     }
 
     @Override
     public OPanelGameMode getDefaultGameMode() {
-        if(isRunning()) return OPanelGameMode.valueOf(server.getDefaultGameMode().name());
+        if(isPrimaryWorld()) return OPanelGameMode.valueOf(server.getDefaultGameMode().name());
 
         int gamemode = nbt.getInteger("GameType");
         return OPanelGameMode.fromId(gamemode);
@@ -142,7 +142,7 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
 
     @Override
     public void setDefaultGameMode(OPanelGameMode gamemode) throws IOException {
-        if(isRunning()) setRuntimeDefaultGameMode(gamemode);
+        if(isPrimaryWorld()) setRuntimeDefaultGameMode(gamemode);
 
         nbt.setInteger("GameType", gamemode.getId());
         saveNbt();
@@ -155,7 +155,7 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
     @Override
     @SuppressWarnings("deprecation")
     public OPanelDifficulty getDifficulty() throws IOException {
-        if(isRunning()) return OPanelDifficulty.fromId(getCurrentWorld().getDifficulty().getValue());
+        if(isPrimaryWorld()) return OPanelDifficulty.fromId(getCurrentWorld().getDifficulty().getValue());
 
         byte difficulty = nbt.getByte("Difficulty");
         return OPanelDifficulty.fromId(difficulty);
@@ -163,7 +163,7 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
 
     @Override
     public void setDifficulty(OPanelDifficulty difficulty) throws IOException {
-        if(isRunning()) {
+        if(isPrimaryWorld()) {
             runner.runTask(() -> {
                 switch(difficulty) {
                     case PEACEFUL -> getCurrentWorld().setDifficulty(Difficulty.PEACEFUL);
@@ -180,14 +180,14 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
 
     @Override
     public boolean isDifficultyLocked() throws IOException {
-        if(isRunning()) return PaperUtils.isDifficultyLocked(getCurrentWorld());
+        if(isPrimaryWorld()) return PaperUtils.isDifficultyLocked(getCurrentWorld());
 
         return nbt.getByte("DifficultyLocked") == 1;
     }
 
     @Override
     public void setDifficultyLocked(boolean locked) throws IOException {
-        if(isRunning()) setRuntimeDifficultyLocked(locked);
+        if(isPrimaryWorld()) setRuntimeDifficultyLocked(locked);
 
         nbt.setByte("DifficultyLocked", (byte) (locked ? 1 : 0));
         saveNbt();
@@ -207,14 +207,14 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
 
     @Override
     public boolean isHardcore() throws IOException {
-        if(isRunning()) return getCurrentWorld().isHardcore();
+        if(isPrimaryWorld()) return getCurrentWorld().isHardcore();
 
         return nbt.getByte("hardcore") == 1;
     }
 
     @Override
     public void setHardcoreEnabled(boolean enabled) throws IOException {
-        if(isRunning()) {
+        if(isPrimaryWorld()) {
             runner.runTask(() -> getCurrentWorld().setHardcore(enabled));
         }
 
@@ -237,7 +237,7 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
         if(currentEnabled == null || currentEnabled == enabled) return;
         if(id.equals("vanilla")) return;
 
-        if(isRunning()) {
+        if(isPrimaryWorld()) {
             runner.runTask(() -> {
                 server.dispatchCommand(server.getConsoleSender(), "datapack "+ (enabled ? "enable" : "disable") +" \""+ id +"\"");
             });
