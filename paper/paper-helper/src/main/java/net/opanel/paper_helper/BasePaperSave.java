@@ -92,6 +92,17 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
     }
 
     @Override
+    public boolean isLoaded() throws IOException {
+        if(isRunning()) return true;
+
+        Path directory = savePath.toRealPath();
+        for(World world : server.getWorlds()) {
+            if(world.getWorldFolder().toPath().toRealPath().startsWith(directory)) return true;
+        }
+        return false;
+    }
+
+    @Override
     public boolean isCurrent() throws IOException {
         Properties properties = new Properties();
         properties.load(new FileInputStream(OPanelServer.serverPropertiesPath.toFile()));

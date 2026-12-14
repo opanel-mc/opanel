@@ -50,6 +50,7 @@ public class SavesController extends BaseController {
             saveInfo.put("path", save.getPath().toString());
             saveInfo.put("size", save.getSize());
             saveInfo.put("isRunning", save.isRunning());
+            saveInfo.put("isLoaded", save.isLoaded());
             saveInfo.put("isCurrent", save.isCurrent());
             saveInfo.put("defaultGameMode", save.getDefaultGameMode().getName());
             saveInfo.put("difficulty", save.getDifficulty().getName());
@@ -321,7 +322,7 @@ public class SavesController extends BaseController {
             sendResponse(ctx, HttpStatus.NOT_FOUND, "Cannot find the specified save.");
             return;
         }
-        if(save.isRunning() || save.isCurrent()) {
+        if(save.isCurrent() || save.isLoaded()) {
             sendResponse(ctx, HttpStatus.FORBIDDEN, "You cannot delete current save.");
             return;
         }

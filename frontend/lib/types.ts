@@ -64,6 +64,7 @@ export interface Save {
   path: string
   size: number
   isRunning: boolean
+  isLoaded?: boolean
   isCurrent: boolean
   defaultGameMode: GameMode
   difficulty: Difficulty

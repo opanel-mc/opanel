@@ -153,7 +153,7 @@ export function SaveCard({
             <Button
               variant="ghost"
               size="icon"
-              disabled={isRunning || isCurrent}
+              disabled={isRunning || isCurrent || save.isLoaded}
               title={$("saves.list.item.delete")}>
               <Trash2 />
             </Button>

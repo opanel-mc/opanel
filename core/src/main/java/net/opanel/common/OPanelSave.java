@@ -12,6 +12,11 @@ public interface OPanelSave {
     Path getPath();
     long getSize() throws IOException;
     boolean isRunning();
+
+    default boolean isLoaded() throws IOException {
+        return isRunning();
+    }
+
     boolean isCurrent() throws IOException;
     void setToCurrent() throws IOException;
     OPanelGameMode getDefaultGameMode();
