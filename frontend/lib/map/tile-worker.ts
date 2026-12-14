@@ -419,6 +419,7 @@ class TileWorker {
     while(this.frameTimes.length > 0 && this.frameTimes[0] < cutoff) {
       this.frameTimes.shift();
     }
+    // Reuse the FPS timer to avoid sending a debug update for every tile.
     self.postMessage({ type: "tilesLoaded", value: this.loadedTiles.size } satisfies WorkerToMain);
     self.postMessage({ type: "fps", value: this.frameTimes.length } satisfies WorkerToMain);
   }
