@@ -54,6 +54,7 @@ class TileWorker {
   private readonly inflight = new Set<string>();
   private readonly inflightBundles = new Set<string>();
 
+  private pendingFrame: number | null = null;
   private readonly frameTimes: number[] = [];
   private fpsReportTimer: NodeJS.Timeout | null = null;
 
@@ -104,7 +105,6 @@ class TileWorker {
 
     this.loadedTiles.clear();
     this.macroCanvases.clear();
-    self.postMessage({ type: "tilesLoaded", value: this.loadedTiles.size } satisfies WorkerToMain);
 
     if(this.currentViewport) {
       this.render(this.currentViewport);
@@ -334,9 +334,11 @@ class TileWorker {
       if(!stamped) continue;
 
       this.loadedTiles.add(key);
-      self.postMessage({ type: "tilesLoaded", value: this.loadedTiles.size } satisfies WorkerToMain);
-      if(this.currentViewport && TileWorker.inBounds(this.currentViewport, x, z)) {
-        this.render(this.currentViewport);
+      if(this.pendingFrame === null && this.currentViewport && TileWorker.inBounds(this.currentViewport, x, z)) {
+        this.pendingFrame = requestAnimationFrame(() => {
+          this.pendingFrame = null;
+          if(this.currentViewport) this.render(this.currentViewport);
+        });
       }
     }
   }
@@ -344,7 +346,11 @@ class TileWorker {
   private render(viewport: Viewport) {
     if(!this.canvas || !this.ctx) return;
 
-    this.frameTimes.push(performance.now());
+    if(this.pendingFrame !== null) {
+      cancelAnimationFrame(this.pendingFrame);
+      this.pendingFrame = null;
+    }
+    if(this.fpsReportTimer) this.frameTimes.push(performance.now());
 
     const { width, height, tilePx, originX, originY } = mapProjection(viewport);
     let resized = false;
@@ -413,6 +419,8 @@ class TileWorker {
     while(this.frameTimes.length > 0 && this.frameTimes[0] < cutoff) {
       this.frameTimes.shift();
     }
+    // Reuse the FPS timer to avoid sending a debug update for every tile.
+    self.postMessage({ type: "tilesLoaded", value: this.loadedTiles.size } satisfies WorkerToMain);
     self.postMessage({ type: "fps", value: this.frameTimes.length } satisfies WorkerToMain);
   }
 }
