@@ -99,14 +99,22 @@ public abstract class BasePaperSave implements OPanelSave, PaperDimensionFeature
     }
 
     @Override
-    public boolean isLoaded() throws IOException {
+    public boolean isLoaded() {
         if(isRunning()) return true;
 
-        Path directory = savePath.toRealPath();
-        for(World world : server.getWorlds()) {
-            if(world.getWorldFolder().toPath().toRealPath().startsWith(directory)) return true;
+        try {
+            Path directory = getPath().normalize();
+            Path realDirectory = savePath.toRealPath();
+            for(World world : server.getWorlds()) {
+                Path folder = world.getWorldFolder().toPath();
+                if(folder.toAbsolutePath().normalize().startsWith(directory)
+                        || folder.toRealPath().startsWith(realDirectory)) return true;
+            }
+            return false;
+        } catch (IOException e) {
+            // Keep deletion disabled when a world directory cannot be verified.
+            return true;
         }
-        return false;
     }
 
     @Override
