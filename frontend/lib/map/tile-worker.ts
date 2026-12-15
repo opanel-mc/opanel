@@ -34,7 +34,6 @@ class TileWorker {
   private ctx: OffscreenCanvasRenderingContext2D | null = null;
   private saveName = "";
   private currentViewport: Viewport | null = null;
-  private availableTiles: Set<string> = new Set();
   private indexRequestId = 0;
   // Bumped when the tile cache is invalidated; stale downloads must not repopulate it
   private cacheGeneration = 0;
@@ -172,8 +171,6 @@ class TileWorker {
         return false;
       }
 
-      this.availableTiles = new Set(tiles.map(([x, z]) => getTileKey(this.saveName, x, z)));
-
       return true;
     } finally {
       if(requestId === this.indexRequestId) {
@@ -192,7 +189,8 @@ class TileWorker {
     for(let z = zMin; z <= zMax; z++) {
       for(let x = xMin; x <= xMax; x++) {
         const key = getTileKey(this.saveName, x, z);
-        if(!this.availableTiles.has(key)) continue;
+        // Tiles can finish rendering after the index snapshot. The endpoint skips
+        // coordinates that are still unavailable.
         if(this.loadedTiles.has(key) || this.inflight.has(key)) continue;
 
         pendingKeys.push(key);

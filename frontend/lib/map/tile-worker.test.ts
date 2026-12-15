@@ -77,16 +77,23 @@ it("only requests the missing tiles of the viewport, not the whole rectangle", a
   });
 
   // First viewport loads tile (0, 0)
-  await send({ type: "requestTiles", viewport: viewport(0, 1, 0, 0) });
+  await send({ type: "requestTiles", viewport: viewport(0, 0, 0, 0) });
   await vi.waitFor(() => {
     expect(vi.mocked(self.postMessage)).toHaveBeenCalledWith({ type: "tilesLoaded", value: 1 });
   });
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   // Panning one column: only (1, 0) is new
-  await send({ type: "requestTiles", viewport: viewport(0, 2, 0, 0) });
+  await send({ type: "requestTiles", viewport: viewport(0, 1, 0, 0) });
   await vi.waitFor(() => {
     expect(tileFetch.fetchTiles).toHaveBeenLastCalledWith("world", [[1, 0]]);
   });
   expect(tileFetch.fetchTilesInRange).not.toHaveBeenCalled();
+
+  // A tile rendered after the initial index must also be requested.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await send({ type: "requestTiles", viewport: viewport(0, 2, 0, 0) });
+  await vi.waitFor(() => {
+    expect(tileFetch.fetchTiles).toHaveBeenLastCalledWith("world", [[1, 0], [2, 0]]);
+  });
 });
