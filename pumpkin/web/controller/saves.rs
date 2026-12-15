@@ -43,9 +43,6 @@ struct SavePayload {
     size: u64,
     is_primary_world: bool,
     is_selected: bool,
-    // Keep the previous field names for older MCP clients.
-    is_running: bool,
-    is_current: bool,
     default_game_mode: String,
     difficulty: String,
     is_difficulty_locked: bool,
@@ -62,8 +59,6 @@ impl From<SaveSnapshot> for SavePayload {
             size: snapshot.size,
             is_primary_world: snapshot.is_primary_world,
             is_selected: snapshot.is_selected,
-            is_running: snapshot.is_primary_world,
-            is_current: snapshot.is_selected,
             default_game_mode: snapshot.game_mode.name().to_string(),
             difficulty: snapshot.difficulty.name().to_string(),
             is_difficulty_locked: snapshot.difficulty_locked,

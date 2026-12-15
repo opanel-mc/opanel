@@ -49,14 +49,9 @@ public class SavesController extends BaseController {
             saveInfo.put("displayName", Utils.stringToBase64(save.getDisplayName()));
             saveInfo.put("path", save.getPath().toString());
             saveInfo.put("size", save.getSize());
-            boolean primaryWorld = save.isPrimaryWorld();
-            boolean selected = save.isSelected();
-            saveInfo.put("isPrimaryWorld", primaryWorld);
+            saveInfo.put("isPrimaryWorld", save.isPrimaryWorld());
             saveInfo.put("isLoaded", save.isLoaded());
-            saveInfo.put("isSelected", selected);
-            // Keep the previous field names for older MCP clients.
-            saveInfo.put("isRunning", primaryWorld);
-            saveInfo.put("isCurrent", selected);
+            saveInfo.put("isSelected", save.isSelected());
             saveInfo.put("defaultGameMode", save.getDefaultGameMode().getName());
             saveInfo.put("difficulty", save.getDifficulty().getName());
             saveInfo.put("isDifficultyLocked", save.isDifficultyLocked());
