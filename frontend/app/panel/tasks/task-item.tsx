@@ -1,5 +1,4 @@
 import type { ScheduledTask } from "@/lib/types";
-import { useEffect, useState } from "react";
 import { FileClock, Trash } from "lucide-react";
 import { Alert } from "@/components/alert";
 import { FilesEditorSidebarListItem } from "@/components/ui/files-editor";
@@ -13,20 +12,17 @@ import { $ } from "@/lib/i18n";
 export function TaskItem({
   task,
   isActive,
+  onToggle,
   onClick,
   onDelete
 }: {
   task: ScheduledTask
   isActive: boolean
+  onToggle: (enabled: boolean) => void
   onClick?: () => void
   onDelete?: () => void
 }) {
-  const [enabled, setEnabled] = useState(task.enabled);
   const name = base64ToString(task.name);
-
-  useEffect(() => {
-    setEnabled(task.enabled);
-  }, [task]);
 
   const handleDelete = async () => {
     try {
@@ -45,7 +41,7 @@ export function TaskItem({
   const handleToggle = async (enabled: boolean) => {
     try {
       await sendPatchRequest(`/api/tasks/${task.id}?enabled=${enabled ? "1" : "0"}`);
-      setEnabled(enabled);
+      onToggle(enabled);
     } catch (e: any) {
       const error = e.response?.data?.error;
       const detail = typeof error === "string" ? error.trim() : "";
@@ -70,7 +66,7 @@ export function TaskItem({
         <span className="whitespace-nowrap overflow-hidden text-ellipsis">
           {name}
         </span>
-        {enabled && (
+        {task.enabled && (
           <div className="rounded-full w-1 h-1 mr-2 bg-green-600 dark:bg-emerald-500"/>
         )}
       </div>
@@ -94,7 +90,7 @@ export function TaskItem({
       </span>
       <Switch
         className="ml-auto"
-        checked={enabled}
+        checked={task.enabled}
         onClick={(e) => e.stopPropagation()}
         onCheckedChange={handleToggle}/>
     </FilesEditorSidebarListItem>

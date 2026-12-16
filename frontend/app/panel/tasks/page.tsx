@@ -90,6 +90,12 @@ export default function Tasks() {
                     <TaskItem
                       task={task}
                       isActive={mode === "edit" && currentEditing === task.id}
+                      onToggle={(enabled) => {
+                        setTasks((tasks) => tasks?.map((item) => (
+                          item.id === task.id ? { ...item, enabled } : item
+                        )) ?? null);
+                        fetchTaskList();
+                      }}
                       onClick={() => {
                         setCurrentEditing(task.id);
                         setMode("edit");
