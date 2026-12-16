@@ -153,6 +153,7 @@ public class Tile {
      */
     void resolveSurfaceHeights() {
         if(liveSurface != null) return;
+        
         for(int z = 0; z < 16; z++) {
             for(int x = 0; x < 16; x++) {
                 int y = getHeight(x, z);
