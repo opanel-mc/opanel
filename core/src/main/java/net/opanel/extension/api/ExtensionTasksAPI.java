@@ -3,8 +3,8 @@ package net.opanel.extension.api;
 import cn.opanel.api.tasks.ScheduledTaskInfo;
 import cn.opanel.api.tasks.TasksAPI;
 import net.opanel.extension.ExtensionContext;
-import net.opanel.task.ScheduledTask;
 import net.opanel.task.ScheduledTaskManager;
+import net.opanel.task.Task;
 
 import java.util.*;
 
@@ -19,7 +19,7 @@ public final class ExtensionTasksAPI implements TasksAPI {
     public List<ScheduledTaskInfo> getTasks() {
         return ctx.call("get scheduled tasks", () -> {
             List<ScheduledTaskInfo> tasks = new ArrayList<>();
-            for(ScheduledTask task : manager().getTasks()) {
+            for(Task task : manager().getTasks()) {
                 tasks.add(toTaskInfo(task));
             }
             return Collections.unmodifiableList(tasks);
@@ -30,7 +30,7 @@ public final class ExtensionTasksAPI implements TasksAPI {
     public Optional<ScheduledTaskInfo> getTask(String id) {
         validateId(id);
         return ctx.call("get scheduled task", () -> {
-            ScheduledTask task = manager().getTask(id);
+            Task task = manager().getTask(id);
             return task == null ? Optional.empty() : Optional.of(toTaskInfo(task));
         });
     }
@@ -89,13 +89,13 @@ public final class ExtensionTasksAPI implements TasksAPI {
         return commandSnapshot;
     }
 
-    private static ScheduledTaskInfo toTaskInfo(ScheduledTask task) {
+    private static ScheduledTaskInfo toTaskInfo(Task task) {
         return new ScheduledTaskInfo(
-                task.getId(),
-                task.getName(),
-                task.getCron(),
-                task.getCommands(),
-                task.isEnabled()
+                task.id(),
+                task.name(),
+                task.cron(),
+                task.commands(),
+                task.enabled()
         );
     }
 }

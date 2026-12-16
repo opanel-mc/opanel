@@ -7,7 +7,7 @@ import net.opanel.config.OidcConfiguration;
 import net.opanel.config.OpenAPIConfiguration;
 import net.opanel.exception.StorageWriteException;
 import net.opanel.monitor.ActivityData;
-import net.opanel.task.ScheduledTask;
+import net.opanel.task.Task;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -24,7 +24,7 @@ public class Storage {
     private Storage() {
         registeredStorageFiles.put(StorageKey.SCHEDULED_TASKS, new StorageFile<>(
             "tasks.json",
-            new TypeToken<List<ScheduledTask>>() {}.getType(),
+            new TypeToken<List<Task>>() {}.getType(),
             List.of()
         ));
         registeredStorageFiles.put(StorageKey.MCP_CONFIG, new StorageFile<>(
