@@ -14,12 +14,11 @@ import net.opanel.storage.StorageKey;
 import java.io.IOException;
 import java.time.ZonedDateTime;
 import java.util.*;
-import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 public class ScheduledTaskManager {
-    private static final int WORKER_COUNT = Math.max(2, Runtime.getRuntime().availableProcessors() / 2);
-
     private final OPanel plugin;
     private final Map<String, ScheduledTask> tasks = new LinkedHashMap<>();
     private final CronParser parser = new CronParser(CronDefinitionBuilder.instanceDefinitionFor(CronType.UNIX));
@@ -28,30 +27,24 @@ public class ScheduledTaskManager {
     private volatile boolean started;
     private volatile boolean shutdown;
 
-    private final ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(
-            1, createThreadFactory("opanel-task-timer")
+    private final ScheduledThreadPoolExecutor timer = createExecutor(1, "opanel-task-timer");
+    private final ScheduledThreadPoolExecutor workers = createExecutor(
+            Math.max(2, Runtime.getRuntime().availableProcessors() / 2),
+            "opanel-task-worker"
     );
-    private final ThreadPoolExecutor workers = new ThreadPoolExecutor(
-            WORKER_COUNT,
-            WORKER_COUNT,
-            0L,
-            TimeUnit.MILLISECONDS,
-            new LinkedBlockingQueue<>(),
-            createThreadFactory("opanel-task-worker")
-    );
-    private final AtomicInteger outstandingTasks = new AtomicInteger();
 
-    private static ThreadFactory createThreadFactory(String name) {
-        return runnable -> {
+    private static ScheduledThreadPoolExecutor createExecutor(int size, String name) {
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(size, runnable -> {
             Thread thread = new Thread(runnable, name);
             thread.setDaemon(true);
             return thread;
-        };
+        });
+        executor.setRemoveOnCancelPolicy(true);
+        return executor;
     }
 
     public ScheduledTaskManager(OPanel plugin) {
         this.plugin = plugin;
-        timer.setRemoveOnCancelPolicy(true);
 
         List<Task> stored = Storage.get().getStoredData(StorageKey.SCHEDULED_TASKS);
         storageAvailable = stored != null;
@@ -198,28 +191,7 @@ public class ScheduledTaskManager {
     }
 
     public Future<?> submit(Runnable callback) {
-        return submit(callback, () -> {});
-    }
-
-    public Future<?> submit(Runnable callback, Runnable onQueued) {
-        FutureTask<Void> future = new FutureTask<>(callback, null) {
-            @Override
-            protected void done() {
-                outstandingTasks.decrementAndGet();
-                if(isCancelled()) workers.remove(this);
-            }
-        };
-
-        // Count assigned work even before a worker starts running its callback.
-        int submitted = outstandingTasks.incrementAndGet();
-        try {
-            if(submitted > WORKER_COUNT) onQueued.run();
-            workers.execute(future);
-            return future;
-        } catch (RuntimeException e) {
-            future.cancel(false);
-            throw e;
-        }
+        return workers.submit(callback);
     }
 
     public void execute(Task task) {

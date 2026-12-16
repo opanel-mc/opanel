@@ -87,7 +87,8 @@ public class ScheduledTask {
                     return;
                 }
 
-                pending = manager.submit(() -> run(revision), () -> state = State.QUEUED);
+                pending = manager.submit(() -> run(revision));
+                state = State.QUEUED;
             }
         }, delay);
         state = State.WAITING;
@@ -121,7 +122,7 @@ public class ScheduledTask {
     private void run(long revision) {
         Task snapshot;
         synchronized(this) {
-            if(!isPending() || !isReady(revision, ZonedDateTime.now())) return;
+            if(state != State.QUEUED || !isReady(revision, ZonedDateTime.now())) return;
 
             pending = null;
             state = State.RUNNING;
