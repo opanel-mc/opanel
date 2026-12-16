@@ -17,10 +17,12 @@ import { TaskForm, type TaskFormMode } from "./task-form";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLatestRef } from "@/hooks/use-latest-ref";
 
 export default function Tasks() {
   const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
   const [currentEditing, setCurrentEditing] = useState<string | null>(null);
+  const currentEditingRef = useLatestRef(currentEditing);
   const [mode, setMode] = useState<TaskFormMode>("create");
   const [loading, setLoading] = useState(true);
   const [createFormKey, setCreateFormKey] = useState(0);
@@ -94,7 +96,7 @@ export default function Tasks() {
                       }}
                       onDelete={async () => {
                         await fetchTaskList();
-                        if(currentEditing === task.id) resetCreateForm();
+                        if(currentEditingRef.current === task.id) resetCreateForm();
                       }}
                       key={task.id}/>
                   ))}
