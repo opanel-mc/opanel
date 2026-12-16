@@ -177,6 +177,7 @@ public class Tile {
      */
     public Block[][] getTopBlocks() {
         if(liveSurface != null) return liveSurface;
+        
         Block[][] result = new Block[16][16];
         for(int z = 0; z < 16; z++) {
             for(int x = 0; x < 16; x++) {
