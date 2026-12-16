@@ -39,7 +39,6 @@ public class ScheduledTask {
                 && (
                         schedule == null
                         || !task.cron().equals(updated.cron())
-                        || !task.commands().equals(updated.commands())
                         || pending.isDone()
                 )
         ) {
