@@ -598,6 +598,8 @@
   "tasks.edit.success": "Tâche planifiée enregistrée",
   "tasks.edit.error": "Impossible d'enregistrer la tâche planifiée",
   "tasks.delete": "Supprimer la tâche",
+  "tasks.delete.alert.title": "Voulez-vous supprimer la tâche planifiée « {0} » ?",
+  "tasks.delete.alert.description": "Une fois supprimée, cette tâche ne pourra pas être récupérée.",
   "tasks.delete.error": "Impossible de supprimer la tâche planifiée",
   "tasks.toggle.enable.error": "Impossible d'activer la tâche planifiée",
   "tasks.toggle.disable.error": "Impossible de désactiver la tâche planifiée",
@@ -644,6 +646,7 @@
   "tasks.form.commands.description1": "Séparées par des retours à la ligne, exécutées séquentiellement.",
   "tasks.form.commands.description2": "Guide de syntaxe des commandes de tâches planifiées",
   "tasks.form.commands.empty2": "Au moins une commande est requise",
+  "tasks.form.save-hint": "{0} pour enregistrer la tâche",
 
   "mcp.description": "Configurer le serveur MCP pour permettre aux grands modèles de langage (LLM) de contrôler OPanel",
   "mcp.fetch-enabled.error": "Échec de la récupération du statut MCP",

@@ -1,5 +1,5 @@
-import type { CreateTaskResponse, ScheduledTask } from "@/lib/types";
-import { useId, useState } from "react";
+import type { CreateTaskResponse, EditorRefType, ScheduledTask } from "@/lib/types";
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useTheme } from "next-themes";
@@ -32,6 +32,7 @@ import { sendPostRequest, toastError } from "@/lib/api";
 import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 import { Spinner } from "@/components/ui/spinner";
+import { useKeydown } from "@/hooks/use-keydown";
 import { TaskTemplateDialog } from "./task-template-dialog";
 
 const MonacoEditor = dynamic(() => import("@/components/monaco-editor"), { ssr: false });
@@ -90,39 +91,54 @@ export const formSchema = z.object({
 export function TaskForm({
   task,
   mode = "create",
+  createFormKey = 0,
   ready = true,
   onCreate,
   onEdit
 }: {
   task: ScheduledTask
   mode: TaskFormMode
+  createFormKey?: number
   ready: boolean
-  onCreate?: (id: string) => void
+  onCreate?: () => void
   onEdit?: () => void
 }) {
   const { theme } = useTheme();
   const [cronInputType, setCronInputType] = useState<"simple" | "advanced">("simple");
   const [loading, setLoading] = useState(false);
+  const editorRef = useRef<EditorRefType>(null);
 
   const formId = useId();
+  const values = {
+    name: base64ToString(task.name),
+    cron: task.cron,
+    commands: task.commands
+  };
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    values: {
-      name: base64ToString(task.name),
-      cron: task.cron,
-      commands: task.commands
-    }
+    values
   });
+
+  const resetForTask = useEffectEvent(() => {
+    form.reset(values);
+    setCronInputType("simple");
+    // Replacing the model contents clears undo history across tasks, even for identical scripts.
+    editorRef.current?.setValue(values.commands.join("\n"));
+  });
+
+  useLayoutEffect(() => {
+    resetForTask();
+  }, [mode, task.id, createFormKey]);
 
   const handleCreate = async (data: z.infer<typeof formSchema>) => {
     try {
       setLoading(true);
-      const res = await sendPostRequest<CreateTaskResponse>("/api/tasks", {
+      await sendPostRequest<CreateTaskResponse>("/api/tasks", {
         name: stringToBase64(data.name),
         cron: data.cron,
         commands: data.commands
       });
-      onCreate && onCreate(res.taskId);
+      onCreate && onCreate();
       toast.success($("tasks.create.success"));
     } catch (e: any) {
       toastError(e, $("tasks.create.error"), [
@@ -153,17 +169,24 @@ export function TaskForm({
     }
   };
 
-  const handleSubmit = async (data: z.infer<typeof formSchema>) => {
-    mode === "create"
-    ? handleCreate(data)
-    : handleEdit(data);
-  };
+  const handleSubmit = form.handleSubmit(mode === "create" ? handleCreate : handleEdit);
+  const submitDisabled = !ready || loading;
+
+  useKeydown("s", { ctrl: true }, (e) => {
+    if(e.altKey || e.shiftKey || e.metaKey) return;
+
+    e.preventDefault();
+    if(submitDisabled || e.repeat || e.isComposing) return;
+    if(e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"]')) return;
+
+    handleSubmit();
+  });
 
   return (
     <form
       className="flex-1 min-w-0 p-4 flex flex-col gap-4 overflow-x-hidden overflow-y-auto o-scrollbar"
       data-taskid={task.id}
-      onSubmit={form.handleSubmit(handleSubmit)}>
+      onSubmit={handleSubmit}>
       <Controller
         name="name"
         control={form.control}
@@ -349,14 +372,23 @@ export function TaskForm({
                   ...monacoSettingsOptions,
                   ariaLabel: $("tasks.form.commands.label")
                 }}
-                onChange={(value) => field.onChange(value ? value.split("\n") : [])}/>
+                onMount={(editor) => editorRef.current = editor}
+                onChange={(value, event) => {
+                  if(!event?.isFlush) field.onChange(value ? value.split("\n") : []);
+                }}/>
             </div>
             {fieldState.invalid && (
               <FieldError id={`${formId}-${field.name}-error`} errors={[fieldState.error]}/>
             )}
-            <FieldDescription id={`${formId}-${field.name}-description`} className="flex justify-between gap-2">
-              {$("tasks.form.commands.description1")}
-              <Link href="https://opanel.cn/wiki/task-command" target="_blank">
+            <FieldDescription id={`${formId}-${field.name}-description`} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span>
+                {$("tasks.form.commands.description1")}{" "}
+                <Text
+                  id="tasks.form.save-hint"
+                  args={[<><kbd>ctrl</kbd>+<kbd>S</kbd></>]}
+                  className="inline-block max-sm:hidden"/>
+              </span>
+              <Link href="https://opanel.cn/wiki/task-command" target="_blank" className="ml-auto">
                 {$("tasks.form.commands.description2")}
               </Link>
             </FieldDescription>
@@ -367,7 +399,7 @@ export function TaskForm({
         <Button
           type="submit"
           className="cursor-pointer"
-          disabled={!ready || loading}>
+          disabled={submitDisabled}>
           {loading && <Spinner />}
           {mode === "create" ? $("dialog.create") : $("dialog.save")}
         </Button>

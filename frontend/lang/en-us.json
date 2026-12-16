@@ -598,6 +598,8 @@
   "tasks.edit.success": "Scheduled task saved successfully",
   "tasks.edit.error": "Unable to save scheduled task",
   "tasks.delete": "Delete",
+  "tasks.delete.alert.title": "Delete the scheduled task “{0}”?",
+  "tasks.delete.alert.description": "This task cannot be recovered once deleted.",
   "tasks.delete.error": "Unable to delete scheduled task",
   "tasks.toggle.enable.error": "Unable to enable scheduled task",
   "tasks.toggle.disable.error": "Unable to disable scheduled task",
@@ -644,6 +646,7 @@
   "tasks.form.commands.description1": "Separate commands with new lines and they'll be executed in order.",
   "tasks.form.commands.description2": "Scheduled task command syntax guide",
   "tasks.form.commands.empty2": "At least one command is required",
+  "tasks.form.save-hint": "{0} to save the task",
 
   "mcp.description": "Configure the MCP server so LLMs can get access to OPanel",
   "mcp.fetch-enabled.error": "Failed to get MCP status",

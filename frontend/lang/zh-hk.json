@@ -598,6 +598,8 @@
   "tasks.edit.success": "已儲存定時任務",
   "tasks.edit.error": "無法儲存定時任務",
   "tasks.delete": "刪除任務",
+  "tasks.delete.alert.title": "確定要刪除定時任務「{0}」嗎？",
+  "tasks.delete.alert.description": "刪除後將無法復原呢個任務。",
   "tasks.delete.error": "無法刪除定時任務",
   "tasks.toggle.enable.error": "無法啟用定時任務",
   "tasks.toggle.disable.error": "無法停用定時任務",
@@ -644,6 +646,7 @@
   "tasks.form.commands.description1": "用換行分開，按順序逐一執行。",
   "tasks.form.commands.description2": "定時任務指令語法指南",
   "tasks.form.commands.empty2": "至少需要一條指令",
+  "tasks.form.save-hint": "{0} 以儲存任務",
 
   "mcp.description": "配置 MCP 伺服器，令大型語言模型可以操作 OPanel",
   "mcp.fetch-enabled.error": "獲取 MCP 狀態失敗",

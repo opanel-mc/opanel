@@ -1,6 +1,7 @@
 import type { ScheduledTask } from "@/lib/types";
 import { useState } from "react";
 import { FileClock, Trash } from "lucide-react";
+import { Alert } from "@/components/alert";
 import { FilesEditorSidebarListItem } from "@/components/ui/files-editor";
 import { base64ToString, cn } from "@/lib/utils";
 import { googleSansCode } from "@/lib/fonts";
@@ -21,6 +22,7 @@ export function TaskItem({
   onDelete?: () => void
 }) {
   const [enabled, setEnabled] = useState(task.enabled);
+  const name = base64ToString(task.name);
 
   const handleDelete = async () => {
     try {
@@ -62,23 +64,27 @@ export function TaskItem({
       <div className="flex items-center gap-2">
         <FileClock />
         <span className="whitespace-nowrap overflow-hidden text-ellipsis">
-          {base64ToString(task.name)}
+          {name}
         </span>
         {enabled && (
           <div className="rounded-full w-1 h-1 mr-2 bg-green-600 dark:bg-emerald-500"/>
         )}
       </div>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="ml-auto -mr-1 cursor-pointer"
-        title={$("tasks.delete")}
-        onClick={(e) => {
-          e.stopPropagation();
-          handleDelete();
-        }}>
-        <Trash />
-      </Button>
+      <div className="ml-auto -mr-1 flex" onClick={(e) => e.stopPropagation()}>
+        <Alert
+          title={$("tasks.delete.alert.title", name)}
+          description={$("tasks.delete.alert.description")}
+          onAction={handleDelete}
+          asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="cursor-pointer"
+            title={$("tasks.delete")}>
+            <Trash />
+          </Button>
+        </Alert>
+      </div>
       <span className={cn("align-bottom text-xs text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis", googleSansCode.className)}>
         {task.cron}
       </span>

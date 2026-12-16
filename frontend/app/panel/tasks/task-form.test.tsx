@@ -2,6 +2,7 @@ import type { ScheduledTask } from "@/lib/types";
 import userEvent from "@testing-library/user-event";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { sendPostRequest } from "@/lib/api";
 import { TaskForm } from "./task-form";
 
 afterEach(() => cleanup());
@@ -9,6 +10,58 @@ afterEach(() => cleanup());
 vi.mock("next-themes", () => ({
   useTheme: () => ({ theme: "dark" })
 }));
+
+vi.mock("@/lib/api", () => ({
+  sendPostRequest: vi.fn().mockResolvedValue({ taskId: "new-task" }),
+  toastError: vi.fn()
+}));
+
+it("preserves drafts on refresh but clears them when switching to an identical task", async () => {
+  const task: ScheduledTask = {
+    id: "first",
+    name: btoa("Daily"),
+    cron: "0 0 * * *",
+    commands: ["say hello"],
+    enabled: true
+  };
+  const { rerender } = render(<TaskForm task={task} mode="edit" ready/>);
+  const editor = await screen.findByTestId("monaco-editor");
+  fireEvent.change(editor, { target: { value: "say draft" } });
+
+  const refreshed = { ...task, commands: [...task.commands] };
+  rerender(<TaskForm task={refreshed} mode="edit" ready/>);
+  expect(editor).toHaveValue("say draft");
+
+  rerender(<TaskForm task={{ ...refreshed, id: "second" }} mode="edit" ready/>);
+  expect(editor).toHaveValue("say hello");
+});
+
+describe("task form save shortcut", () => {
+  it.each(["create", "edit"] as const)("submits once with Ctrl+S in %s mode", async (mode) => {
+    vi.mocked(sendPostRequest).mockClear();
+    const task: ScheduledTask = {
+      id: mode === "create" ? "" : "existing",
+      name: btoa("My task"),
+      cron: "0 0 * * *",
+      commands: ["say hello"],
+      enabled: true
+    };
+    const { rerender } = render(<TaskForm task={task} mode={mode} ready={false}/>);
+    const editor = await screen.findByTestId("monaco-editor");
+    const shortcut = { key: "s", ctrlKey: true };
+    fireEvent.keyDown(editor, shortcut);
+    rerender(<TaskForm task={task} mode={mode} ready/>);
+    fireEvent.keyDown(editor, { ...shortcut, repeat: true });
+    fireEvent.change(editor, { target: { value: "say updated" } });
+    expect(fireEvent.keyDown(editor, shortcut)).toBe(false);
+
+    await waitFor(() => expect(sendPostRequest).toHaveBeenCalledTimes(1));
+    expect(sendPostRequest).toHaveBeenCalledWith(
+      mode === "create" ? "/api/tasks" : "/api/tasks/existing",
+      expect.objectContaining({ commands: ["say updated"] })
+    );
+  });
+});
 
 describe("task form templates", () => {
   it("should apply template commands without replacing other draft fields", async () => {

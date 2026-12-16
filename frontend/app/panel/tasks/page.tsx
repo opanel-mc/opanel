@@ -26,6 +26,12 @@ export default function Tasks() {
   const [createFormKey, setCreateFormKey] = useState(0);
   const currentEditingTask = tasks?.find(task => task.id === currentEditing) ?? null;
 
+  const resetCreateForm = () => {
+    setCurrentEditing(null);
+    setCreateFormKey((key) => key + 1);
+    setMode("create");
+  };
+
   const fetchTaskList = async () => {
     try {
       setLoading(true);
@@ -100,11 +106,7 @@ export default function Tasks() {
                       "text-sm border hover:bg-muted transition-colors duration-75 flex justify-center items-center gap-2 cursor-pointer",
                       mode === "create" && "bg-muted"
                     )}
-                    onClick={() => {
-                      setCurrentEditing(null);
-                      setCreateFormKey((key) => key + 1);
-                      setMode("create");
-                    }}>
+                    onClick={resetCreateForm}>
                     <Plus size={18}/>
                     {$("tasks.create")}
                   </button>
@@ -116,7 +118,7 @@ export default function Tasks() {
         <FilesEditorContent className="min-lg:max-w-[50%]">
           {(mode === "create" || currentEditingTask) && (
             <TaskForm
-              key={mode === "create" ? `create-${createFormKey}` : currentEditingTask!.id}
+              createFormKey={createFormKey}
               task={
                 mode === "create"
                 ? {
@@ -130,10 +132,9 @@ export default function Tasks() {
               }
               mode={mode}
               ready={!loading}
-              onCreate={async (id) => {
-                await fetchTaskList();
-                setCurrentEditing(id);
-                setMode("edit");
+              onCreate={() => {
+                resetCreateForm();
+                fetchTaskList();
               }}
               onEdit={() => fetchTaskList()}/>
           )}
