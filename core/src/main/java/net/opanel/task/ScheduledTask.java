@@ -8,7 +8,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 public class ScheduledTask {
-    private enum State { IDLE, WAITING, RUNNING, DISPOSED }
+    private enum State { IDLE, WAITING, QUEUED, RUNNING, DISPOSED }
 
     private final ScheduledTaskManager manager;
     private Task task;
@@ -35,7 +35,7 @@ public class ScheduledTask {
         if(state == State.DISPOSED) return;
 
         if(
-                state == State.WAITING
+                isPending()
                 && (
                         schedule == null
                         || !task.cron().equals(updated.cron())
@@ -76,17 +76,25 @@ public class ScheduledTask {
 
         pending = manager.schedule(() -> {
             synchronized(this) {
-                if(!isReady(revision)) return;
+                ZonedDateTime triggeredAt = ZonedDateTime.now();
+                if(state != State.WAITING || !isReady(revision, triggeredAt)) return;
 
-                // Remain WAITING until a worker actually claims the occurrence.
-                pending = manager.submit(() -> run(revision));
+                // Only a late timer can expire an occurrence. Time in the worker queue does not count.
+                if(!triggeredAt.isBefore(nextExecution.plusMinutes(1))) {
+                    pending = null;
+                    state = State.IDLE;
+                    scheduleNextExecution();
+                    return;
+                }
+
+                pending = manager.submit(() -> run(revision), () -> state = State.QUEUED);
             }
         }, delay);
         state = State.WAITING;
     }
 
     private void cancelPendingExecution() {
-        if(state != State.WAITING) return;
+        if(!isPending()) return;
 
         currentRevision++;
         pending.cancel(false);
@@ -94,29 +102,26 @@ public class ScheduledTask {
         state = State.IDLE;
     }
 
-    // Recheck the same occurrence at both dispatch and worker pickup. A clock jump,
-    // disable, deletion or edit may have happened while either callback was queued.
-    private boolean isReady(long revision) {
-        if(!manager.isRunning() || state != State.WAITING || revision != currentRevision) return false;
+    private boolean isPending() {
+        return state == State.WAITING || state == State.QUEUED;
+    }
 
-        ZonedDateTime now = ZonedDateTime.now();
+    private boolean isReady(long revision, ZonedDateTime now) {
+        if(!manager.isRunning() || revision != currentRevision) return false;
+
+        // The clock can move back while waiting for either the timer or a worker.
         if(now.isBefore(nextExecution)) {
             startTimer(now);
-        } else if(now.isBefore(nextExecution.plusMinutes(1))) {
-            return true;
-        } else {
-            pending = null;
-            state = State.IDLE;
-            scheduleNextExecution();
+            return false;
         }
 
-        return false;
+        return true;
     }
 
     private void run(long revision) {
         Task snapshot;
         synchronized(this) {
-            if(!isReady(revision)) return;
+            if(!isPending() || !isReady(revision, ZonedDateTime.now())) return;
 
             pending = null;
             state = State.RUNNING;
