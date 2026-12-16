@@ -12,11 +12,8 @@ export abstract class WebSocketClient<M extends string> {
 
   constructor(route: string) {
     checkAuth().then((res) => {
-      if(!res) {
-        if(this.socket !== null) {
-          this.socket.close();
-          this.socket = null;
-        }
+      if(res === false && this.socket) {
+        this.close();
         window.location.href = "/login";
       }
     });

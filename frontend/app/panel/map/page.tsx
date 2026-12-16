@@ -106,6 +106,7 @@ export default function ServerMap() {
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const [players, setPlayers] = useState<PlayerMoveData[]>([]);
+  const [reconnectCount, setReconnectCount] = useState(0);
   const mapRef = useRef<MapCanvasHandle | null>(null);
   const showPlayers = !isPumpkin(serverType) && settings.showPlayers;
 
@@ -142,6 +143,7 @@ export default function ServerMap() {
     const online = new Map<string, PlayerMoveData>();
 
     let active = true;
+    let reconnectTimer: number | undefined;
     const client = new PlayersClient({
       onlineOnly: true,
       positionOnly: true,
@@ -151,6 +153,7 @@ export default function ServerMap() {
         active = false;
         online.clear();
         setPlayers([]);
+        reconnectTimer = window.setTimeout(() => setReconnectCount((count) => count + 1), 5000);
       }
     });
 
@@ -200,10 +203,11 @@ export default function ServerMap() {
 
     return () => {
       active = false;
+      window.clearTimeout(reconnectTimer);
       client.close();
       setPlayers([]);
     };
-  }, [showPlayers]);
+  }, [showPlayers, reconnectCount]);
 
   return (
     <SubPage

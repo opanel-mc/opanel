@@ -135,12 +135,12 @@ export async function uploadFile(route: string, file: File, onProgress?: (progre
   })).data as APIResponse<never>;
 }
 
-export async function checkAuth(): Promise<boolean> {
+export async function checkAuth(): Promise<boolean | undefined> {
   try {
     await sendPostRequest("/api/auth/check");
     return true;
   } catch (e: any) {
-    return false;
+    return e.status === 401 || e.status === 403 ? false : undefined;
   }
 }
 
