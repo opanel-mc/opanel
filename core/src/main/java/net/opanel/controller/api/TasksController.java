@@ -8,8 +8,8 @@ import net.opanel.OPanel;
 import net.opanel.controller.BaseController;
 import net.opanel.exception.IllegalTaskCommandSyntaxException;
 import net.opanel.exception.StorageWriteException;
-import net.opanel.task.ScheduledTask;
 import net.opanel.task.ScheduledTaskManager;
+import net.opanel.task.Task;
 import net.opanel.utils.Utils;
 
 import java.util.ArrayList;
@@ -30,13 +30,13 @@ public class TasksController extends BaseController {
         HashMap<String, Object> obj = new HashMap<>();
 
         List<HashMap<String, Object>> serializedTaskList = new ArrayList<>();
-        for(ScheduledTask task : scheduledTaskManager.getTasks()) {
+        for(Task task : scheduledTaskManager.getTasks()) {
             HashMap<String, Object> serializedTask = new HashMap<>();
-            serializedTask.put("id", task.getId());
-            serializedTask.put("name", Utils.stringToBase64(task.getName()));
-            serializedTask.put("cron", task.getCron());
-            serializedTask.put("commands", task.getCommands());
-            serializedTask.put("enabled", task.isEnabled());
+            serializedTask.put("id", task.id());
+            serializedTask.put("name", Utils.stringToBase64(task.name()));
+            serializedTask.put("cron", task.cron());
+            serializedTask.put("commands", task.commands());
+            serializedTask.put("enabled", task.enabled());
             serializedTaskList.add(serializedTask);
         }
 
@@ -59,10 +59,10 @@ public class TasksController extends BaseController {
         }
 
         try {
-            ScheduledTask task = scheduledTaskManager.createTask(name, reqBody.cron(), reqBody.commands());
+            Task task = scheduledTaskManager.createTask(name, reqBody.cron(), reqBody.commands());
 
             HashMap<String, Object> obj = new HashMap<>();
-            obj.put("taskId", task.getId());
+            obj.put("taskId", task.id());
             sendResponse(ctx, obj);
         } catch (IllegalTaskCommandSyntaxException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Illegal commands syntax: "+ e.getMessage());
@@ -113,6 +113,8 @@ public class TasksController extends BaseController {
         try {
             scheduledTaskManager.setTaskEnabled(id, enabled.equals("1"));
             sendResponse(ctx, HttpStatus.OK);
+        } catch (IllegalTaskCommandSyntaxException | IllegalArgumentException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid task definition: " + e.getMessage());
         } catch (NoSuchElementException e) {
             sendResponse(ctx, HttpStatus.NOT_FOUND, "Task not found: " + id);
         } catch (StorageWriteException e) {
