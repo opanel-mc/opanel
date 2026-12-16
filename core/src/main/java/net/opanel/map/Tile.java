@@ -97,7 +97,7 @@ public class Tile {
         String get(int x, int y, int z);
     }
 
-    public Tile(int chunkX, int chunkZ, int minY, int maxY, IntBinaryOperator height, Sample block, Sample biome) {
+    public Tile(int chunkX, int chunkZ, int minY, int maxY, IntBinaryOperator heights, Sampler blockSampler, Sampler biomeSampler) {
         this.chunkX = chunkX;
         this.chunkZ = chunkZ;
         this.minY = minY;
