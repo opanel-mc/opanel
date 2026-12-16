@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntBinaryOperator;
 
 public class Tile {
     private static final String AIR_ID = "minecraft:air";
@@ -89,6 +90,37 @@ public class Tile {
     private final int[] heightMap;
     private final int heightMapBits;
     private final int minY;
+    private final Block[][] liveSurface;
+
+    @FunctionalInterface
+    public interface Sample {
+        String get(int x, int y, int z);
+    }
+
+    public Tile(int chunkX, int chunkZ, int minY, int maxY, IntBinaryOperator height, Sample block, Sample biome) {
+        this.chunkX = chunkX;
+        this.chunkZ = chunkZ;
+        this.minY = minY;
+        heightMapBits = AnvilUtility.heightMapBitsFromYRange(minY, maxY);
+        heightMap = new int[HEIGHT_MAP_COLUMNS];
+        liveSurface = new Block[16][16];
+
+        for(int z = 0; z < 16; z++) {
+            for(int x = 0; x < 16; x++) {
+                int y = Math.min(height.applyAsInt(x, z), maxY - 1);
+                for(; y >= minY; y--) {
+                    String id = block.get(x, y, z);
+                    if(TRANSPARENT_BLOCK_IDS.contains(id)) continue;
+
+                    heightMap[z * 16 + x] = y - minY + 1;
+                    // Match the 4x4x4 biome cells used by saved sections.
+                    liveSurface[z][x] = new Block(id, biome.get(x & ~3, y & ~3, z & ~3));
+                    break;
+                }
+                if(y < minY) liveSurface[z][x] = new Block(AIR_ID, THE_VOID_ID);
+            }
+        }
+    }
 
     /**
      * @param minY inclusive lower world height bound
@@ -99,6 +131,7 @@ public class Tile {
         this.chunkZ = chunkZ;
         this.minY = minY;
 
+        liveSurface = null;
         for(Section section : sections) {
             this.sections.put(section.getY(), section);
         }
@@ -119,6 +152,7 @@ public class Tile {
      * Resolve the rendered surface in the copied heightmap before reading blocks and biomes.
      */
     void resolveSurfaceHeights() {
+        if(liveSurface != null) return;
         for(int z = 0; z < 16; z++) {
             for(int x = 0; x < 16; x++) {
                 int y = getHeight(x, z);
@@ -142,6 +176,7 @@ public class Tile {
      * @return A 16x16 two-dimensional array storing top block type ids
      */
     public Block[][] getTopBlocks() {
+        if(liveSurface != null) return liveSurface;
         Block[][] result = new Block[16][16];
         for(int z = 0; z < 16; z++) {
             for(int x = 0; x < 16; x++) {
