@@ -93,7 +93,7 @@ public class Tile {
     private final Block[][] liveSurface;
 
     @FunctionalInterface
-    public interface Sample {
+    public interface Sampler {
         String get(int x, int y, int z);
     }
 
@@ -107,14 +107,14 @@ public class Tile {
 
         for(int z = 0; z < 16; z++) {
             for(int x = 0; x < 16; x++) {
-                int y = Math.min(height.applyAsInt(x, z), maxY - 1);
+                int y = Math.min(heights.applyAsInt(x, z), maxY - 1);
                 for(; y >= minY; y--) {
-                    String id = block.get(x, y, z);
+                    String id = blockSampler.get(x, y, z);
                     if(TRANSPARENT_BLOCK_IDS.contains(id)) continue;
 
                     heightMap[z * 16 + x] = y - minY + 1;
                     // Match the 4x4x4 biome cells used by saved sections.
-                    liveSurface[z][x] = new Block(id, biome.get(x & ~3, y & ~3, z & ~3));
+                    liveSurface[z][x] = new Block(id, biomeSampler.get(x & ~3, y & ~3, z & ~3));
                     break;
                 }
                 if(y < minY) liveSurface[z][x] = new Block(AIR_ID, THE_VOID_ID);
@@ -153,7 +153,7 @@ public class Tile {
      */
     void resolveSurfaceHeights() {
         if(liveSurface != null) return;
-        
+
         for(int z = 0; z < 16; z++) {
             for(int x = 0; x < 16; x++) {
                 int y = getHeight(x, z);
@@ -178,7 +178,7 @@ public class Tile {
      */
     public Block[][] getTopBlocks() {
         if(liveSurface != null) return liveSurface;
-        
+
         Block[][] result = new Block[16][16];
         for(int z = 0; z < 16; z++) {
             for(int x = 0; x < 16; x++) {
