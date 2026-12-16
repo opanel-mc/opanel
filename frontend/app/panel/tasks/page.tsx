@@ -1,8 +1,9 @@
 "use client";
 
-import type { ScheduledTask, TasksResponse } from "@/lib/types";
+import type { CreateTaskResponse, ScheduledTask, TasksResponse } from "@/lib/types";
 import { useEffect, useState } from "react";
 import { ClockFading, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { SubPage } from "../sub-page";
 import {
   FilesEditor,
@@ -10,37 +11,56 @@ import {
   FilesEditorSidebar,
   FilesEditorSidebarList
 } from "@/components/ui/files-editor";
-import { sendGetRequest, toastError } from "@/lib/api";
+import { sendDeleteRequest, sendGetRequest, sendPatchRequest, sendPostRequest, toastError } from "@/lib/api";
 import { TaskItem } from "./task-item";
-import { cn } from "@/lib/utils";
-import { TaskForm, type TaskFormMode } from "./task-form";
+import { cn, stringToBase64 } from "@/lib/utils";
+import { TaskForm, type TaskFormValues } from "./task-form";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useLatestRef } from "@/hooks/use-latest-ref";
+
+type Selection = {
+  taskId: string | null
+  draftKey: number
+};
+
+// Task IDs are strings and new drafts have numeric keys.
+type TaskKey = string | number;
+type Operation = { type: "save", data: TaskFormValues } | { type: "delete" | "toggle" };
+
+function newDraft({ draftKey }: Selection): Selection {
+  return { taskId: null, draftKey: draftKey + 1 };
+}
 
 export default function Tasks() {
   const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
-  const [currentEditing, setCurrentEditing] = useState<string | null>(null);
-  const currentEditingRef = useLatestRef(currentEditing);
-  const [mode, setMode] = useState<TaskFormMode>("create");
-  const [loading, setLoading] = useState(true);
-  const [createFormKey, setCreateFormKey] = useState(0);
-  const initialLoading = loading && tasks === null;
-  const currentEditingTask = tasks?.find(task => task.id === currentEditing) ?? null;
+  const [selection, setSelection] = useState<Selection>({ taskId: null, draftKey: 0 });
+  const [pendingOperations, setPendingOperations] = useState(() => new Map<TaskKey, Operation>());
 
-  const resetCreateForm = () => {
-    setCurrentEditing(null);
-    setCreateFormKey((key) => key + 1);
-    setMode("create");
+  const currentTask = tasks?.find(task => task.id === selection.taskId);
+  const currentOperation = pendingOperations.get(selection.taskId ?? selection.draftKey);
+
+  const runOperation = async (key: TaskKey, operation: Operation, action: () => Promise<void>) => {
+    if(tasks === null || pendingOperations.has(key)) return;
+
+    setPendingOperations((current) => new Map(current).set(key, operation));
+    try {
+      await action();
+    } finally {
+      setPendingOperations((current) => {
+        const next = new Map(current);
+        next.delete(key);
+        return next;
+      });
+    }
   };
 
   const fetchTaskList = async () => {
     try {
-      setLoading(true);
-      const res = await sendGetRequest<TasksResponse>("/api/tasks");
-      setTasks(res.tasks);
+      const { tasks } = await sendGetRequest<TasksResponse>("/api/tasks");
+      setTasks((current) => current ?? tasks);
     } catch (e: any) {
+      setTasks((current) => current ?? []);
       toastError(e, $("tasks.fetch.error"), [
         [400, $("common.error.400")],
         [401, $("common.error.401")],
@@ -48,17 +68,76 @@ export default function Tasks() {
       ]);
     } finally {
       emitter.emit("loading-done");
-      setLoading(false);
     }
   };
 
+  const createTask = (data: TaskFormValues) => runOperation(selection.draftKey, { type: "save", data }, async () => {
+    try {
+      const definition = { ...data, name: stringToBase64(data.name) };
+      const { taskId } = await sendPostRequest<CreateTaskResponse>("/api/tasks", definition);
+      setTasks((tasks) => [...(tasks ?? []), { ...definition, id: taskId, enabled: true }]);
+      setSelection((current) => (
+        current.taskId === null && current.draftKey === selection.draftKey ? newDraft(current) : current
+      ));
+      toast.success($("tasks.create.success"));
+    } catch (e: any) {
+      toastError(e, $("tasks.create.error"), [
+        [400, $("tasks.error.400")],
+        [401, $("common.error.401")],
+        [500, $("common.error.500")]
+      ]);
+    }
+  });
+
+  const editTask = (id: string, data: TaskFormValues) => runOperation(id, { type: "save", data }, async () => {
+    try {
+      const definition = { ...data, name: stringToBase64(data.name) };
+      await sendPostRequest(`/api/tasks/${id}`, data);
+      setTasks((tasks) => tasks?.map(task => task.id === id ? { ...task, ...definition } : task) ?? null);
+      toast.success($("tasks.edit.success"));
+    } catch (e: any) {
+      toastError(e, $("tasks.edit.error"), [
+        [400, $("tasks.error.400")],
+        [401, $("common.error.401")],
+        [404, $("tasks.error.404")],
+        [500, $("common.error.500")]
+      ]);
+    }
+  });
+
+  const deleteTask = (id: string) => runOperation(id, { type: "delete" }, async () => {
+    try {
+      await sendDeleteRequest(`/api/tasks/${id}`);
+      setTasks((tasks) => tasks?.filter(task => task.id !== id) ?? null);
+      setSelection((current) => current.taskId === id ? newDraft(current) : current);
+    } catch (e: any) {
+      toastError(e, $("tasks.delete.error"), [
+        [400, $("common.error.400")],
+        [401, $("common.error.401")],
+        [404, $("tasks.error.404")],
+        [500, $("common.error.500")]
+      ]);
+    }
+  });
+
+  const toggleTask = (id: string, enabled: boolean) => runOperation(id, { type: "toggle" }, async () => {
+    try {
+      await sendPatchRequest(`/api/tasks/${id}?enabled=${enabled ? "1" : "0"}`);
+      setTasks((tasks) => tasks?.map(task => task.id === id ? { ...task, enabled } : task) ?? null);
+    } catch (e: any) {
+      const error = e.response?.data?.error;
+      const detail = typeof error === "string" ? error.trim() : "";
+      toastError(e, enabled ? $("tasks.toggle.enable.error") : $("tasks.toggle.disable.error"), [
+        [400, detail || $("common.error.400")],
+        [401, $("common.error.401")],
+        [404, $("tasks.error.404")],
+        [500, $("common.error.500")]
+      ]);
+    }
+  });
+
   useEffect(() => {
     fetchTaskList();
-
-    emitter.on("refresh-data", () => fetchTaskList());
-    return () => {
-      emitter.off("refresh-data", () => fetchTaskList());
-    };
   }, []);
 
   return (
@@ -73,7 +152,7 @@ export default function Tasks() {
         <FilesEditorSidebar className="h-full min-h-0 block overflow-y-auto o-scrollbar">
           <FilesEditorSidebarList className="h-fit grid grid-cols-2 max-sm:grid-cols-1 gap-2 *:h-20 *:rounded-sm">
             {
-              initialLoading
+              tasks === null
               ? (
                 <>
                   <Skeleton />
@@ -86,33 +165,27 @@ export default function Tasks() {
               )
               : (
                 <>
-                  {tasks?.map((task) => (
+                  {tasks.map((task) => (
                     <TaskItem
                       task={task}
-                      isActive={mode === "edit" && currentEditing === task.id}
-                      onToggle={(enabled) => {
-                        setTasks((tasks) => tasks?.map((item) => (
-                          item.id === task.id ? { ...item, enabled } : item
-                        )) ?? null);
-                        fetchTaskList();
-                      }}
+                      isActive={selection.taskId === task.id}
+                      disabled={pendingOperations.has(task.id)}
+                      onToggle={(enabled) => toggleTask(task.id, enabled)}
                       onClick={() => {
-                        setCurrentEditing(task.id);
-                        setMode("edit");
+                        if(pendingOperations.get(task.id)?.type !== "delete") {
+                          setSelection((current) => ({ ...current, taskId: task.id }));
+                        }
                       }}
-                      onDelete={async () => {
-                        await fetchTaskList();
-                        if(currentEditingRef.current === task.id) resetCreateForm();
-                      }}
+                      onDelete={() => deleteTask(task.id)}
                       key={task.id}/>
                   ))}
                   <button
                     type="button"
                     className={cn(
                       "text-sm border hover:bg-muted transition-colors duration-75 flex justify-center items-center gap-2 cursor-pointer",
-                      mode === "create" && "bg-muted"
+                      !currentTask && "bg-muted"
                     )}
-                    onClick={resetCreateForm}>
+                    onClick={() => setSelection(newDraft)}>
                     <Plus size={18}/>
                     {$("tasks.create")}
                   </button>
@@ -122,28 +195,12 @@ export default function Tasks() {
           </FilesEditorSidebarList>
         </FilesEditorSidebar>
         <FilesEditorContent className="min-lg:max-w-[50%]">
-          {(mode === "create" || currentEditingTask) && (
-            <TaskForm
-              createFormKey={createFormKey}
-              task={
-                mode === "create"
-                ? {
-                  id: "",
-                  name: "",
-                  cron: "0 0 * * *",
-                  commands: [],
-                  enabled: true
-                }
-                : currentEditingTask!
-              }
-              mode={mode}
-              ready={!initialLoading}
-              onCreate={() => {
-                setCreateFormKey((key) => key === createFormKey ? key + 1 : key);
-                fetchTaskList();
-              }}
-              onEdit={() => fetchTaskList()}/>
-          )}
+          <TaskForm
+            task={currentTask}
+            draftKey={selection.draftKey}
+            pendingSave={currentOperation?.type === "save" ? currentOperation.data : undefined}
+            disabled={tasks === null || !!currentOperation}
+            onSave={(data) => currentTask ? editTask(currentTask.id, data) : createTask(data)}/>
         </FilesEditorContent>
       </FilesEditor>
     </SubPage>

@@ -1,8 +1,7 @@
-import type { APIResponse, ScheduledTask } from "@/lib/types";
+import type { ScheduledTask } from "@/lib/types";
 import userEvent from "@testing-library/user-event";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sendPostRequest } from "@/lib/api";
 import { TaskForm } from "./task-form";
 
 afterEach(() => cleanup());
@@ -11,12 +10,7 @@ vi.mock("next-themes", () => ({
   useTheme: () => ({ theme: "dark" })
 }));
 
-vi.mock("@/lib/api", () => ({
-  sendPostRequest: vi.fn().mockResolvedValue({ taskId: "new-task" }),
-  toastError: vi.fn()
-}));
-
-it("preserves drafts on refresh but clears them when switching to an identical task", async () => {
+it("keeps edits when toggling a task but clears them when switching to an identical task", async () => {
   const task: ScheduledTask = {
     id: "first",
     name: btoa("Daily"),
@@ -24,98 +18,52 @@ it("preserves drafts on refresh but clears them when switching to an identical t
     commands: ["say hello"],
     enabled: true
   };
-  const { rerender } = render(<TaskForm task={task} mode="edit" ready/>);
+  const { rerender } = render(<TaskForm task={task} onSave={vi.fn()}/>);
   const editor = await screen.findByTestId("monaco-editor");
+  const name = screen.getByLabelText("[tasks.form.name.label]");
+  fireEvent.change(name, { target: { value: "Updated" } });
   fireEvent.change(editor, { target: { value: "say draft" } });
 
-  const refreshed = { ...task, commands: [...task.commands] };
-  rerender(<TaskForm task={refreshed} mode="edit" ready/>);
+  const updated = { ...task, enabled: false };
+  rerender(<TaskForm task={updated} onSave={vi.fn()}/>);
+  expect(name).toHaveValue("Updated");
   expect(editor).toHaveValue("say draft");
 
-  rerender(<TaskForm task={{ ...refreshed, id: "second" }} mode="edit" ready/>);
+  rerender(<TaskForm task={{ ...updated, id: "second" }} onSave={vi.fn()}/>);
+  expect(name).toHaveValue("Daily");
   expect(editor).toHaveValue("say hello");
 });
 
 describe("task form save shortcut", () => {
-  it("tracks concurrent saves independently across task and draft selections", async () => {
-    const user = userEvent.setup();
-    const first = Promise.withResolvers<APIResponse<unknown>>();
-    const second = Promise.withResolvers<APIResponse<unknown>>();
-    vi.mocked(sendPostRequest).mockClear()
-      .mockReturnValueOnce(first.promise)
-      .mockReturnValueOnce(second.promise);
-    const task = { id: "a", name: btoa("Daily"), cron: "0 0 * * *", commands: ["say hello"], enabled: true };
-    const { rerender } = render(<TaskForm task={task} mode="edit" ready/>);
-    const save = () => screen.getByRole("button", { name: /\[dialog\.save\]/ });
-    await user.click(save());
-    expect(save()).toBeDisabled();
-    expect(screen.getByRole("status")).toBeInTheDocument();
-
-    const other = { ...task, id: "b" };
-    rerender(<TaskForm task={other} mode="edit" ready/>);
-    expect(save()).toBeEnabled();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    await user.keyboard("{Control>}s{/Control}");
-    await waitFor(() => expect(save()).toBeDisabled());
-
-    rerender(<TaskForm task={task} mode="edit" ready/>);
-    expect(save()).toBeDisabled();
-    await user.keyboard("{Control>}s{/Control}");
-    expect(sendPostRequest).toHaveBeenCalledTimes(2);
-    rerender(<TaskForm task={{ ...task, id: "" }} mode="create" ready/>);
-    expect(screen.getByRole("button", { name: "[dialog.create]" })).toBeEnabled();
-
-    rerender(<TaskForm task={other} mode="edit" ready/>);
-    await act(async () => first.resolve({ code: 200, error: "" }));
-    expect(save()).toBeDisabled();
-    expect(screen.getByRole("status")).toBeInTheDocument();
-    await act(async () => second.reject(new Error("Save failed")));
-    expect(save()).toBeEnabled();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  });
-
   it.each(["create", "edit"] as const)("submits once with Ctrl+S in %s mode", async (mode) => {
-    vi.mocked(sendPostRequest).mockClear();
-    const task: ScheduledTask = {
-      id: mode === "create" ? "" : "existing",
+    const onSave = vi.fn();
+    const task = mode === "create" ? undefined : {
+      id: "existing",
       name: btoa("My task"),
       cron: "0 0 * * *",
       commands: ["say hello"],
       enabled: true
     };
-    const { rerender } = render(<TaskForm task={task} mode={mode} ready={false}/>);
+    const { rerender } = render(<TaskForm task={task} onSave={onSave} disabled/>);
     const editor = await screen.findByTestId("monaco-editor");
     const shortcut = { key: "s", ctrlKey: true };
     fireEvent.keyDown(editor, shortcut);
-    rerender(<TaskForm task={task} mode={mode} ready/>);
+    rerender(<TaskForm task={task} onSave={onSave}/>);
+    fireEvent.change(screen.getByLabelText("[tasks.form.name.label]"), { target: { value: "My task" } });
     fireEvent.keyDown(editor, { ...shortcut, repeat: true });
     fireEvent.change(editor, { target: { value: "say updated" } });
     expect(fireEvent.keyDown(editor, shortcut)).toBe(false);
 
-    await waitFor(() => expect(sendPostRequest).toHaveBeenCalledTimes(1));
-    expect(sendPostRequest).toHaveBeenCalledWith(
-      mode === "create" ? "/api/tasks" : "/api/tasks/existing",
-      expect.objectContaining({ commands: ["say updated"] })
-    );
+    await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({
+      name: "My task", cron: "0 0 * * *", commands: ["say updated"]
+    }));
   });
 });
 
 describe("task form templates", () => {
   it("should apply template commands without replacing other draft fields", async () => {
     const user = userEvent.setup();
-    const task: ScheduledTask = {
-      id: "",
-      name: "",
-      cron: "0 0 * * *",
-      commands: [],
-      enabled: true
-    };
-    render(
-      <TaskForm
-        task={task}
-        mode="create"
-        ready/>
-    );
+    render(<TaskForm onSave={vi.fn()}/>);
     const nameInput = screen.getByPlaceholderText("[tasks.form.name.placeholder]");
     fireEvent.change(nameInput, { target: { value: "My task" } });
 
@@ -130,19 +78,7 @@ describe("task form templates", () => {
 
   it("should allow blank lines in a template script", async () => {
     const user = userEvent.setup();
-    const task: ScheduledTask = {
-      id: "",
-      name: "",
-      cron: "0 0 * * *",
-      commands: [],
-      enabled: true
-    };
-    render(
-      <TaskForm
-        task={task}
-        mode="create"
-        ready/>
-    );
+    render(<TaskForm onSave={vi.fn()}/>);
 
     await user.click(screen.getByRole("button", { name: "[tasks.templates.title]" }));
     await user.click(screen.getByRole("button", {
@@ -160,14 +96,7 @@ describe("task form templates", () => {
 
   it("should keep cron controls labelled and synchronized between input modes", async () => {
     const user = userEvent.setup();
-    const task: ScheduledTask = {
-      id: "",
-      name: "",
-      cron: "0 0 * * *",
-      commands: [],
-      enabled: true
-    };
-    render(<TaskForm task={task} mode="create" ready/>);
+    render(<TaskForm onSave={vi.fn()}/>);
 
     const controls = ["minutes", "hours", "days", "months", "weekdays"].map((part) => (
       screen.getByLabelText(`[tasks.form.cron.simple.${part}]`)
@@ -187,14 +116,7 @@ describe("task form templates", () => {
 
   it("should display command validation errors in the labelled editor field", async () => {
     const user = userEvent.setup();
-    const task: ScheduledTask = {
-      id: "",
-      name: "",
-      cron: "0 0 * * *",
-      commands: [],
-      enabled: true
-    };
-    render(<TaskForm task={task} mode="create" ready/>);
+    render(<TaskForm onSave={vi.fn()}/>);
     fireEvent.change(screen.getByLabelText("[tasks.form.name.label]"), {
       target: { value: "My task" }
     });
@@ -209,14 +131,8 @@ describe("task form templates", () => {
 
   it("should handle an empty cron draft and focus the active editor on validation errors", async () => {
     const user = userEvent.setup();
-    const task: ScheduledTask = {
-      id: "",
-      name: "",
-      cron: "0 0 * * *",
-      commands: ["say hello"],
-      enabled: true
-    };
-    render(<TaskForm task={task} mode="create" ready/>);
+    render(<TaskForm onSave={vi.fn()}/>);
+    fireEvent.change(await screen.findByTestId("monaco-editor"), { target: { value: "say hello" } });
     fireEvent.change(screen.getByLabelText("[tasks.form.name.label]"), {
       target: { value: "My task" }
     });

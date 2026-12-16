@@ -1,4 +1,4 @@
-import type { CreateTaskResponse, EditorRefType, ScheduledTask } from "@/lib/types";
+import type { EditorRefType, ScheduledTask } from "@/lib/types";
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -6,7 +6,6 @@ import { useTheme } from "next-themes";
 import { LayoutTemplate } from "lucide-react";
 import * as z from "zod";
 import { Controller, useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FieldDescription, Field, FieldLabel, FieldError, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -24,11 +23,10 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
-import { base64ToString, stringToBase64 } from "@/lib/utils";
+import { base64ToString } from "@/lib/utils";
 import { googleSansCode } from "@/lib/fonts";
 import { Button } from "@/components/ui/button";
 import { monacoSettingsOptions } from "@/lib/settings";
-import { sendPostRequest, toastError } from "@/lib/api";
 import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 import { Spinner } from "@/components/ui/spinner";
@@ -36,8 +34,6 @@ import { useKeydown } from "@/hooks/use-keydown";
 import { TaskTemplateDialog } from "./task-template-dialog";
 
 const MonacoEditor = dynamic(() => import("@/components/monaco-editor"), { ssr: false });
-
-export type TaskFormMode = "create" | "edit";
 
 function setCronPart(originalCron: string, index: number, newValue: string): string {
   const parts = originalCron.split(" ");
@@ -88,38 +84,36 @@ export const formSchema = z.object({
     ),
 });
 
+export type TaskFormValues = z.infer<typeof formSchema>;
+
 export function TaskForm({
   task,
-  mode = "create",
-  createFormKey = 0,
-  ready = true,
-  onCreate,
-  onEdit
+  draftKey = 0,
+  pendingSave,
+  disabled = false,
+  onSave
 }: {
-  task: ScheduledTask
-  mode: TaskFormMode
-  createFormKey?: number
-  ready: boolean
-  onCreate?: () => void
-  onEdit?: () => void
+  task?: ScheduledTask
+  draftKey?: number
+  pendingSave?: TaskFormValues
+  disabled?: boolean
+  onSave: (data: TaskFormValues) => void
 }) {
   const { theme } = useTheme();
   const [cronInputType, setCronInputType] = useState<"simple" | "advanced">("simple");
-  const [pendingSaves, setPendingSaves] = useState(() => new Set<string>());
   const editorRef = useRef<EditorRefType>(null);
 
-  const formKey = mode === "create" ? `create:${createFormKey}` : `edit:${task.id}`;
-  const saving = pendingSaves.has(formKey);
-  const submitDisabled = !ready || saving;
+  const formKey = task?.id ?? draftKey;
+  const locked = disabled || !!pendingSave;
   const formId = useId();
-  const values = {
-    name: base64ToString(task.name),
-    cron: task.cron,
-    commands: task.commands
+  const values: TaskFormValues = pendingSave ?? {
+    name: task ? base64ToString(task.name) : "",
+    cron: task?.cron ?? "0 0 * * *",
+    commands: task?.commands ?? []
   };
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<TaskFormValues>({
     resolver: zodResolver(formSchema),
-    values
+    defaultValues: values
   });
 
   const resetForTask = useEffectEvent(() => {
@@ -133,61 +127,15 @@ export function TaskForm({
     resetForTask();
   }, [formKey]);
 
-  const handleCreate = async (data: z.infer<typeof formSchema>) => {
-    try {
-      await sendPostRequest<CreateTaskResponse>("/api/tasks", {
-        name: stringToBase64(data.name),
-        cron: data.cron,
-        commands: data.commands
-      });
-      onCreate && onCreate();
-      toast.success($("tasks.create.success"));
-    } catch (e: any) {
-      toastError(e, $("tasks.create.error"), [
-        [400, $("tasks.error.400")],
-        [401, $("common.error.401")],
-        [500, $("common.error.500")]
-      ]);
-    }
-  };
-
-  const handleEdit = async (data: z.infer<typeof formSchema>) => {
-    try {
-      await sendPostRequest(`/api/tasks/${task.id}`, data);
-      onEdit && onEdit();
-      toast.success($("tasks.edit.success"));
-    } catch (e: any) {
-      toastError(e, $("tasks.edit.error"), [
-        [400, $("tasks.error.400")],
-        [401, $("common.error.401")],
-        [404, $("tasks.error.404")],
-        [500, $("common.error.500")]
-      ]);
-    }
-  };
-
-  const handleSubmit = form.handleSubmit(async (data) => {
-    if(submitDisabled) return;
-
-    setPendingSaves((pending) => new Set(pending).add(formKey));
-    try {
-      mode === "create"
-      ? await handleCreate(data)
-      : await handleEdit(data);
-    } finally {
-      setPendingSaves((pending) => {
-        const next = new Set(pending);
-        next.delete(formKey);
-        return next;
-      });
-    }
+  const handleSubmit = form.handleSubmit((data) => {
+    if(!locked) onSave(data);
   });
 
   useKeydown("s", { ctrl: true }, (e) => {
     if(e.altKey || e.shiftKey || e.metaKey) return;
 
     e.preventDefault();
-    if(submitDisabled || e.repeat || e.isComposing) return;
+    if(locked || e.repeat || e.isComposing) return;
     if(e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"]')) return;
 
     handleSubmit();
@@ -196,7 +144,7 @@ export function TaskForm({
   return (
     <form
       className="flex-1 min-w-0 p-4 flex flex-col gap-4 overflow-x-hidden overflow-y-auto o-scrollbar"
-      data-taskid={task.id}
+      data-taskid={task?.id ?? ""}
       onSubmit={handleSubmit}>
       <Controller
         name="name"
@@ -210,7 +158,8 @@ export function TaskForm({
               aria-describedby={fieldState.invalid ? `${formId}-${field.name}-error` : undefined}
               placeholder={$("tasks.form.name.placeholder")}
               autoComplete="off"
-              {...field}/>
+              {...field}
+              disabled={locked}/>
             {fieldState.invalid && (
               <FieldError id={`${formId}-${field.name}-error`} errors={[fieldState.error]}/>
             )}
@@ -247,6 +196,7 @@ export function TaskForm({
                           onBlur={field.onBlur}
                           ref={cronInputType === "simple" ? field.ref : undefined}
                           value={minutes}
+                          disabled={locked}
                           onChange={(e) => field.onChange(setCronPart(field.value, 0, e.target.value))}
                           autoComplete="off"/>
                         {fieldState.invalid && (
@@ -261,6 +211,7 @@ export function TaskForm({
                           aria-describedby={fieldState.invalid ? `${formId}-${field.name}-hours-error` : undefined}
                           onBlur={field.onBlur}
                           value={hours}
+                          disabled={locked}
                           onChange={(e) => field.onChange(setCronPart(field.value, 1, e.target.value))}
                           autoComplete="off"/>
                         {fieldState.invalid && (
@@ -275,6 +226,7 @@ export function TaskForm({
                           aria-describedby={fieldState.invalid ? `${formId}-${field.name}-days-error` : undefined}
                           onBlur={field.onBlur}
                           value={days}
+                          disabled={locked}
                           onChange={(e) => field.onChange(setCronPart(field.value, 2, e.target.value))}
                           autoComplete="off"/>
                         {fieldState.invalid && (
@@ -289,6 +241,7 @@ export function TaskForm({
                           aria-describedby={fieldState.invalid ? `${formId}-${field.name}-months-error` : undefined}
                           onBlur={field.onBlur}
                           value={months}
+                          disabled={locked}
                           onChange={(e) => field.onChange(setCronPart(field.value, 3, e.target.value))}
                           autoComplete="off"/>
                         {fieldState.invalid && (
@@ -298,6 +251,7 @@ export function TaskForm({
                       <Field data-invalid={fieldState.invalid} className="flex-1">
                         <FieldLabel htmlFor={`${formId}-${field.name}-weekdays`}>{$("tasks.form.cron.simple.weekdays")}</FieldLabel>
                         <Select
+                          disabled={locked}
                           value={cronWeekToValue(weekdays)}
                           onValueChange={(value) => field.onChange(setCronPart(field.value, 4, value))}>
                           <SelectTrigger
@@ -336,6 +290,7 @@ export function TaskForm({
                         autoComplete="off"
                         className={googleSansCode.className}
                         {...field}
+                        disabled={locked}
                         ref={cronInputType === "advanced" ? field.ref : undefined}/>
                       {fieldState.invalid && (
                         <FieldError id={`${formId}-${field.name}-error`} errors={[fieldState.error]}/>
@@ -381,6 +336,7 @@ export function TaskForm({
                     enabled: false
                   },
                   ...monacoSettingsOptions,
+                  readOnly: locked,
                   ariaLabel: $("tasks.form.commands.label")
                 }}
                 onMount={(editor) => editorRef.current = editor}
@@ -410,18 +366,18 @@ export function TaskForm({
         <Button
           type="submit"
           className="cursor-pointer"
-          disabled={submitDisabled}>
-          {saving && <Spinner />}
-          {mode === "create" ? $("dialog.create") : $("dialog.save")}
+          disabled={locked}>
+          {pendingSave && <Spinner />}
+          {task ? $("dialog.save") : $("dialog.create")}
         </Button>
-        {mode === "create" && (
+        {!task && (
           <TaskTemplateDialog
             onSelect={(commands) => form.setValue("commands", commands, {
               shouldDirty: true,
               shouldTouch: true,
               shouldValidate: true
             })}>
-            <Button type="button" variant="outline" className="cursor-pointer">
+            <Button type="button" variant="outline" disabled={locked} className="cursor-pointer">
               <LayoutTemplate />
               {$("tasks.templates.title")}
             </Button>

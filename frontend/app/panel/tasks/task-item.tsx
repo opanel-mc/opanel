@@ -5,62 +5,32 @@ import { FilesEditorSidebarListItem } from "@/components/ui/files-editor";
 import { base64ToString, cn } from "@/lib/utils";
 import { googleSansCode } from "@/lib/fonts";
 import { Button } from "@/components/ui/button";
-import { sendDeleteRequest, sendPatchRequest, toastError } from "@/lib/api";
 import { Switch } from "@/components/ui/switch";
 import { $ } from "@/lib/i18n";
 
 export function TaskItem({
   task,
   isActive,
+  disabled,
   onToggle,
   onClick,
   onDelete
 }: {
   task: ScheduledTask
   isActive: boolean
+  disabled: boolean
   onToggle: (enabled: boolean) => void
-  onClick?: () => void
-  onDelete?: () => void
+  onClick: () => void
+  onDelete: () => void
 }) {
   const name = base64ToString(task.name);
-
-  const handleDelete = async () => {
-    try {
-      await sendDeleteRequest(`/api/tasks/${task.id}`);
-      onDelete && onDelete();
-    } catch (e: any) {
-      toastError(e, $("tasks.delete.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")],
-        [404, $("tasks.error.404")],
-        [500, $("common.error.500")]
-      ]);
-    }
-  };
-
-  const handleToggle = async (enabled: boolean) => {
-    try {
-      await sendPatchRequest(`/api/tasks/${task.id}?enabled=${enabled ? "1" : "0"}`);
-      onToggle(enabled);
-    } catch (e: any) {
-      const error = e.response?.data?.error;
-      const detail = typeof error === "string" ? error.trim() : "";
-
-      toastError(e, enabled ? $("tasks.toggle.enable.error") : $("tasks.toggle.disable.error"), [
-        [400, detail || $("common.error.400")],
-        [401, $("common.error.401")],
-        [404, $("tasks.error.404")],
-        [500, $("common.error.500")]
-      ]);
-    }
-  };
 
   return (
     <FilesEditorSidebarListItem
       className="hover:bg-muted border grid grid-rows-2 grid-cols-2 gap-1"
       id={task.id}
       isActive={isActive}
-      onClick={() => onClick && onClick()}>
+      onClick={onClick}>
       <div className="flex items-center gap-2">
         <FileClock />
         <span className="whitespace-nowrap overflow-hidden text-ellipsis">
@@ -74,9 +44,10 @@ export function TaskItem({
         <Alert
           title={$("tasks.delete.alert.title", name)}
           description={$("tasks.delete.alert.description")}
-          onAction={handleDelete}
+          onAction={onDelete}
           asChild>
           <Button
+            disabled={disabled}
             variant="ghost"
             size="icon-sm"
             className="cursor-pointer"
@@ -90,9 +61,10 @@ export function TaskItem({
       </span>
       <Switch
         className="ml-auto"
+        disabled={disabled}
         checked={task.enabled}
         onClick={(e) => e.stopPropagation()}
-        onCheckedChange={handleToggle}/>
+        onCheckedChange={onToggle}/>
     </FilesEditorSidebarListItem>
   );
 }
