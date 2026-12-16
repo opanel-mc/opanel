@@ -105,9 +105,12 @@ export function TaskForm({
 }) {
   const { theme } = useTheme();
   const [cronInputType, setCronInputType] = useState<"simple" | "advanced">("simple");
-  const [loading, setLoading] = useState(false);
+  const [pendingSaves, setPendingSaves] = useState(() => new Set<string>());
   const editorRef = useRef<EditorRefType>(null);
 
+  const formKey = mode === "create" ? `create:${createFormKey}` : `edit:${task.id}`;
+  const saving = pendingSaves.has(formKey);
+  const submitDisabled = !ready || saving;
   const formId = useId();
   const values = {
     name: base64ToString(task.name),
@@ -128,11 +131,10 @@ export function TaskForm({
 
   useLayoutEffect(() => {
     resetForTask();
-  }, [mode, task.id, createFormKey]);
+  }, [formKey]);
 
   const handleCreate = async (data: z.infer<typeof formSchema>) => {
     try {
-      setLoading(true);
       await sendPostRequest<CreateTaskResponse>("/api/tasks", {
         name: stringToBase64(data.name),
         cron: data.cron,
@@ -146,14 +148,11 @@ export function TaskForm({
         [401, $("common.error.401")],
         [500, $("common.error.500")]
       ]);
-    } finally {
-      setLoading(false);
     }
   };
 
   const handleEdit = async (data: z.infer<typeof formSchema>) => {
     try {
-      setLoading(true);
       await sendPostRequest(`/api/tasks/${task.id}`, data);
       onEdit && onEdit();
       toast.success($("tasks.edit.success"));
@@ -164,13 +163,25 @@ export function TaskForm({
         [404, $("tasks.error.404")],
         [500, $("common.error.500")]
       ]);
-    } finally {
-      setLoading(false);
     }
   };
 
-  const handleSubmit = form.handleSubmit(mode === "create" ? handleCreate : handleEdit);
-  const submitDisabled = !ready || loading;
+  const handleSubmit = form.handleSubmit(async (data) => {
+    if(submitDisabled) return;
+
+    setPendingSaves((pending) => new Set(pending).add(formKey));
+    try {
+      mode === "create"
+      ? await handleCreate(data)
+      : await handleEdit(data);
+    } finally {
+      setPendingSaves((pending) => {
+        const next = new Set(pending);
+        next.delete(formKey);
+        return next;
+      });
+    }
+  });
 
   useKeydown("s", { ctrl: true }, (e) => {
     if(e.altKey || e.shiftKey || e.metaKey) return;
@@ -400,7 +411,7 @@ export function TaskForm({
           type="submit"
           className="cursor-pointer"
           disabled={submitDisabled}>
-          {loading && <Spinner />}
+          {saving && <Spinner />}
           {mode === "create" ? $("dialog.create") : $("dialog.save")}
         </Button>
         {mode === "create" && (

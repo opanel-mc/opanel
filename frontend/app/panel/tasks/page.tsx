@@ -93,10 +93,7 @@ export default function Tasks() {
                       }}
                       onDelete={async () => {
                         await fetchTaskList();
-                        if(currentEditing === task.id) {
-                          setCurrentEditing(null);
-                          setMode("create");
-                        }
+                        if(currentEditing === task.id) resetCreateForm();
                       }}
                       key={task.id}/>
                   ))}
@@ -131,9 +128,9 @@ export default function Tasks() {
                 : currentEditingTask!
               }
               mode={mode}
-              ready={!loading}
+              ready={!loading || tasks !== null}
               onCreate={() => {
-                resetCreateForm();
+                setCreateFormKey((key) => key === createFormKey ? key + 1 : key);
                 fetchTaskList();
               }}
               onEdit={() => fetchTaskList()}/>

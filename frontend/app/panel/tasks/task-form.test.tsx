@@ -1,6 +1,6 @@
-import type { ScheduledTask } from "@/lib/types";
+import type { APIResponse, ScheduledTask } from "@/lib/types";
 import userEvent from "@testing-library/user-event";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendPostRequest } from "@/lib/api";
 import { TaskForm } from "./task-form";
@@ -37,6 +37,43 @@ it("preserves drafts on refresh but clears them when switching to an identical t
 });
 
 describe("task form save shortcut", () => {
+  it("tracks concurrent saves independently across task and draft selections", async () => {
+    const user = userEvent.setup();
+    const first = Promise.withResolvers<APIResponse<unknown>>();
+    const second = Promise.withResolvers<APIResponse<unknown>>();
+    vi.mocked(sendPostRequest).mockClear()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const task = { id: "a", name: btoa("Daily"), cron: "0 0 * * *", commands: ["say hello"], enabled: true };
+    const { rerender } = render(<TaskForm task={task} mode="edit" ready/>);
+    const save = () => screen.getByRole("button", { name: /\[dialog\.save\]/ });
+    await user.click(save());
+    expect(save()).toBeDisabled();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+
+    const other = { ...task, id: "b" };
+    rerender(<TaskForm task={other} mode="edit" ready/>);
+    expect(save()).toBeEnabled();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    await user.keyboard("{Control>}s{/Control}");
+    await waitFor(() => expect(save()).toBeDisabled());
+
+    rerender(<TaskForm task={task} mode="edit" ready/>);
+    expect(save()).toBeDisabled();
+    await user.keyboard("{Control>}s{/Control}");
+    expect(sendPostRequest).toHaveBeenCalledTimes(2);
+    rerender(<TaskForm task={{ ...task, id: "" }} mode="create" ready/>);
+    expect(screen.getByRole("button", { name: "[dialog.create]" })).toBeEnabled();
+
+    rerender(<TaskForm task={other} mode="edit" ready/>);
+    await act(async () => first.resolve({ code: 200, error: "" }));
+    expect(save()).toBeDisabled();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    await act(async () => second.reject(new Error("Save failed")));
+    expect(save()).toBeEnabled();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it.each(["create", "edit"] as const)("submits once with Ctrl+S in %s mode", async (mode) => {
     vi.mocked(sendPostRequest).mockClear();
     const task: ScheduledTask = {
