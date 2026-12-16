@@ -47,7 +47,7 @@ public class PaperSave extends BasePaperSave implements OPanelSave {
     @Rewrite
     @Override
     public OPanelDifficulty getDifficulty() throws IOException {
-        if(isRunning()) return OPanelDifficulty.fromId(getCurrentWorld().getDifficulty().getValue());
+        if(isPrimaryWorld()) return OPanelDifficulty.fromId(getCurrentWorld().getDifficulty().getValue());
 
         String difficulty = difficultySettingsNbt.getString("difficulty");
         return OPanelDifficulty.fromString(difficulty);
@@ -56,7 +56,7 @@ public class PaperSave extends BasePaperSave implements OPanelSave {
     @Rewrite
     @Override
     public void setDifficulty(OPanelDifficulty difficulty) throws IOException {
-        if(isRunning()) {
+        if(isPrimaryWorld()) {
             runner.runTask(() -> {
                 switch(difficulty) {
                     case PEACEFUL -> getCurrentWorld().setDifficulty(Difficulty.PEACEFUL);
@@ -74,7 +74,7 @@ public class PaperSave extends BasePaperSave implements OPanelSave {
     @Rewrite
     @Override
     public boolean isDifficultyLocked() throws IOException {
-        if(isRunning()) return PaperUtils.isDifficultyLocked(getCurrentWorld());
+        if(isPrimaryWorld()) return PaperUtils.isDifficultyLocked(getCurrentWorld());
 
         return difficultySettingsNbt.getByte("locked") == 1;
     }
@@ -82,7 +82,7 @@ public class PaperSave extends BasePaperSave implements OPanelSave {
     @Rewrite
     @Override
     public void setDifficultyLocked(boolean locked) throws IOException {
-        if(isRunning()) setRuntimeDifficultyLocked(locked);
+        if(isPrimaryWorld()) setRuntimeDifficultyLocked(locked);
 
         difficultySettingsNbt.setByte("locked", (byte) (locked ? 1 : 0));
         saveDifficultySettings();
@@ -91,7 +91,7 @@ public class PaperSave extends BasePaperSave implements OPanelSave {
     @Rewrite
     @Override
     public boolean isHardcore() throws IOException {
-        if(isRunning()) return getCurrentWorld().isHardcore();
+        if(isPrimaryWorld()) return getCurrentWorld().isHardcore();
 
         return difficultySettingsNbt.getByte("hardcore") == 1;
     }
@@ -99,7 +99,7 @@ public class PaperSave extends BasePaperSave implements OPanelSave {
     @Rewrite
     @Override
     public void setHardcoreEnabled(boolean enabled) throws IOException {
-        if(isRunning()) {
+        if(isPrimaryWorld()) {
             runner.runTask(() -> getCurrentWorld().setHardcore(enabled));
         }
 

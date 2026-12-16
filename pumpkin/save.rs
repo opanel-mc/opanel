@@ -94,8 +94,8 @@ pub(crate) struct SaveSnapshot {
     pub(crate) display_name: String,
     pub(crate) path: String,
     pub(crate) size: u64,
-    pub(crate) is_running: bool,
-    pub(crate) is_current: bool,
+    pub(crate) is_primary_world: bool,
+    pub(crate) is_selected: bool,
     pub(crate) game_mode: GameMode,
     pub(crate) difficulty: Difficulty,
     pub(crate) difficulty_locked: bool,
@@ -195,19 +195,19 @@ impl Save {
         &self.path
     }
 
-    pub(crate) fn is_running(&self) -> bool {
+    pub(crate) fn is_primary_world(&self) -> bool {
         self.server.basic_config.default_level_name == self.name
     }
 
-    pub(crate) fn is_current(&self) -> bool {
+    pub(crate) fn is_selected(&self) -> bool {
         self.current_name.as_ref() == self.name
     }
 
     pub(crate) fn snapshot(&self) -> Result<SaveSnapshot, SaveError> {
         let metadata = read_save_metadata(self.path(), self.fallback)?;
-        let hardcore = if self.is_current() {
+        let hardcore = if self.is_selected() {
             Some(self.fallback.hardcore)
-        } else if self.is_running() {
+        } else if self.is_primary_world() {
             Some(self.server.basic_config.hardcore)
         } else {
             None
@@ -218,8 +218,8 @@ impl Save {
             display_name: metadata.display_name,
             path: absolute_path_string(self.path())?,
             size: directory_size(self.path())?,
-            is_running: self.is_running(),
-            is_current: self.is_current(),
+            is_primary_world: self.is_primary_world(),
+            is_selected: self.is_selected(),
             game_mode: settings.game_mode,
             difficulty: settings.difficulty,
             difficulty_locked: settings.difficulty_locked,
@@ -229,7 +229,7 @@ impl Save {
     }
 
     fn resolved_settings(&self, metadata: &SaveMetadata, hardcore: Option<bool>) -> SaveSettings {
-        let runtime = if self.is_running() {
+        let runtime = if self.is_primary_world() {
             let level_info = self.server.level_info.load();
             Some((level_info.difficulty, level_info.difficulty_locked))
         } else {
@@ -248,8 +248,8 @@ impl Save {
         edit: SaveEdit,
         name_only: bool,
     ) -> Result<(), SaveError> {
-        let is_running = self.is_running();
-        if is_running {
+        let is_primary_world = self.is_primary_world();
+        if is_primary_world {
             self.server
                 .save_all()
                 .await
@@ -264,14 +264,16 @@ impl Save {
             .await?;
         }
         let file_edit = edit.clone();
-        tokio::task::spawn_blocking(move || edit_save_metadata(&path, &file_edit, !is_running))
-            .await??;
+        tokio::task::spawn_blocking(move || {
+            edit_save_metadata(&path, &file_edit, !is_primary_world)
+        })
+        .await??;
 
-        if self.is_current() {
+        if self.is_selected() {
             update_save_configuration(None, edit.settings).await?;
         }
 
-        if is_running {
+        if is_primary_world {
             let level_info = self.server.level_info.load();
             let difficulty_changed = level_info.difficulty != edit.settings.difficulty;
             let difficulty_lock_changed =
@@ -290,7 +292,7 @@ impl Save {
     }
 
     pub(crate) async fn set_current(&self) -> Result<(), SaveError> {
-        if self.is_current() {
+        if self.is_selected() {
             return Ok(());
         }
         let save = self.clone();
@@ -299,7 +301,7 @@ impl Save {
     }
 
     pub(crate) async fn archive_to(&self, target: &Path) -> Result<(), SaveError> {
-        if self.is_running() {
+        if self.is_primary_world() {
             self.server
                 .save_all()
                 .await
@@ -322,7 +324,7 @@ impl Save {
         })
         .await??;
 
-        if changed && self.is_running() {
+        if changed && self.is_primary_world() {
             let mut level_info = (**self.server.level_info.load()).clone();
             let source = if enable {
                 &mut level_info.data_packs.disabled
@@ -345,7 +347,7 @@ impl Save {
     }
 
     pub(crate) async fn delete(self) -> Result<(), SaveError> {
-        if self.is_running() || self.is_current() {
+        if self.is_primary_world() || self.is_selected() {
             return Err(SaveError::ActiveSave);
         }
         tokio::task::spawn_blocking(move || fs::remove_dir_all(self.path)).await??;

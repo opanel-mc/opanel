@@ -53,7 +53,7 @@ public class FabricSave extends BaseFabricSave implements OPanelSave {
 
     @Override
     public OPanelGameMode getDefaultGameMode() {
-        if(isRunning()) return OPanelGameMode.fromId(server.getDefaultGameMode().getIndex());
+        if(isPrimaryWorld()) return OPanelGameMode.fromId(server.getDefaultGameMode().getIndex());
 
         int gamemode = nbt.getInt("GameType", 0);
         return OPanelGameMode.fromId(gamemode);
@@ -61,7 +61,7 @@ public class FabricSave extends BaseFabricSave implements OPanelSave {
 
     @Override
     public void setDefaultGameMode(OPanelGameMode gamemode) throws IOException {
-        if(isRunning()) server.setDefaultGameMode(GameMode.byIndex(gamemode.getId()));
+        if(isPrimaryWorld()) server.setDefaultGameMode(GameMode.byIndex(gamemode.getId()));
 
         nbt.putInt("GameType", gamemode.getId());
         saveNbt();
@@ -69,7 +69,7 @@ public class FabricSave extends BaseFabricSave implements OPanelSave {
 
     @Override
     public OPanelDifficulty getDifficulty() throws IOException {
-        if(isRunning()) return OPanelDifficulty.fromId(getCurrentWorld().getDifficulty().getId());
+        if(isPrimaryWorld()) return OPanelDifficulty.fromId(getCurrentWorld().getDifficulty().getId());
 
         byte difficulty = nbt.getByte("Difficulty", (byte) 0);
         return OPanelDifficulty.fromId(difficulty);
@@ -77,7 +77,7 @@ public class FabricSave extends BaseFabricSave implements OPanelSave {
 
     @Override
     public void setDifficulty(OPanelDifficulty difficulty) throws IOException {
-        if(isRunning()) server.setDifficulty(Difficulty.byName(difficulty.getName()), true);
+        if(isPrimaryWorld()) server.setDifficulty(Difficulty.byName(difficulty.getName()), true);
 
         nbt.putByte("Difficulty", (byte) difficulty.getId());
         saveNbt();
@@ -85,14 +85,14 @@ public class FabricSave extends BaseFabricSave implements OPanelSave {
 
     @Override
     public boolean isDifficultyLocked() throws IOException {
-        if(isRunning()) return getCurrentWorld().getLevelProperties().isDifficultyLocked();
+        if(isPrimaryWorld()) return getCurrentWorld().getLevelProperties().isDifficultyLocked();
 
         return nbt.getByte("DifficultyLocked", (byte) 0) == 1;
     }
 
     @Override
     public void setDifficultyLocked(boolean locked) throws IOException {
-        if(isRunning()) server.setDifficultyLocked(locked);
+        if(isPrimaryWorld()) server.setDifficultyLocked(locked);
 
         nbt.putByte("DifficultyLocked", (byte) (locked ? 1 : 0));
         saveNbt();
@@ -100,14 +100,14 @@ public class FabricSave extends BaseFabricSave implements OPanelSave {
 
     @Override
     public boolean isHardcore() throws IOException {
-        if(isRunning()) return server.isHardcore();
+        if(isPrimaryWorld()) return server.isHardcore();
 
         return nbt.getByte("hardcore", (byte) 0) == 1;
     }
 
     @Override
     public void setHardcoreEnabled(boolean enabled) throws IOException {
-        if(isRunning()) {
+        if(isPrimaryWorld()) {
             LevelProperties levelProperties = (LevelProperties) getCurrentWorld().getLevelProperties();
             LevelInfo currentInfo = levelProperties.getLevelInfo();
             LevelInfo newInfo = new LevelInfo(
@@ -129,7 +129,7 @@ public class FabricSave extends BaseFabricSave implements OPanelSave {
         }
 
         // Persist the startup setting only for the save selected in server.properties.
-        if(isCurrent()) {
+        if(isSelected()) {
             OPanelServer.writePropertiesContent(OPanelServer.getPropertiesContent().replaceAll("hardcore=.+", "hardcore="+ enabled));
         }
 
@@ -159,7 +159,7 @@ public class FabricSave extends BaseFabricSave implements OPanelSave {
         if(currentEnabled == null || currentEnabled == enabled) return;
         if(id.equals("vanilla")) return;
 
-        if(isRunning()) {
+        if(isPrimaryWorld()) {
             server.getCommandManager().parseAndExecute(server.getCommandSource(), "datapack "+ (enabled ? "enable" : "disable") +" \""+ id +"\"");
         }
 

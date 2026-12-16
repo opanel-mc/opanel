@@ -77,7 +77,7 @@ public class MapRenderManager {
         if(config == null || !config.enabled) return;
 
         for(OPanelSave save : plugin.getServer().getSaves()) {
-            if(!save.isRunning()) continue; // skip the saves that is not running on the server
+            if(!save.isPrimaryWorld()) continue;
             saveRegionMap.put(save.getName(), save.getRegions());
         }
 
