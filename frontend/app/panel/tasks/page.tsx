@@ -22,8 +22,9 @@ export default function Tasks() {
   const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
   const [currentEditing, setCurrentEditing] = useState<string | null>(null);
   const [mode, setMode] = useState<TaskFormMode>("create");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [createFormKey, setCreateFormKey] = useState(0);
+  const initialLoading = loading && tasks === null;
   const currentEditingTask = tasks?.find(task => task.id === currentEditing) ?? null;
 
   const resetCreateForm = () => {
@@ -70,7 +71,7 @@ export default function Tasks() {
         <FilesEditorSidebar className="h-full min-h-0 block overflow-y-auto o-scrollbar">
           <FilesEditorSidebarList className="h-fit grid grid-cols-2 max-sm:grid-cols-1 gap-2 *:h-20 *:rounded-sm">
             {
-              loading
+              initialLoading
               ? (
                 <>
                   <Skeleton />
@@ -128,7 +129,7 @@ export default function Tasks() {
                 : currentEditingTask!
               }
               mode={mode}
-              ready={!loading || tasks !== null}
+              ready={!initialLoading}
               onCreate={() => {
                 setCreateFormKey((key) => key === createFormKey ? key + 1 : key);
                 fetchTaskList();

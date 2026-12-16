@@ -1,5 +1,5 @@
 import type { ScheduledTask } from "@/lib/types";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileClock, Trash } from "lucide-react";
 import { Alert } from "@/components/alert";
 import { FilesEditorSidebarListItem } from "@/components/ui/files-editor";
@@ -23,6 +23,10 @@ export function TaskItem({
 }) {
   const [enabled, setEnabled] = useState(task.enabled);
   const name = base64ToString(task.name);
+
+  useEffect(() => {
+    setEnabled(task.enabled);
+  }, [task]);
 
   const handleDelete = async () => {
     try {
