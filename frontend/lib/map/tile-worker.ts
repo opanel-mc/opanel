@@ -188,12 +188,15 @@ class TileWorker {
       const bytes = await fetchTiles(this.saveName, coords);
       if(generation !== this.cacheGeneration) return;
       if(bytes === null) {
-        self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
+        if(useCache) self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
         return;
       }
+      
       await this.cacheTileBundle(bytes, useCache, generation);
     } catch {
-      // A later viewport request can retry failed downloads.
+      if(generation === this.cacheGeneration && useCache) {
+        self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
+      }
     } finally {
       if(generation === this.cacheGeneration) {
         for(const key of pendingKeys) {
