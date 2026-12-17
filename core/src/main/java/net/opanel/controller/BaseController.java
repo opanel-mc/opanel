@@ -113,12 +113,6 @@ public abstract class BaseController {
         sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save data.");
     }
 
-    protected boolean handleEtag(Context ctx, String etag) {
-        ctx.header("ETag", etag);
-        String ifNoneMatch = ctx.header("If-None-Match");
-        return ifNoneMatch != null && ifNoneMatch.equals(etag);
-    }
-
     @SuppressWarnings("unchecked")
     protected <C extends BaseController> C getControllerInstance(Class<C> controllerClass) {
         return (C) instances.get(controllerClass);

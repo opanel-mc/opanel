@@ -509,6 +509,7 @@
   "map.fetch-enabled.error": "Status der Kartenfunktion konnte nicht abgerufen werden",
   "map.toggle.enable.error": "Aktivierung der Kartenfunktion fehlgeschlagen",
   "map.toggle.disable.error": "Deaktivierung der Kartenfunktion fehlgeschlagen",
+  "map.load-tiles.error": "Kartenkacheln konnten nicht geladen werden",
   "map.unavailable": "Kartendaten sind noch nicht bereit. Bitte später aktualisieren.",
   "map.origin": "Zum Ursprung",
   "map.settings.title": "Karteneinstellungen",

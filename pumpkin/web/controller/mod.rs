@@ -144,7 +144,6 @@ fn managed_auth_registry() -> AuthRouteRegistry {
             "/api/info",
             "/api/info/",
             "/api/logs/{file_name}/download",
-            "/api/map/{save_name}",
             "/api/monitor",
             "/api/monitor/",
             "/api/monitor/history",
@@ -172,7 +171,6 @@ fn managed_auth_registry() -> AuthRouteRegistry {
             "/api/icon/",
             "/api/info/motd",
             "/api/logs/{file_name}/upload-mclogs",
-            "/api/map/{save_name}/tiles-range",
             "/api/map/{save_name}/tiles",
             "/api/players/op",
             "/api/players/deop",
@@ -506,14 +504,6 @@ fn api_router() -> Router<Arc<OPanel>> {
             "/map",
             with_role_router(
                 Router::new()
-                    .route(
-                        "/{save_name}",
-                        with_method_fallback(get(map::get_available_tiles)),
-                    )
-                    .route(
-                        "/{save_name}/tiles-range",
-                        with_method_fallback(post(map::get_tiles_in_range)),
-                    )
                     .route(
                         "/{save_name}/tiles",
                         with_method_fallback(post(map::get_tiles)),

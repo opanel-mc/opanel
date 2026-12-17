@@ -76,6 +76,12 @@ export interface MapUnavailableMessage {
   type: "mapUnavailable"
 }
 
+export interface MapErrorMessage {
+  type: "mapError"
+  status?: number
+  message: string
+}
+
 export interface FpsMessage {
   type: "fps"
   value: number
@@ -98,5 +104,6 @@ export type MainToWorker =
 export type WorkerToMain =
   | ReadyMessage
   | MapUnavailableMessage
+  | MapErrorMessage
   | FpsMessage
   | TilesLoadedMessage;

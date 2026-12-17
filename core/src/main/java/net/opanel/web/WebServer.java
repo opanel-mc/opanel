@@ -175,8 +175,6 @@ public class WebServer {
             path("map", Set.of(PANEL_OR_MCP), () -> {
                 get("/", mapController.getMapEnabled);
                 post("/", mapController.toggleMap);
-                get("{saveName}", mapController.getAvailableTiles);
-                post("{saveName}/tiles-range", mapController.getTilesInRange);
                 post("{saveName}/tiles", mapController.getTiles);
             });
             path("monitor", Set.of(PANEL_OR_MCP), () -> {
