@@ -9,6 +9,7 @@ OPanel 是 Minecraft 服务端管理面板。插件或模组随服务端运行�
 - Java 端的业务逻辑、平台适配和扩展 API 参见 [Java 与平台适配](.agents/skills/opanel-code-style/references/java.md)。
 - 前端参见 [前端写法](.agents/skills/opanel-code-style/references/frontend.md) 和 [Oxlint 配置](frontend/.oxlintrc.json)。
 - 处理审查意见时参见 [审查意见取舍](.agents/skills/opanel-code-style/references/review.md)。
+- 审查跨版本适配时，先对照被复制的实现。仅改目录或包名不算新增行为，不要将原有问题误报为本次引入。本次改动或新版 API 实际影响的行为仍需正常审查。
 
 除非另有说明，路径和命令均以仓库根目录为基准。Windows PowerShell 下可用 `npm.cmd` 调用 npm。
 
