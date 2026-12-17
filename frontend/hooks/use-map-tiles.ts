@@ -4,6 +4,7 @@ import { useLatestRef } from "./use-latest-ref";
 import { TILE_BLOCKS } from "@/lib/map/projection";
 
 export const DEFAULT_ZOOM = 2;
+export const ZOOM_DECIMALS = 3;
 export const MIN_ZOOM = 1.75;
 export const MAX_ZOOM = 10;
 const VIEWPORT_QUERY_KEY = "v";
@@ -56,7 +57,7 @@ function serializeViewportToUrl(camera: { x: number, z: number }, zoom: number):
   params.delete(VIEWPORT_QUERY_KEY);
 
   const others = params.toString();
-  const v = `${camera.x.toFixed(2)},${camera.z.toFixed(2)}@${zoom.toFixed(3)}`;
+  const v = `${camera.x.toFixed(2)},${camera.z.toFixed(2)}@${zoom.toFixed(ZOOM_DECIMALS)}`;
   const newSearch = others ? `?${others}&${VIEWPORT_QUERY_KEY}=${v}` : `?${VIEWPORT_QUERY_KEY}=${v}`;
   const newUrl = `${window.location.pathname}${newSearch}${window.location.hash}`;
   window.history.replaceState(window.history.state, "", newUrl);

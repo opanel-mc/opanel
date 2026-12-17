@@ -14,7 +14,7 @@ import {
 } from "react";
 import MapTileWorker from "@/lib/map/tile-worker?worker";
 import wasmUrl from "@/wasm-lib/pkg/wasm_lib_bg.wasm?url";
-import { MAX_ZOOM, MIN_ZOOM, useMapTiles } from "@/hooks/use-map-tiles";
+import { DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, ZOOM_DECIMALS, useMapTiles } from "@/hooks/use-map-tiles";
 import { useLatestRef } from "@/hooks/use-latest-ref";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { type ChunksFlushedPayload, MapClient } from "@/lib/ws/map";
@@ -294,6 +294,8 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
     return () => resizeObserver.disconnect();
   }, [setViewportSize, onResizeRef]);
 
+  const hideName = projection !== null && Number(projection.zoom.toFixed(ZOOM_DECIMALS)) < DEFAULT_ZOOM;
+
   return (
     <div
       ref={containerRef}
@@ -303,7 +305,7 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
       onPointerCancel={handlePointerEnd}
       onPointerLeave={handlePointerLeave}
       onWheel={handleWheel}
-      className="relative isolate w-full h-full overflow-hidden touch-none cursor-grab active:cursor-grabbing select-none">
+      className="relative isolate w-full h-full overflow-clip touch-none cursor-grab active:cursor-grabbing select-none">
       <canvas ref={canvasRef} className="block w-full h-full image-pixelated"/>
 
       {/** Player avatars (Realtime player positions) */}
@@ -316,10 +318,21 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
         return (
           <div
             key={uuid}
-            className="pointer-events-auto absolute flex -translate-x-1/2 -translate-y-full flex-col items-center gap-0.5 hover:z-10"
+            onDragStart={(e) => e.preventDefault()}
+            tabIndex={hideName ? 0 : undefined}
+            className={cn(
+              "group/player-marker absolute flex -translate-x-1/2 -translate-y-full flex-col items-center gap-0.5 hover:z-10 focus:z-10",
+              hideName && "pointer-events-none"
+            )}
             style={{ left: `${x / width * 100}%`, top: `${z / height * 100}%` }}>
-            <span className={cn("pointer-events-none rounded-xs bg-black/60 pl-1 pr-0.5 pt-0.5 text-xs text-white shadow-sm", minecraftAE.className)}>{name}</span>
-            <PlayerAvatar name={name} className="pointer-events-none size-6 shadow-md"/>
+            <span className={cn(
+              "pointer-events-none rounded-xs bg-black/60 pl-1 pr-0.5 pt-0.5 text-xs text-white shadow-sm",
+              minecraftAE.className,
+              hideName && "invisible group-hover/player-marker:visible group-focus/player-marker:visible"
+            )}>
+              {name}
+            </span>
+            <PlayerAvatar name={name} className={cn("size-6 shadow-md", hideName ? "pointer-events-auto" : "pointer-events-none")}/>
           </div>
         );
       })}
