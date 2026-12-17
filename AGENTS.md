@@ -109,6 +109,7 @@ afterEach(() => cleanup());
 
 ## 验证与提交
 
+- 全新检出或缺少 Minecraft 翻译文件、Wasm 产物时，安装前端依赖后先运行 `npm --prefix frontend run prelaunch`，再做类型检查或运行依赖这些资源的测试。
 - 改完前端代码后运行 `npm --prefix frontend run lint` 和 `npm --prefix frontend run typecheck` 即可，**无需全量构建**。
 - 单独运行前端测试时，文件路径相对 `frontend/`，例如 `npm --prefix frontend run test -- app/panel/players/inventory/item-dialog.test.tsx`。
 - 改完 Java 代码后**无需执行 Gradle 构建**。
