@@ -232,7 +232,7 @@ export default function ServerMap() {
 
         <div className="absolute bottom-6 left-6 bg-accent border min-w-xs max-sm:min-w-40 h-10 rounded-lg shadow-xl flex items-center max-sm:flex-row-reverse">
           <Select value={save} onValueChange={setSave}>
-            <SelectTrigger className="w-44 shrink-0 bg-transparent! border-0 ring-0! outline-none px-4 max-sm:hidden cursor-pointer">
+            <SelectTrigger className="w-38 shrink-0 bg-transparent! border-0 ring-0! outline-none px-4 max-sm:hidden cursor-pointer">
               <SelectValue>
                 <span className="truncate">{save}</span>
               </SelectValue>
