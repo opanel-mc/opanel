@@ -3,6 +3,7 @@ package net.opanel.controller.api;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
 import io.javalin.http.HttpStatus;
+import io.javalin.validation.ValidationException;
 
 import net.opanel.OPanel;
 import net.opanel.config.OPanelConfiguration;
@@ -41,14 +42,11 @@ public class AuthController extends BaseController {
 
         RequestBodyType reqBody;
         try {
-            if(ctx.body().isBlank()) throw new IllegalArgumentException();
-            reqBody = ctx.bodyAsClass(RequestBodyType.class);
-        } catch(Exception e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Request body is invalid.");
-            return;
-        }
-        if(reqBody == null || !AccessKeyHasher.isValidInputLength(reqBody.accessKey())) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Access key is invalid.");
+            reqBody = ctx.bodyValidator(RequestBodyType.class)
+                    .check(body -> AccessKeyHasher.isValidInputLength(body.accessKey()), "Access key is invalid.")
+                    .get();
+        } catch (ValidationException e) {
+            sendBodyValidationError(ctx, e);
             return;
         }
 

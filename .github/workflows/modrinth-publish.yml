@@ -39,21 +39,33 @@ jobs:
           core.setOutput('name', release.name || '');
           core.setOutput('body', release.body || '');
           core.setOutput('prerelease', release.prerelease ? 'true' : 'false');
-    
+
+    # A manual run can publish a release from a different branch.
+    - name: Check out release source
+      if: github.event_name == 'workflow_dispatch'
+      uses: actions/checkout@v6
+      with:
+        ref: refs/tags/${{ steps.release_info.outputs.tag_name }}
+        path: release-source
+
     - name: Download release assets
       uses: robinraju/release-downloader@v1
       with:
-        repository: "opanel-mc/opanel"
+        repository: ${{ github.repository }}
         tag: ${{ steps.release_info.outputs.tag_name }}
         fileName: "*.jar"
         tarBall: false
         zipBall: false
         out-file-path: "${{ github.workspace }}/release-jars"
 
+    - name: Check publishing matrix script
+      run: node --test .github/scripts/prepare-modrinth-matrix.test.mjs
+
     - name: Prepare publishing matrix
       id: prepare_matrix
       run: node .github/scripts/prepare-modrinth-matrix.mjs
       env:
+        RELEASE_SOURCE_DIR: ${{ github.event_name == 'workflow_dispatch' && 'release-source' || '.' }}
         RELEASE_ASSETS_DIR: ${{ github.workspace }}/release-jars
         RELEASE_NAME: ${{ steps.release_info.outputs.name }}
         RELEASE_PRERELEASE: ${{ steps.release_info.outputs.prerelease }}

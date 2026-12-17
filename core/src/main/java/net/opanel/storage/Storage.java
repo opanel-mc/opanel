@@ -5,13 +5,16 @@ import net.opanel.config.MapConfiguration;
 import net.opanel.config.McpConfiguration;
 import net.opanel.config.OidcConfiguration;
 import net.opanel.config.OpenAPIConfiguration;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.monitor.ActivityData;
-import net.opanel.task.ScheduledTask;
+import net.opanel.task.Task;
 
-import java.util.ArrayList;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Storage {
     private static Storage instance;
@@ -21,7 +24,7 @@ public class Storage {
     private Storage() {
         registeredStorageFiles.put(StorageKey.SCHEDULED_TASKS, new StorageFile<>(
             "tasks.json",
-            new TypeToken<List<ScheduledTask>>() {}.getType(),
+            new TypeToken<List<Task>>() {}.getType(),
             List.of()
         ));
         registeredStorageFiles.put(StorageKey.MCP_CONFIG, new StorageFile<>(
@@ -53,6 +56,20 @@ public class Storage {
             new TypeToken<List<ActivityData>>() {}.getType(),
             new ArrayList<ActivityData>()
         ));
+
+        Map<String, String> defaultShortcuts = new LinkedHashMap<>();
+        defaultShortcuts.put("设为白天", "time set day");
+        defaultShortcuts.put("设为正午", "time set noon");
+        defaultShortcuts.put("设为晚上", "time set night");
+        defaultShortcuts.put("和平模式", "difficulty peaceful");
+        defaultShortcuts.put("简单模式", "difficulty easy");
+        defaultShortcuts.put("困难模式", "difficulty hard");
+        registeredStorageFiles.put(StorageKey.TERMINAL_SHORTCUTS, new StorageFile<>(
+            "terminal-shortcuts.json",
+            new TypeToken<Map<String, String>>() {}.getType(),
+            defaultShortcuts,
+            false
+        ));
     }
 
     @SuppressWarnings("unchecked")
@@ -69,14 +86,16 @@ public class Storage {
     }
 
     @SuppressWarnings("unchecked")
-    public <T> void setStoredData(StorageKey key, T data) {
+    public <T> void setStoredData(StorageKey key, T data) throws StorageWriteException {
         StorageFile<T> file = (StorageFile<T>) registeredStorageFiles.get(key);
-        if(file == null) return;
+        if(file == null) {
+            throw new IllegalArgumentException("Unregistered storage key: "+ key);
+        }
 
         try {
             file.write(data);
-        } catch (IOException e) {
-            System.err.println("Cannot read the storage file: "+ key.toString());
+        } catch (Exception e) {
+            throw new StorageWriteException(key, e);
         }
     }
 

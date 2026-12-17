@@ -92,11 +92,16 @@ final class MonitorHistoryStore implements AutoCloseable {
             rebuildCompleted(MINUTE_RESOLUTION_SECONDS, QUARTER_HOUR_RESOLUTION_SECONDS, now);
             rebuildCompleted(QUARTER_HOUR_RESOLUTION_SECONDS, HOURLY_RESOLUTION_SECONDS, now);
 
-            deleteBefore(MINUTE_RESOLUTION_SECONDS, retentionCutoff(now, config.minuteRetentionDays()));
-            deleteBefore(
-                    QUARTER_HOUR_RESOLUTION_SECONDS,
-                    retentionCutoff(now, config.quarterHourRetentionDays())
+            long minuteCutoff = MonitorHistoryAccumulator.align(
+                    retentionCutoff(now, config.minuteRetentionDays()),
+                    QUARTER_HOUR_RESOLUTION_SECONDS * 1000L
             );
+            long quarterHourCutoff = MonitorHistoryAccumulator.align(
+                    retentionCutoff(now, config.quarterHourRetentionDays()),
+                    HOURLY_RESOLUTION_SECONDS * 1000L
+            );
+            deleteBefore(MINUTE_RESOLUTION_SECONDS, minuteCutoff);
+            deleteBefore(QUARTER_HOUR_RESOLUTION_SECONDS, quarterHourCutoff);
             deleteBefore(HOURLY_RESOLUTION_SECONDS, retentionCutoff(now, config.hourlyRetentionDays()));
         });
     }

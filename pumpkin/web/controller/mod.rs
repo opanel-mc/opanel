@@ -216,7 +216,11 @@ fn managed_auth_registry() -> AuthRouteRegistry {
     );
     registry.register(
         [Method::GET, Method::POST, Method::DELETE],
-        ["/api/control/code-of-conduct", "/api/plugins/{file_name}"],
+        [
+            "/api/control/code-of-conduct",
+            "/api/plugins/{file_name}",
+            "/api/terminal/shortcuts",
+        ],
         PanelOrMcp,
     );
     registry.register(
@@ -658,6 +662,15 @@ fn api_router() -> Router<Arc<OPanel>> {
             "/terminal/",
             with_role(
                 get(terminal::get_commands).post(terminal::send_command),
+                AuthRouteRole::PanelOrMcp,
+            ),
+        )
+        .route(
+            "/terminal/shortcuts",
+            with_role(
+                get(terminal::get_shortcuts)
+                    .post(terminal::update_shortcut)
+                    .delete(terminal::remove_shortcut),
                 AuthRouteRole::PanelOrMcp,
             ),
         )

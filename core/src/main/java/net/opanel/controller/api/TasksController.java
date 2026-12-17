@@ -1,12 +1,15 @@
 package net.opanel.controller.api;
 
+import io.javalin.http.Context;
 import io.javalin.http.Handler;
 import io.javalin.http.HttpStatus;
+import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.controller.BaseController;
 import net.opanel.exception.IllegalTaskCommandSyntaxException;
-import net.opanel.task.ScheduledTask;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.task.ScheduledTaskManager;
+import net.opanel.task.Task;
 import net.opanel.utils.Utils;
 
 import java.util.ArrayList;
@@ -27,13 +30,13 @@ public class TasksController extends BaseController {
         HashMap<String, Object> obj = new HashMap<>();
 
         List<HashMap<String, Object>> serializedTaskList = new ArrayList<>();
-        for(ScheduledTask task : scheduledTaskManager.getTasks()) {
+        for(Task task : scheduledTaskManager.getTasks()) {
             HashMap<String, Object> serializedTask = new HashMap<>();
-            serializedTask.put("id", task.getId());
-            serializedTask.put("name", Utils.stringToBase64(task.getName()));
-            serializedTask.put("cron", task.getCron());
-            serializedTask.put("commands", task.getCommands());
-            serializedTask.put("enabled", task.isEnabled());
+            serializedTask.put("id", task.id());
+            serializedTask.put("name", Utils.stringToBase64(task.name()));
+            serializedTask.put("cron", task.cron());
+            serializedTask.put("commands", task.commands());
+            serializedTask.put("enabled", task.enabled());
             serializedTaskList.add(serializedTask);
         }
 
@@ -42,17 +45,31 @@ public class TasksController extends BaseController {
     };
 
     public Handler createTask = ctx -> {
+        TaskEditRequestBodyType reqBody;
+        final String name;
         try {
-            TaskEditRequestBodyType reqBody = ctx.bodyAsClass(TaskEditRequestBodyType.class);
-            ScheduledTask task = scheduledTaskManager.createTask(Utils.base64ToString(reqBody.name()), reqBody.cron(), reqBody.commands());
+            reqBody = getTaskRequestBody(ctx);
+            name = Utils.base64ToString(reqBody.name());
+        } catch (ValidationException e) {
+            sendBodyValidationError(ctx, e);
+            return;
+        } catch (IllegalArgumentException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid task name.");
+            return;
+        }
+
+        try {
+            Task task = scheduledTaskManager.createTask(name, reqBody.cron(), reqBody.commands());
 
             HashMap<String, Object> obj = new HashMap<>();
-            obj.put("taskId", task.getId());
+            obj.put("taskId", task.id());
             sendResponse(ctx, obj);
         } catch (IllegalTaskCommandSyntaxException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Illegal commands syntax: "+ e.getMessage());
         } catch (IllegalArgumentException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Illegal cron expression: "+ e.getMessage());
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
@@ -60,9 +77,16 @@ public class TasksController extends BaseController {
 
     public Handler editTask = ctx -> {
         final String id = ctx.pathParam("id");
-        
+
+        TaskEditRequestBodyType reqBody;
         try {
-            TaskEditRequestBodyType reqBody = ctx.bodyAsClass(TaskEditRequestBodyType.class);
+            reqBody = getTaskRequestBody(ctx);
+        } catch (ValidationException e) {
+            sendBodyValidationError(ctx, e);
+            return;
+        }
+
+        try {
             scheduledTaskManager.updateTask(id, reqBody.name(), reqBody.cron(), reqBody.commands());
             sendResponse(ctx, HttpStatus.OK);
         } catch (IllegalTaskCommandSyntaxException e) {
@@ -71,6 +95,8 @@ public class TasksController extends BaseController {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Illegal cron expression: "+ e.getMessage());
         } catch (NoSuchElementException e) {
             sendResponse(ctx, HttpStatus.NOT_FOUND, "Task not found: " + id);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
@@ -87,8 +113,12 @@ public class TasksController extends BaseController {
         try {
             scheduledTaskManager.setTaskEnabled(id, enabled.equals("1"));
             sendResponse(ctx, HttpStatus.OK);
+        } catch (IllegalTaskCommandSyntaxException | IllegalArgumentException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid task definition: " + e.getMessage());
         } catch (NoSuchElementException e) {
             sendResponse(ctx, HttpStatus.NOT_FOUND, "Task not found: " + id);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
@@ -102,10 +132,20 @@ public class TasksController extends BaseController {
             sendResponse(ctx, HttpStatus.OK);
         } catch (NoSuchElementException e) {
             sendResponse(ctx, HttpStatus.NOT_FOUND, "Task not found: " + id);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
         } catch (Exception e) {
             sendResponse(ctx, HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
         }
     };
+
+    private TaskEditRequestBodyType getTaskRequestBody(Context ctx) {
+        return ctx.bodyValidator(TaskEditRequestBodyType.class)
+                .check(body -> body.name() != null && !body.name().isEmpty(), "Task name is missing.")
+                .check(body -> body.cron() != null && !body.cron().isBlank(), "Cron expression is missing.")
+                .check(body -> body.commands() != null && !body.commands().contains(null), "Invalid task commands.")
+                .get();
+    }
 
     private record TaskEditRequestBodyType(String name, String cron, List<String> commands) {}
 }

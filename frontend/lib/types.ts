@@ -63,8 +63,9 @@ export interface Save {
   displayName: string // base64
   path: string
   size: number
-  isRunning: boolean
-  isCurrent: boolean
+  isPrimaryWorld: boolean
+  isLoaded?: boolean
+  isSelected: boolean
   defaultGameMode: GameMode
   difficulty: Difficulty
   isDifficultyLocked: boolean
@@ -197,6 +198,11 @@ export enum SkinProvider {
 export interface CommandShortcut {
   name: string
   command: string
+}
+
+/** `/api/terminal/shortcuts` */
+export interface TerminalShortcutsResponse {
+  shortcuts: Record<string, string>
 }
 
 /** `/api/version` */

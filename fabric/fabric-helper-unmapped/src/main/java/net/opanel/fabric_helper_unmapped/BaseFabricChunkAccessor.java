@@ -1,7 +1,6 @@
 package net.opanel.fabric_helper_unmapped;
 
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.opanel.common.OPanelChunkAccessor;
 import net.opanel.map.Tile;
 
@@ -26,5 +25,4 @@ public abstract class BaseFabricChunkAccessor implements OPanelChunkAccessor {
     }
 
     abstract protected Tile readOnMainThread(int chunkX, int chunkZ);
-    abstract protected Tile.Section buildSection(LevelChunk chunk, int sectionY);
 }

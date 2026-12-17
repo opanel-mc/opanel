@@ -9,6 +9,7 @@ use crate::{
     downloads::DownloadRegistry,
     managers::{ManagerContext, ManagerLifecycleError, Managers},
     storage::{Storage, StorageError},
+    terminal::SHORTCUTS,
     utils::time::Uptimer,
 };
 
@@ -35,6 +36,9 @@ impl OPanel {
     pub(crate) async fn initialize(context: Arc<Context>) -> Result<Arc<Self>, OPanelInitError> {
         let uptimer = Uptimer::new();
         let storage = Arc::new(Storage::open(PathBuf::from("opanel")).await?);
+        if let Err(error) = storage.seed_json(&SHORTCUTS).await {
+            tracing::warn!(%error, "Failed to initialize terminal shortcuts");
+        }
         let shutdown = CancellationToken::new();
         let opanel = Arc::new_cyclic(move |opanel| {
             let manager_context = ManagerContext::new(opanel.clone(), shutdown.clone());

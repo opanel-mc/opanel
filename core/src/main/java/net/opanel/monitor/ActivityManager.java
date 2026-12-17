@@ -5,6 +5,7 @@ import net.opanel.common.OPanelPlayer;
 import net.opanel.event.EventManager;
 import net.opanel.event.EventType;
 import net.opanel.event.OPanelPlayerJoinEvent;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.storage.Storage;
 import net.opanel.storage.StorageKey;
 import net.opanel.utils.Utils;
@@ -110,7 +111,11 @@ public class ActivityManager {
     }
 
     private void saveActivities() {
-        Storage.get().setStoredData(StorageKey.ACTIVITY, new ArrayList<>(activities));
+        try {
+            Storage.get().setStoredData(StorageKey.ACTIVITY, new ArrayList<>(activities));
+        } catch (StorageWriteException e) {
+            plugin.logger.warn("Failed to save player activities: "+ e.getCause());
+        }
     }
 
     public void shutdown() {

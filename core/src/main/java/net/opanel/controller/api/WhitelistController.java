@@ -1,5 +1,6 @@
 package net.opanel.controller.api;
 
+import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import io.javalin.http.Handler;
 import io.javalin.http.HttpStatus;
@@ -40,11 +41,27 @@ public class WhitelistController extends BaseController {
     };
 
     public Handler writeWhitelist = ctx -> {
-        List<OPanelWhitelist.OPanelWhitelistEntry> entries = ctx.bodyAsClass(whitelistType);
-        if(entries == null) {
+        List<OPanelWhitelist.OPanelWhitelistEntry> entries;
+        try {
+            entries = ctx.bodyAsClass(whitelistType);
+        } catch (JsonParseException | NullPointerException e) {
+            // JavalinGson rejects a null result from Gson for an empty body or JSON null.
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid whitelist payload.");
             return;
         }
+
+        if(
+            entries == null
+            || entries.stream().anyMatch(entry -> (
+                entry == null
+                || entry.name() == null
+                || entry.uuid() == null
+            ))
+        ) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid whitelist payload.");
+            return;
+        }
+
         try {
             server.getWhitelist().write(entries);
             sendResponse(ctx, HttpStatus.OK);
@@ -60,6 +77,7 @@ public class WhitelistController extends BaseController {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Missing name or uuid.");
             return;
         }
+
         try {
             server.getWhitelist().add(new OPanelWhitelist.OPanelWhitelistEntry(name, uuid));
             sendResponse(ctx, HttpStatus.OK);
@@ -75,6 +93,7 @@ public class WhitelistController extends BaseController {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Missing name or uuid.");
             return;
         }
+
         try {
             server.getWhitelist().remove(new OPanelWhitelist.OPanelWhitelistEntry(name, uuid));
             sendResponse(ctx, HttpStatus.OK);

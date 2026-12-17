@@ -3,9 +3,11 @@ package net.opanel.controller.api;
 import io.javalin.http.ContentType;
 import io.javalin.http.Handler;
 import io.javalin.http.HttpStatus;
+import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.config.MapConfiguration;
 import net.opanel.controller.BaseController;
+import net.opanel.exception.StorageWriteException;
 import net.opanel.map.MapRenderManager;
 import net.opanel.map.TileCompressor;
 import net.opanel.storage.Storage;
@@ -21,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 public class MapController extends BaseController {
-    private MapConfiguration config;
+    private volatile MapConfiguration config;
     private boolean originalEnabled;
 
     public MapController(OPanel plugin) {
@@ -44,9 +46,12 @@ public class MapController extends BaseController {
             return;
         }
 
-        config.enabled = enabled.equals("1");
-        Storage.get().setStoredData(StorageKey.MAP_CONFIG, config);
-        sendResponse(ctx, HttpStatus.OK);
+        try {
+            updateConfig(enabled.equals("1"));
+            sendResponse(ctx, HttpStatus.OK);
+        } catch (StorageWriteException e) {
+            sendStorageWriteError(ctx, e);
+        }
     };
 
     public Handler getAvailableTiles = ctx -> {
@@ -100,13 +105,21 @@ public class MapController extends BaseController {
             return;
         }
 
-        TilesRangeRequestType reqBody = ctx.bodyAsClass(TilesRangeRequestType.class);
-        Integer x1 = reqBody.x1();
-        Integer z1 = reqBody.z1();
-        Integer x2 = reqBody.x2();
-        Integer z2 = reqBody.z2();
-        if(x1 == null || z1 == null || x2 == null || z2 == null) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Incomplete range coords.");
+        TilesRangeRequestType reqBody;
+        try {
+            reqBody = ctx.bodyValidator(TilesRangeRequestType.class)
+                    .check(
+                        body -> (
+                            body.x1() != null
+                            && body.z1() != null
+                            && body.x2() != null
+                            && body.z2() != null
+                        ),
+                        "Incomplete range coords."
+                    )
+                    .get();
+        } catch (ValidationException e) {
+            sendBodyValidationError(ctx, e);
             return;
         }
 
@@ -116,10 +129,10 @@ public class MapController extends BaseController {
             return;
         }
 
-        final int minX = Math.min(x1, x2);
-        final int maxX = Math.max(x1, x2);
-        final int minZ = Math.min(z1, z2);
-        final int maxZ = Math.max(z1, z2);
+        final int minX = Math.min(reqBody.x1(), reqBody.x2());
+        final int maxX = Math.max(reqBody.x1(), reqBody.x2());
+        final int minZ = Math.min(reqBody.z1(), reqBody.z2());
+        final int maxZ = Math.max(reqBody.z1(), reqBody.z2());
 
         LinkedHashMap<Long, byte[]> presentTiles = new LinkedHashMap<>();
         for(int x = minX; x <= maxX; x++) {
@@ -162,10 +175,21 @@ public class MapController extends BaseController {
             return;
         }
 
-        TileListRequestType reqBody = ctx.bodyAsClass(TileListRequestType.class);
-        List<int[]> tileCoords = reqBody.tileCoords();
-        if(tileCoords == null) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Tile coordinates is missing.");
+        TileListRequestType reqBody;
+        try {
+            reqBody = ctx.bodyValidator(TileListRequestType.class)
+                    .check(body -> body.tileCoords() != null, "Tile coordinates is missing.")
+                    .check(
+                        body -> (
+                            body.tileCoords() == null
+                            || body.tileCoords().stream()
+                                    .allMatch(coord -> coord != null && coord.length >= 2)
+                        ),
+                        "Invalid tile coordinates."
+                    )
+                    .get();
+        } catch (ValidationException e) {
+            sendBodyValidationError(ctx, e);
             return;
         }
 
@@ -176,7 +200,7 @@ public class MapController extends BaseController {
         }
 
         LinkedHashMap<Long, byte[]> presentTiles = new LinkedHashMap<>();
-        for(int[] tileCoord : tileCoords) {
+        for(int[] tileCoord : reqBody.tileCoords()) {
             int x = tileCoord[0];
             int z = tileCoord[1];
             byte[] bytes = manager.loadTileBytes(saveName, x, z);
@@ -196,6 +220,12 @@ public class MapController extends BaseController {
 
         sendContent(ctx, tilesData, ContentType.APPLICATION_OCTET_STREAM);
     };
+
+    private synchronized void updateConfig(boolean enabled) throws StorageWriteException {
+        MapConfiguration newConfig = new MapConfiguration(enabled);
+        Storage.get().setStoredData(StorageKey.MAP_CONFIG, newConfig);
+        config = newConfig;
+    }
 
     private static String computeBundleHash(LinkedHashMap<Long, byte[]> tiles) {
         StringBuilder sb = new StringBuilder(tiles.size() * 16);

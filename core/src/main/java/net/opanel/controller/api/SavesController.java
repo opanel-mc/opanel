@@ -1,6 +1,7 @@
 package net.opanel.controller.api;
 
 import io.javalin.http.*;
+import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.common.OPanelDifficulty;
 import net.opanel.common.OPanelGameMode;
@@ -48,8 +49,9 @@ public class SavesController extends BaseController {
             saveInfo.put("displayName", Utils.stringToBase64(save.getDisplayName()));
             saveInfo.put("path", save.getPath().toString());
             saveInfo.put("size", save.getSize());
-            saveInfo.put("isRunning", save.isRunning());
-            saveInfo.put("isCurrent", save.isCurrent());
+            saveInfo.put("isPrimaryWorld", save.isPrimaryWorld());
+            saveInfo.put("isLoaded", save.isLoaded());
+            saveInfo.put("isSelected", save.isSelected());
             saveInfo.put("defaultGameMode", save.getDefaultGameMode().getName());
             saveInfo.put("difficulty", save.getDifficulty().getName());
             saveInfo.put("isDifficultyLocked", save.isDifficultyLocked());
@@ -76,7 +78,7 @@ public class SavesController extends BaseController {
         }
 
         // force saving world before making zip if the save is currently running on the server
-        if(save.isRunning()) server.saveAll();
+        if(save.isPrimaryWorld()) server.saveAll();
 
         Path savePath = save.getPath();
         Path zipPath = OPanel.TMP_DIR_PATH.resolve(UUID.randomUUID() +".zip");
@@ -224,7 +226,37 @@ public class SavesController extends BaseController {
             return;
         }
 
-        SaveEditRequestBodyType reqBody = ctx.bodyAsClass(SaveEditRequestBodyType.class);
+        SaveEditRequestBodyType reqBody;
+        final String displayName;
+        try {
+            reqBody = ctx.bodyValidator(SaveEditRequestBodyType.class)
+                    .check(body -> body.displayName() != null, "Display name is missing.")
+                    .check(body -> body.isHardcore() || body.defaultGameMode() != null, "Game mode is missing.")
+                    .check(body -> body.isHardcore() || body.difficulty() != null, "Difficulty is missing.")
+                    .get();
+            displayName = Utils.base64ToString(reqBody.displayName());
+        } catch (ValidationException e) {
+            sendBodyValidationError(ctx, e);
+            return;
+        } catch (IllegalArgumentException e) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid display name.");
+            return;
+        }
+
+        OPanelGameMode gameMode = (
+            reqBody.isHardcore()
+            ? OPanelGameMode.SURVIVAL
+            : OPanelGameMode.fromString(reqBody.defaultGameMode())
+        );
+        OPanelDifficulty difficulty = (
+            reqBody.isHardcore()
+            ? OPanelDifficulty.HARD
+            : OPanelDifficulty.fromString(reqBody.difficulty())
+        );
+        if(gameMode == null || difficulty == null) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid game mode or difficulty.");
+            return;
+        }
 
         try {
             OPanelSave save = server.getSave(saveName);
@@ -233,17 +265,11 @@ public class SavesController extends BaseController {
                 return;
             }
 
-            save.setDisplayName(Utils.base64ToString(reqBody.displayName()));
+            save.setDisplayName(displayName);
             save.setHardcoreEnabled(reqBody.isHardcore());
-            if(reqBody.isHardcore()) {
-                save.setDefaultGameMode(OPanelGameMode.SURVIVAL);
-                save.setDifficulty(OPanelDifficulty.HARD);
-                save.setDifficultyLocked(true);
-            } else {
-                save.setDefaultGameMode(OPanelGameMode.fromString(reqBody.defaultGameMode()));
-                save.setDifficulty(OPanelDifficulty.fromString(reqBody.difficulty()));
-                save.setDifficultyLocked(reqBody.isDifficultyLocked());
-            }
+            save.setDefaultGameMode(gameMode);
+            save.setDifficulty(difficulty);
+            save.setDifficultyLocked(reqBody.isHardcore() || reqBody.isDifficultyLocked());
             sendResponse(ctx, HttpStatus.OK);
         } catch (IOException e) {
             e.printStackTrace();
@@ -296,7 +322,7 @@ public class SavesController extends BaseController {
             sendResponse(ctx, HttpStatus.NOT_FOUND, "Cannot find the specified save.");
             return;
         }
-        if(save.isRunning() || save.isCurrent()) {
+        if(save.isLoaded() || save.isSelected()) {
             sendResponse(ctx, HttpStatus.FORBIDDEN, "You cannot delete current save.");
             return;
         }

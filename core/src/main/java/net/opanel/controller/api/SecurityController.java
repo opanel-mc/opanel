@@ -2,6 +2,7 @@ package net.opanel.controller.api;
 
 import io.javalin.http.Handler;
 import io.javalin.http.HttpStatus;
+import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.config.OPanelConfiguration;
 import net.opanel.controller.BaseController;
@@ -19,17 +20,11 @@ public class SecurityController extends BaseController {
     public Handler updateAccessKey = ctx -> {
         RequestBodyType reqBody;
         try {
-            if(ctx.body().isBlank()) throw new IllegalArgumentException();
-            reqBody = ctx.bodyAsClass(RequestBodyType.class);
-        } catch(Exception e) {
-            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid request body.");
-            return;
-        }
-        if(
-            reqBody == null
-            || !AccessKeyHasher.isValidInputLength(reqBody.currentKey())
-            || !AccessKeyHasher.isValidNewKeyLength(reqBody.newKey())
-        ) {
+            reqBody = ctx.bodyValidator(RequestBodyType.class)
+                    .check(body -> AccessKeyHasher.isValidInputLength(body.currentKey()), "Invalid current key.")
+                    .check(body -> AccessKeyHasher.isValidNewKeyLength(body.newKey()), "Invalid new key.")
+                    .get();
+        } catch (ValidationException e) {
             sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid request body.");
             return;
         }
