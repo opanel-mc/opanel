@@ -1,142 +1,116 @@
 # OPanel
 
-OPanel是一个支持多个游戏版本的Minecraft服务端模组/插件，让服务器管理员通过插件启动的网页面板即可管理和操作服务器。
+OPanel 是 Minecraft 服务端管理面板。插件或模组随服务端运行，通过 HTTP 和 WebSocket 提供网页管理功能。Java 端支持 Fabric、Forge、NeoForge、Paper、Leaves 和 Folia，Pumpkin 端使用 Rust 实现，两端共用 `frontend/`。
 
-## 技术栈
+## 开始修改前
 
-- 后端：Javalin
-- 前端：Next.js、React、Typescript、Shadcn UI、Tailwind CSS
+每次编写或修改本仓库的代码前，必须使用内部技能 [$opanel-code-style](.agents/skills/opanel-code-style/SKILL.md)，按改动范围阅读并遵循其中的写法和审查约定。小改动、重构、脚本和测试也适用。
+
+- Java 端的业务逻辑、平台适配和扩展 API 参见 [Java 与平台适配](.agents/skills/opanel-code-style/references/java.md)。
+- 前端参见 [前端写法](.agents/skills/opanel-code-style/references/frontend.md) 和 [Oxlint 配置](frontend/.oxlintrc.json)。
+- 处理审查意见时参见 [审查意见取舍](.agents/skills/opanel-code-style/references/review.md)。
+- 审查跨版本适配时，先对照被复制的实现。仅改目录或包名不算新增行为，不要将原有问题误报为本次引入。本次改动或新版 API 实际影响的行为仍需正常审查。
+
+除非另有说明，路径和命令均以仓库根目录为基准。Windows PowerShell 下可用 `npm.cmd` 调用 npm。
 
 ## 项目结构
 
-由于OPanel需要支持多个服务端的不同游戏版本，而不同服务端平台、甚至同一服务端平台的不同版本对同一功能的实现各不相同，所以本项目采用了多模块的架构，将与游戏本体无关的业务逻辑全部封装到core模块中，然后为每一个特定服务端的特定版本分别创建一个独立的模块，在这些模块中具体实现core模块提供的接口(interface)，这样一来，业务逻辑只需使用接口来调用具体功能即可。
+### Java 服务端与扩展
 
-在这些模块中，有几个模块名称中没有标注游戏版本号，而是以`-helper`结尾，这些模块中存放的是特定服务端的通用代码，以供特定服务端不同游戏版本的模块调用，减少重复的冗余代码。
+Java 端使用 Gradle 多模块工程。`core` 通过接口调用游戏能力，平台公共模块复用同一平台的实现，版本模块处理具体 Minecraft API 差异。改动时先查同类接口、基类和相邻版本，沿用所在模块的代码风格。
 
-除`core`与`frontend`外，所有服务端实现模块按平台归档到根目录下对应的平台文件夹中（`fabric/`、`forge/`、`neoforge/`、`paper/`），其中Paper与Folia因共用`paper-helper`而同归于`paper/`。注意各模块在Gradle中仍使用扁平的项目名（如`:fabric-1.21`），平台文件夹仅是物理目录归档，模块间通过`project(":...")`互相引用时无需带平台前缀。
+| 位置 | 职责 |
+| --- | --- |
+| `api/src/main/java/cn/opanel/api/` | 供扩展开发者使用的 Java 接口、事件、值对象和异常 |
+| `core/src/main/java/net/opanel/` | 共享业务逻辑、Javalin Web 服务和扩展运行时，入口为 `OPanel.java` |
+| `core/src/main/resources/` | 共享后端资源，面板前端由各版本模块构建和打包 |
+| `example-extension/` | 示例扩展，包含 Java 入口、`extension.json` 和独立的网页资源 |
+| `fabric/` | 版本模块、`fabric-config`、`fabric-helper`（1.21.11 及以下）和 `fabric-helper-unmapped`（26.1 及以上） |
+| `forge/`、`neoforge/` | 各自的版本模块及 `forge-helper`、`neoforge-helper` |
+| `paper/` | Paper 和 Folia 的版本模块，共用 `paper-helper`。Leaves 使用 Paper 产物 |
 
-```
-OPanel
-├─ .github/                                # GitHub 工作流与仓库配置
-├─ core/                                   # 核心业务逻辑模块
-│  └─ src/main/
-│         ├─ java/
-│         │  └─ net/opanel/
-│         │     ├─ annotation/              # 自定义注解定义
-│         │     ├─ common/                  # 核心领域模型与通用常量/接口
-│         │     │  └─ features/             # 面板功能特性声明与开关能力
-│         │     ├─ config/                  # 配置对象与配置管理
-│         │     ├─ controller/              # HTTP 控制器基类与请求处理流程
-│         │     │  ├─ api/                  # 面板内部管理 API
-│         │     │  └─ openapi/              # 对外开放 API
-│         │     ├─ endpoint/                # WebSocket 通信端点与消息协议
-│         │     ├─ event/                   # 对接游戏内事件的事件系统与事件类型
-│         │     ├─ logger/                  # 日志能力抽象
-│         │     ├─ storage/                 # 存储抽象与存储键/文件定义
-│         │     ├─ task/                    # 定时任务与调度管理
-│         │     ├─ map/                     # 网页地图预渲染
-│         │     ├─ terminal/                # 控制台日志监听与终端能力
-│         │     ├─ time/                    # 运行时间/TPS 等时间状态模型
-│         │     ├─ utils/                   # 通用工具类
-│         │     └─ web/                     # Web 服务与 JWT 鉴权
-│         └─ resources/                     # 后端共享资源；前端由各版本模块构建并打包
-│
-├─ frontend/                               # 网页面板前端工程（Next.js+Typescript）
-│  ├─ app/                                 # 页面路由与页面级组件
-│  ├─ assets/                              # 字体/图片/Minecraft 静态素材
-│  ├─ components/                          # 可复用组件与 UI 组件
-│  ├─ contexts/                            # React Context 全局状态上下文
-│  ├─ hooks/                               # 自定义 Hooks（鉴权、WS、交互等）
-│  ├─ lang/                                # 国际化语言包与 i18n 配置
-│  ├─ lib/                                 # 前端基础库与业务工具
-│  │  ├─ formatting-codes/                 # Minecraft 文本格式化代码处理
-│  │  ├─ gamerules/                        # Minecraft 游戏规则相关内容
-│  │  ├─ nbt/                              # NBT 数据解析与处理
-│  │  ├─ server-config/                    # Minecraft server.properties相关内容
-│  │  ├─ ws/                               # WebSocket 协议与连接封装
-│  │  ├─ map/                              # 网页地图渲染 Worker
-│  │  ├─ api.ts                            # 后端 API 调用封装
-│  │  ├─ emitter.ts                        # 全局单例的 EventEmitter（有且仅有一个`refresh-data`事件，用于简便地触发数据刷新，重新从服务端获取数据）
-│  │  ├─ fonts.ts                          # 加载字体文件
-│  │  ├─ global.ts                         # 版本与版权信息
-│  │  ├─ i18n.ts                           # 加载和读取国际化语言包
-│  │  ├─ settings.ts                       # 设置选项的加载与读取封装
-│  │  ├─ texture.ts                        # 加载和读取 Minecraft 纹理贴图（用于背包管理功能显示物品贴图）
-│  │  ├─ time.ts                           # 时间相关工具
-│  │  ├─ types.ts                          # 类型定义
-│  │  └─ utils.ts                          # 工具函数集合
-│  ├─ wasm-lib/                            # Rust Wasm库（方块纹理数据解析、地图颜色对照表生成、网页地图着色）
-│  ├─ public/                              # 公共静态资源目录
-│  ├─ scripts/                             # 构建/预处理脚本
-│  └─ style/                               # 全局样式与主题样式
-│
-├─ fabric/                                 # Fabric 平台模块
-│  ├─ fabric-helper/                       # Fabric 公共实现（1.21.11及以下）
-│  ├─ fabric-helper-unmapped/              # Fabric 公共实现（26.1及以上）
-│  └─ fabric-<mc_version>/                 # Fabric 版本实现
-├─ forge/                                  # Forge 平台模块
-│  ├─ forge-helper/                        # Forge 公共实现
-│  └─ forge-<mc_version>/                  # Forge 版本实现
-├─ neoforge/                               # NeoForge 平台模块
-│  ├─ neoforge-helper/                     # NeoForge 公共实现
-│  └─ neoforge-<mc_version>/               # NeoForge 版本实现
-├─ paper/                                  # Paper 系（Paper/Leaves/Folia）平台模块
-│  ├─ paper-helper/                        # Paper/Leaves/Folia 公共实现
-│  ├─ paper-<mc_version>/                  # Paper 版本实现
-│  └─ folia-<mc_version>/                  # Folia 版本实现
-└─ ...
-```
+`core/src/main/java/net/opanel/` 下常用的入口如下。
 
-构建流程与环境变量约定见 `/BUILDING.md`。各版本模块通过 `gradle.properties` 中的
-`frontend_env_` 属性声明前端配置，构建时去掉前缀并转为大写环境变量。前端生成产物位于
-各模块的 `build/frontend`，不得提交；Pumpkin 独立使用 `frontend/dist`。
+- `common/` 定义 `OPanelServer`、`OPanelPlayer` 等接口与领域模型。`common/features/` 定义各平台可选的功能接口。
+- `web/WebServer.java` 注册路由和 WebSocket 端点。`controller/api/` 处理面板管理接口，`controller/openapi/` 处理对外开放接口。`endpoint/` 定义 WebSocket 协议，`event/` 对接游戏事件。
+- `extension/` 管理扩展加载、生命周期和事件分发。`extension/api/` 实现 `api` 模块公开的 Java 接口。
+- `config/` 管理配置，`storage/` 定义存储键和文件读写，`task/` 管理定时任务与命令执行。
+- `map/` 负责地图预渲染，`monitor/` 负责监控采样和历史数据，`terminal/` 负责终端和日志监听，`time/` 维护运行时间与 TPS。
+- `logger/` 定义日志接口，`annotation/` 和 `exception/` 存放自定义注解和异常。编写通用工具方法前先查 `utils/`。
 
-## 项目规范
+扩展开发可参考 [opanel-extension-dev](.agents/skills/opanel-extension-dev/SKILL.md)。对比同一平台的两个版本时可使用 [compare-version-modules](.agents/skills/compare-version-modules/SKILL.md)。
 
-### 代码规范
+### Pumpkin
 
-- 对于前端部分，请查看`/frontend/.oxlintrc.json`
-- 对于后端与游戏具体实现部分，与前后代码风格一致即可
+[根目录 Cargo.toml](Cargo.toml) 定义 Rust 原生插件和工作区。Web 服务使用 Axum 和 Tokio。以下路径相对 `pumpkin/`。
 
-### i18n 国际化文案
+- `lib.rs` 是插件入口，`opanel.rs` 和 `managers.rs` 管理初始化与生命周期。
+- `web/` 下的 `server.rs` 启动服务，`controller/` 和 `endpoint/` 分别处理 HTTP 和 WebSocket，`middleware.rs` 和 `auth.rs` 负责请求与鉴权逻辑。
+- `player/`、`event/` 和 `scheduled_tasks/` 分别处理玩家、游戏事件和定时任务。`save.rs` 管理游戏存档，`storage.rs` 管理面板数据。
+- `assets/` 是独立的资源 crate，负责构建和嵌入面板前端。
 
-#### 命名规则
+### 网页面板
 
-详见 `/frontend/lang/README.md`
+`frontend/` 使用 React、TypeScript、shadcn/ui 和 Tailwind CSS。页面沿用 Next.js App Router 约定，实际通过 [Vite 和 vinext](frontend/vite.config.ts) 开发与静态导出。
 
-#### 分类和顺序
+| `frontend/` 下的位置 | 职责 |
+| --- | --- |
+| `app/`、`app/panel/` | 路由、布局、面板页面和页面专用组件 |
+| `components/`、`components/ui/`、`contexts/`、`hooks/` | 通用组件、UI 基础组件、React Context 和自定义 Hook |
+| `lib/api.ts`、`lib/types.ts`、`lib/ws/` | HTTP 请求、共享类型和 WebSocket 客户端 |
+| `lib/emitter.ts` | 共享 EventEmitter。`refresh-data` 触发数据刷新，`loading-done` 通知页面加载完成 |
+| `lib/global.ts`、`lib/server-type.ts`、`lib/settings.ts` | 构建版本与目标平台、平台判断、浏览器设置。需要区分实际运行的服务端时查看 `contexts/api-context.ts` 的 `VersionContext` |
+| `lang/`、`lib/i18n.ts` | 面板语言包、Minecraft 翻译合并和文案读取 |
+| `lib/formatting-codes/`、`lib/ansi-to-html/` | Minecraft 文本格式代码和终端 ANSI 转义序列处理 |
+| `lib/monaco/`、`lib/task-command-syntax.ts` | 编辑器主题、日志高亮和定时任务命令语法 |
+| `lib/bulletin/`、`lib/update.ts` | 公告读取与校验、版本更新检查 |
+| `lib/gamerules/`、`lib/server-config/`、`lib/nbt/`、`lib/snbt/`、`lib/texture.ts` | 游戏规则、`server.properties`、物品数据解析与纹理加载 |
+| `lib/map/`、`wasm-lib/` | 地图 Worker、消息协议和瓦片请求。`wasm-lib/` 是独立于 Pumpkin 工作区的 Rust 工程，负责颜色表生成、解码与着色 |
+| `assets/`、`public/`、`style/` | 字体、图片、Minecraft 素材、公共静态文件和全局样式 |
+| `scripts/`、`vite-plugins/` | 资源准备、构建和按目标选择纹理版本 |
+| `test/`、`vitest.config.ts` | 测试初始化、共享辅助工具及 Node 和 jsdom 测试分组 |
 
-同一分类内的键应按逻辑顺序排列（参考已有的文案排序），保持各语言文件结构一致。不同分类的i18n文案中间应用一个空行隔开。
+## 构建与开发
 
-### 其他
+完整流程见 [BUILDING.md](BUILDING.md)。根目录的 `package.json` 管理 Husky 和 commitlint，前端的依赖和命令在 [frontend/package.json](frontend/package.json)，Node.js 版本范围以其中的 `engines.node` 为准。
 
-- 编写对话框dialog时，必须单独新建xxx-dialog.tsx文件
-- 使用DataTable组件，编写columns定义时，必须单独新建columns.tsx文件
+- 首次构建前或前端依赖变化后运行 `npm --prefix frontend ci`。Gradle 和 Cargo 都不会自动安装 npm 依赖。本地编译地图 Wasm 还需要 Rust 和 Cargo。
+- 本地开发用 `npm --prefix frontend run dev`，前端默认监听 `3001`，开发环境中的 HTTP 和 WebSocket 客户端连接 `localhost:3000`。开发目标默认是 `paper`，环境变量示例见 [frontend/.env.example](frontend/.env.example)。
+- [platform-modules.json](platform-modules.json) 登记 Java 版本模块及其依赖的公共模块，供 Gradle 和 CI 使用。目录按平台分组，Gradle 项目名保持扁平，例如 `fabric/fabric-1.21/` 对应 `:fabric-1.21`。新增版本或调整公共模块依赖时同步更新注册表和模块配置。若只改注册表，[CI 变更检测](.github/scripts/detect-builds.mjs) 会报错。
+- [settings.gradle](settings.gradle) 根据 `-PbuildTarget=<模块名>` 限定参与配置的版本及其依赖，具体构建任务由 Gradle 任务路径指定。`-PapiOnly=true` 只加载 `api`。
+- Java 版本模块在各自的 `gradle.properties` 中声明以 `frontend_env_` 开头的属性。[frontend.gradle](frontend.gradle) 去掉前缀并将变量名转为大写，例如 `frontend_env_vite_opanel_target` 对应 `VITE_OPANEL_TARGET`。前端产物写入该模块的 `build/frontend/`，其中的 `client/` 打包到 JAR 的 `opanel-web/` 下。
+- Pumpkin 在 [pumpkin/frontend.properties](pumpkin/frontend.properties) 中直接声明 `VITE_OPANEL_TARGET`、`TEXTURE_VERSIONS` 等变量。[资源构建脚本](pumpkin/assets/build.rs) 将前端输出到 Cargo 的 `<OUT_DIR>/frontend/` 并嵌入插件。编译资源 crate 的 `cargo check` 和 `cargo test` 也可能触发前端构建。
+- 两端静态导出都经过 `frontend/dist/`。Gradle 已串行调度各模块的前端构建。避免在同一工作区同时启动多个会构建前端的进程。不要提交生成的 Minecraft 素材、`frontend/wasm-lib/pkg/`、前端构建产物和 `vinext-rsc-compatibility-id`。
 
-## 前端单元测试
+## 前端约定
 
-前端为单元测试提供了一些定制工具，参见`/frontend/test/test-helper.tsx`，在有需要的时候可以直接使用，而不是编写重复的冗余代码。
+- 编写对话框时必须单独创建 `xxx-dialog.tsx`。使用 `DataTable` 时必须将列定义放在单独的 `columns.tsx` 中。
+- 国际化文案按 [frontend/lang/README.md](frontend/lang/README.md) 命名。同一分类内按逻辑顺序排列，分类之间空一行。同步更新各语言文件，保持键、顺序和占位符一致。
 
-如果测试中包含对React组件的测试，那么需要在一开始就声明：
+### 单元测试
+
+- [Vitest 配置](frontend/vitest.config.ts) 中的 `nodeTests` 指定在 Node 环境运行的测试，其余测试默认使用 jsdom。页面测试通常与页面或组件同目录，`lib`、`components`、`hooks` 的测试分别放在各自的 `tests/` 下。
+- 优先复用 `frontend/test/` 下的工具，包括 [test-helper.tsx](frontend/test/test-helper.tsx)、`contexts-helper.ts`、`inventory-helper.ts` 和 `terminal-helper.ts`。
+- 包含 React 组件测试时，在文件开头的导入之后声明以下清理逻辑。
+
 ```ts
 afterEach(() => cleanup());
 ```
 
-由于文件加载顺序的问题，i18n方面的mock（见`/frontend/test/setup.ts`中对`@/lib/i18n`的mock）并不是100%生效。一般情况下，测试中还是直接使用`[i18n_id]`（mock过）的写法，如果因为组件在i18n被mock前被加载导致mock不生效，以致测试不通过，再改成正则表达式同时匹配`[i18n_id]`和实际中文文本的写法。可参考：`/frontend/app/panel/players/inventory/item-dialog.test.tsx`。
+[setup.tsx](frontend/test/setup.tsx) 会 mock `@/lib/i18n`。断言优先使用 `[i18n_id]`，有插值时按 mock 的格式包含参数。只有当组件在 mock 生效前被加载、导致断言失败时，再用正则同时匹配 mock 文案和实际中文文案，参考 [item-dialog.test.tsx](frontend/app/panel/players/inventory/item-dialog.test.tsx)。
 
-## 注意事项
+## Pumpkin 实现约定
 
-### Pumpkin
+- 优先参照 Java 端的功能、行为和处理流程，允许两端有实现差异。需要向用户确认时，先对照 Java 实现并说明差异。
+- 发现 Java 实现存在缺陷、隐患或明显不合理的行为时，暂停相关改动并向用户确认，避免把问题带到 Rust 端。
+- 只引入当前功能需要的抽象和保护措施。文件读写默认参照 Java 直接读写，除非用户明确要求或对应 Java 实现已采用原子写入、并发锁等机制。
+- 编写工具函数前先查 `pumpkin/utils/`，已有实现直接复用。可能跨业务复用的新函数也放在该目录，只有当前业务专用的函数才留在业务文件中。
+- 测试应验证实际行为、边界条件或防止回归。
 
-- Pumpkin Rust 端的实现无需与 Java 端做到 100% 完全一致，但整体功能、行为和处理流程仍应优先参照 Java 实现。
-- 遇到需要向用户确认的问题时，应先查阅并对照 Java 实现，明确两端的行为差异后再提问。
-- 如果发现 Java 实现存在缺陷、隐患或明显不合理的行为，应先暂停并向用户确认，不要直接将缺陷照搬到 Rust 端。
-- 避免过度工程化，只实现当前功能真正需要的抽象、保护措施和复杂度。
-- 在具体业务代码中编写工具函数前，应先检查 `/pumpkin/utils/` 中是否已有可直接复用的实现；如果有，应直接复用。如果没有，应先判断该函数是否可能被其他代码使用；可能复用的工具函数应放入 `/pumpkin/utils/` 中，只有确认其仅服务于当前业务时，才可以放在对应的业务代码文件中。
-- 只编写能够验证实际行为、边界条件或防止回归的有效测试，不编写没有实际价值的测试。
-- 大部分场景下的文件读写无需实现原子化、并发锁或额外的竞态保护；默认参照 Java 实现采用直接读写，除非用户明确要求或对应 Java 实现本身采用了这些机制。
+## 验证与提交
 
-### 其他
-
-- 改完前端代码后，跑Oxlint和TS类型检查即可，**不需要全量构建**。
-- 改完Java代码后**不需要执行Gradle构建**。
+- 全新检出或缺少 Minecraft 翻译文件、Wasm 产物时，安装前端依赖后先运行 `npm --prefix frontend run prelaunch`，再做类型检查或运行依赖这些资源的测试。
+- 改完前端代码后运行 `npm --prefix frontend run lint` 和 `npm --prefix frontend run typecheck` 即可，**无需全量构建**。
+- 单独运行前端测试时，文件路径相对 `frontend/`，例如 `npm --prefix frontend run test -- app/panel/players/inventory/item-dialog.test.tsx`。
+- 改完 Java 代码后**无需执行 Gradle 构建**。
+- 编写提交信息时遵循 [commitlint.config.mjs](commitlint.config.mjs)。标题和正文用英文，格式如 `fix(map): report tile loading errors`，可选的 scope 使用小写。
