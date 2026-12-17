@@ -17,14 +17,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -48,9 +46,7 @@ public class MapRenderManager {
     });
     private final Map<String, List<OPanelWorldRegion>> saveRegionMap = new HashMap<>();
 
-    private final Map<String, Set<Long>> availableTilesIndex = new ConcurrentHashMap<>();
     private final Map<String, Map<Long, byte[]>> tileBytesCache = new ConcurrentHashMap<>();
-    private final Map<String, AtomicLong> indexVersion = new ConcurrentHashMap<>();
 
     private Consumer<OPanelChunkDirtyEvent> chunkDirtyListener;
     private final DirtyChunkTracker dirtyChunkTracker = new DirtyChunkTracker();
@@ -177,13 +173,7 @@ public class MapRenderManager {
             byte[] data = Files.readAllBytes(bundlePath);
             Map<Long, byte[]> parsed = TileCompressor.parseBundle(data);
 
-            Map<Long, byte[]> bytesMap = new ConcurrentHashMap<>(parsed);
-            Set<Long> coords = ConcurrentHashMap.newKeySet();
-            coords.addAll(parsed.keySet());
-
-            tileBytesCache.put(saveName, bytesMap);
-            availableTilesIndex.put(saveName, coords);
-            indexVersion.computeIfAbsent(saveName, k -> new AtomicLong(0L)).incrementAndGet();
+            tileBytesCache.put(saveName, new ConcurrentHashMap<>(parsed));
 
             long elapsed = System.currentTimeMillis() - start;
             plugin.logger.info("Loaded "+ parsed.size() +" tiles for save '"+ saveName +"' in "+ elapsed +"ms");
@@ -235,38 +225,17 @@ public class MapRenderManager {
     }
 
     public void submitRenderedTile(String saveName, int x, int z, byte[] bytes) {
-        long packed = packCoord(x, z);
-        availableTilesIndex
-            .computeIfAbsent(saveName, k -> ConcurrentHashMap.newKeySet())
-            .add(packed);
         tileBytesCache
             .computeIfAbsent(saveName, k -> new ConcurrentHashMap<>())
-            .put(packed, bytes);
-        indexVersion
-            .computeIfAbsent(saveName, k -> new AtomicLong(0L))
-            .incrementAndGet();
-    }
-
-    public Set<Long> getAvailableTileCoords(String saveName) {
-        Set<Long> set = availableTilesIndex.get(saveName);
-        if(set == null) return Collections.emptySet();
-        return new HashSet<>(set); // snapshot to avoid concurrent modification during iteration
-    }
-
-    public long getIndexVersion(String saveName) {
-        AtomicLong v = indexVersion.get(saveName);
-        return v == null ? 0L : v.get();
+            .put(packCoord(x, z), bytes);
     }
 
     public boolean hasSave(String saveName) {
-        return availableTilesIndex.containsKey(saveName);
+        return tileBytesCache.containsKey(saveName);
     }
 
     /**
      * Returns cached tile bytes for the given coord, or null if not yet rendered/loaded.
-     * During startup, the per-save bundle is loaded asynchronously — callers may see a
-     * transient null until the load completes; the frontend re-polls as
-     * {@link #getIndexVersion(String)} advances.
      */
     public byte[] loadTileBytes(String saveName, int x, int z) {
         Map<Long, byte[]> bytesMap = tileBytesCache.get(saveName);
@@ -291,7 +260,6 @@ public class MapRenderManager {
 
         saveRegionMap.clear();
         tileBytesCache.clear();
-        indexVersion.clear();
         if(chunkDirtyListener != null) {
             EventManager.get().off(EventType.CHUNK_DIRTY, chunkDirtyListener);
         }

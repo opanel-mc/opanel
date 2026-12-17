@@ -16,7 +16,7 @@ import {
   init_panic_hook,
   render_tile_bundle_rgba,
 } from "@/wasm-lib/pkg/wasm_lib.js";
-import { fetchAvailableTiles, fetchTiles } from "./tile-fetch";
+import { fetchTiles } from "./tile-fetch";
 import { mapProjection, TILE_BLOCKS } from "./projection";
 
 const MACRO_BLOCKS_PER_TILE = 16;
@@ -34,14 +34,10 @@ class TileWorker {
   private ctx: OffscreenCanvasRenderingContext2D | null = null;
   private saveName = "";
   private currentViewport: Viewport | null = null;
-  private indexRequestId = 0;
   // Bumped when the tile cache is invalidated; stale downloads must not repopulate it
   private cacheGeneration = 0;
   // Flushed tile coordinates waiting for an in-flight download to release them
   private readonly pendingTilesToReload = new Map<string, [number, number]>();
-  // Whether the latest index request is still in flight; reloads completed meanwhile
-  // may be re-queued in case the refresh applies a snapshot that omits them and clears the cache
-  private latestIndexLoading = false;
   private settings!: RenderSettings;
 
   private readonly loadedTiles = new Set<string>();
@@ -53,7 +49,7 @@ class TileWorker {
   private fpsReportTimer: NodeJS.Timeout | null = null;
 
   constructor() {
-    self.onmessage = async ({ data }: MessageEvent<MainToWorker>) => {
+    self.onmessage = ({ data }: MessageEvent<MainToWorker>) => {
       switch(data.type) {
         case "init":
           return this.handleInit(data);
@@ -80,7 +76,7 @@ class TileWorker {
     );
   }
 
-  private async handleInit(msg: InitMessage) {
+  private handleInit(msg: InitMessage) {
     this.canvas = msg.canvas;
     this.ctx = this.canvas.getContext("2d");
     this.saveName = msg.saveName;
@@ -89,8 +85,6 @@ class TileWorker {
     initSync({ module: new Uint8Array(msg.wasmModule) });
     init_panic_hook();
 
-    await this.reloadAvailableTiles();
-    this.reloadPendingTiles();
     self.postMessage({ type: "ready" } satisfies WorkerToMain);
   }
 
@@ -127,21 +121,15 @@ class TileWorker {
     this.loadTilesInBounds(viewport);
   }
 
-  private async handleRefresh({ viewport }: RefreshMessage) {
-    this.currentViewport = viewport;
-
-    if(!await this.reloadAvailableTiles(true)) {
-      this.reloadPendingTiles();
-      return;
-    }
-
+  private handleRefresh({ viewport }: RefreshMessage) {
     this.cacheGeneration++;
     this.loadedTiles.clear();
     this.macroCanvases.clear();
     this.inflight.clear();
 
-    this.render(this.currentViewport);
-    this.loadTilesInBounds(this.currentViewport);
+    this.currentViewport = viewport;
+    this.render(viewport);
+    this.loadTilesInBounds(viewport);
     this.reloadPendingTiles();
   }
 
@@ -155,33 +143,7 @@ class TileWorker {
     this.forceLoadTiles(chunksToReload);
   }
 
-  /**
-   * Returns true when the latest index response was applied. Older responses
-   * are ignored so an overlapping refresh cannot overwrite a newer index.
-   */
-  private async reloadAvailableTiles(revalidate = false): Promise<boolean> {
-    const requestId = ++this.indexRequestId;
-    this.latestIndexLoading = true;
-    try {
-      const tiles = await fetchAvailableTiles(this.saveName, revalidate);
-      if(requestId !== this.indexRequestId) return false;
-
-      if(tiles === null) {
-        self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
-        return false;
-      }
-
-      return true;
-    } finally {
-      if(requestId === this.indexRequestId) {
-        this.latestIndexLoading = false;
-      }
-    }
-  }
-
-  /** Decide what to fetch, dedupe inflight, kick off the bundle request. */
-  private async loadTilesInBounds(viewport: Viewport) {
-    const generation = this.cacheGeneration;
+  private loadTilesInBounds(viewport: Viewport) {
     const { xMin, xMax, zMin, zMax } = viewport.tileBounds;
 
     const pendingKeys: string[] = [];
@@ -189,45 +151,16 @@ class TileWorker {
     for(let z = zMin; z <= zMax; z++) {
       for(let x = xMin; x <= xMax; x++) {
         const key = getTileKey(this.saveName, x, z);
-        // Tiles can finish rendering after the index snapshot. The endpoint skips
-        // coordinates that are still unavailable.
         if(this.loadedTiles.has(key) || this.inflight.has(key)) continue;
 
         pendingKeys.push(key);
         pendingCoords.push([x, z]);
       }
     }
-    if(pendingKeys.length === 0) {
-      this.reloadPendingTiles();
-      return;
-    }
-
-    // Dedupe per tile via `inflight` only, so a settings change can request tiles a pending bundle does not cover
-    for(const key of pendingKeys) {
-      this.inflight.add(key);
-    }
-
-    try {
-      // Only request the missing coordinates; re-fetching the whole viewport re-downloads and re-shades cached tiles
-      const bytes = await fetchTiles(this.saveName, pendingCoords);
-      if(!bytes) return;
-      if(generation !== this.cacheGeneration) return;
-
-      await this.cacheTileBundle(bytes, true, generation);
-    } catch {
-      //
-    } finally {
-      if(generation === this.cacheGeneration) {
-        for(const key of pendingKeys) {
-          this.inflight.delete(key);
-        }
-      }
-      this.reloadPendingTiles();
-    }
+    this.requestTiles(pendingKeys, pendingCoords, true);
   }
 
-  private async forceLoadTiles(tileCoords: [number, number][]) {
-    const generation = this.cacheGeneration;
+  private forceLoadTiles(tileCoords: [number, number][]) {
     const pendingKeys: string[] = [];
     const coords: [number, number][] = [];
     for(const [x, z] of tileCoords) {
@@ -240,36 +173,35 @@ class TileWorker {
       pendingKeys.push(key);
       coords.push([x, z]);
     }
+    this.requestTiles(pendingKeys, coords, false);
+  }
+
+  private async requestTiles(pendingKeys: string[], coords: [number, number][], useCache: boolean) {
     if(pendingKeys.length === 0) return;
 
+    const generation = this.cacheGeneration;
     for(const key of pendingKeys) {
       this.inflight.add(key);
     }
 
     try {
       const bytes = await fetchTiles(this.saveName, coords);
-      if(bytes && generation === this.cacheGeneration) {
-        await this.cacheTileBundle(bytes, false, generation);
+      if(generation !== this.cacheGeneration) return;
+      if(bytes === null) {
+        self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
+        return;
       }
-      if(generation !== this.cacheGeneration) {
-        // The refreshed index may predate this flushed chunk, and the flush event
-        // can precede the server-side render; retry by coordinate as a best effort
-        this.forceLoadTiles(tileCoords);
-      }
-      if(generation === this.cacheGeneration && this.latestIndexLoading) {
-        // The pending index snapshot may omit this chunk and the refresh will clear
-        // the cache, so keep the coordinates queued for a reload afterwards
-        for(let i = 0; i < pendingKeys.length; i++) {
-          this.pendingTilesToReload.set(pendingKeys[i], coords[i]);
-        }
-      }
+      await this.cacheTileBundle(bytes, useCache, generation);
     } catch {
-      //
+      // A later viewport request can retry failed downloads.
     } finally {
       if(generation === this.cacheGeneration) {
         for(const key of pendingKeys) {
           this.inflight.delete(key);
         }
+      } else if(!useCache) {
+        // A flush can precede the server-side render. Retry if a refresh interrupted it.
+        this.forceLoadTiles(coords);
       }
       this.reloadPendingTiles();
     }
@@ -278,7 +210,6 @@ class TileWorker {
   /** Retry flushed coordinates once the downloads blocking them have finished. */
   private reloadPendingTiles() {
     if(this.pendingTilesToReload.size === 0) return;
-    if(this.latestIndexLoading) return;
 
     const coords: [number, number][] = [];
     for(const [key, coord] of this.pendingTilesToReload) {
