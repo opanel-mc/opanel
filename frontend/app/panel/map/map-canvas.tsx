@@ -307,20 +307,24 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
         const z = originY + position.z * zoom;
         if(!width || !height || x < 0 || x > width || z < 0 || z > height) return null;
 
+        const hideName = zoom < DEFAULT_ZOOM;
         return (
           <div
             key={uuid}
-            tabIndex={zoom < DEFAULT_ZOOM ? 0 : undefined}
-            className="group pointer-events-auto absolute flex -translate-x-1/2 -translate-y-full flex-col items-center gap-0.5 hover:z-10 focus:z-10"
+            tabIndex={hideName ? 0 : undefined}
+            className={cn(
+              "group/player-marker absolute flex -translate-x-1/2 -translate-y-full flex-col items-center gap-0.5 hover:z-10 focus:z-10",
+              hideName && "pointer-events-none"
+            )}
             style={{ left: `${x / width * 100}%`, top: `${z / height * 100}%` }}>
             <span className={cn(
               "pointer-events-none rounded-xs bg-black/60 pl-1 pr-0.5 pt-0.5 text-xs text-white shadow-sm",
               minecraftAE.className,
-              zoom < DEFAULT_ZOOM && "invisible group-hover:visible group-focus:visible"
+              hideName && "invisible group-hover/player-marker:visible group-focus/player-marker:visible"
             )}>
               {name}
             </span>
-            <PlayerAvatar name={name} className="pointer-events-none size-6 shadow-md"/>
+            <PlayerAvatar name={name} className={cn("size-6 shadow-md", hideName ? "pointer-events-auto" : "pointer-events-none")}/>
           </div>
         );
       })}
