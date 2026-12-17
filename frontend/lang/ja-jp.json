@@ -598,6 +598,8 @@
   "tasks.edit.success": "スケジュールされたタスクが保存されました",
   "tasks.edit.error": "スケジュールされたタスクを保存できません",
   "tasks.delete": "タスクを削除",
+  "tasks.delete.alert.title": "定期タスク「{0}」を削除しますか？",
+  "tasks.delete.alert.description": "削除したタスクは復元できません。",
   "tasks.delete.error": "スケジュールされたタスクを削除できません",
   "tasks.toggle.enable.error": "スケジュールされたタスクを有効にできません",
   "tasks.toggle.disable.error": "スケジュールされたタスクを無効にできません",
@@ -644,6 +646,7 @@
   "tasks.form.commands.description1": "改行で区切り、順番に実行する。",
   "tasks.form.commands.description2": "定期タスクのコマンド構文ガイド",
   "tasks.form.commands.empty2": "少なくとも1つの命令が必要です",
+  "tasks.form.save-hint": "{0} でタスクを保存",
 
   "mcp.description": "少なくとも1本の指でMCPサーバーを設定する必要があり、大規模モデルでOPanelを操作できるようにする",
   "mcp.fetch-enabled.error": "MCPの状態の取得に失敗しました",

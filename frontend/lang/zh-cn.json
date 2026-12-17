@@ -598,6 +598,8 @@
   "tasks.edit.success": "已保存定时任务",
   "tasks.edit.error": "无法保存定时任务",
   "tasks.delete": "删除任务",
+  "tasks.delete.alert.title": "确定要删除定时任务 \"{0}\" 吗？",
+  "tasks.delete.alert.description": "删除后无法恢复此任务。",
   "tasks.delete.error": "无法删除定时任务",
   "tasks.toggle.enable.error": "无法启用定时任务",
   "tasks.toggle.disable.error": "无法禁用定时任务",
@@ -644,6 +646,7 @@
   "tasks.form.commands.description1": "以换行分隔，按顺序依次执行。",
   "tasks.form.commands.description2": "定时任务命令语法指南",
   "tasks.form.commands.empty2": "至少需要一条指令",
+  "tasks.form.save-hint": "{0} 以保存任务",
 
   "mcp.description": "配置MCP服务器，以实现大模型对OPanel的操作",
   "mcp.fetch-enabled.error": "获取MCP状态失败",

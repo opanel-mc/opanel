@@ -598,6 +598,8 @@
   "tasks.edit.success": "예약된 작업이 저장되었습니다",
   "tasks.edit.error": "예약된 작업을 저장하지 못했습니다",
   "tasks.delete": "작업 삭제",
+  "tasks.delete.alert.title": "예약된 작업 \"{0}\"을(를) 삭제하시겠습니까?",
+  "tasks.delete.alert.description": "삭제한 작업은 복구할 수 없습니다.",
   "tasks.delete.error": "예약된 작업을 삭제하지 못했습니다",
   "tasks.toggle.enable.error": "예약된 작업을 활성화하지 못했습니다",
   "tasks.toggle.disable.error": "예약된 작업을 비활성화하지 못했습니다",
@@ -644,6 +646,7 @@
   "tasks.form.commands.description1": "줄바꿈으로 구분되며, 위에서부터 순서대로 실행됩니다.",
   "tasks.form.commands.description2": "예약 작업 명령어 구문 가이드",
   "tasks.form.commands.empty2": "최소 하나 이상의 명령어가 필요합니다",
+  "tasks.form.save-hint": "{0}를 눌러 작업 저장",
 
   "mcp.description": "대형 언어 모델(LLM)이 OPanel을 제어할 수 있도록 MCP 서버를 구성합니다",
   "mcp.fetch-enabled.error": "MCP 상태를 가져오지 못했습니다",

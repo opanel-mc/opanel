@@ -598,6 +598,8 @@
   "tasks.edit.success": "Geplante Aufgabe gespeichert",
   "tasks.edit.error": "Geplante Aufgabe konnte nicht gespeichert werden",
   "tasks.delete": "Aufgabe löschen",
+  "tasks.delete.alert.title": "Möchten Sie die geplante Aufgabe „{0}“ löschen?",
+  "tasks.delete.alert.description": "Die gelöschte Aufgabe kann nicht wiederhergestellt werden.",
   "tasks.delete.error": "Geplante Aufgabe konnte nicht gelöscht werden",
   "tasks.toggle.enable.error": "Geplante Aufgabe konnte nicht aktiviert werden",
   "tasks.toggle.disable.error": "Geplante Aufgabe konnte nicht deaktiviert werden",
@@ -644,6 +646,7 @@
   "tasks.form.commands.description1": "Durch Zeilenumbrüche getrennt, werden nacheinander ausgeführt.",
   "tasks.form.commands.description2": "Syntaxleitfaden für Befehle geplanter Aufgaben",
   "tasks.form.commands.empty2": "Mindestens ein Befehl ist erforderlich",
+  "tasks.form.save-hint": "{0} zum Speichern der Aufgabe",
 
   "mcp.description": "Konfigurieren Sie den MCP-Server, um großen Sprachmodellen (LLMs) die Steuerung von OPanel zu ermöglichen",
   "mcp.fetch-enabled.error": "MCP-Status konnte nicht abgerufen werden",
