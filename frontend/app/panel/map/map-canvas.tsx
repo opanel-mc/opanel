@@ -1,6 +1,6 @@
 "use client";
 
-import type { MainToWorker, RenderSettings, WorkerToMain } from "@/lib/map/tile-worker-protocol";
+import type { MainToWorker, MapErrorMessage, RenderSettings, WorkerToMain } from "@/lib/map/tile-worker-protocol";
 import type { PlayerMoveData } from "@/lib/ws/players";
 import {
   forwardRef,
@@ -42,6 +42,7 @@ interface MapCanvasProps {
   onResize?: (width: number, height: number) => void
   onLoad?: () => void
   onMapUnavailable?: () => void
+  onMapError?: (error: MapErrorMessage) => void
 }
 
 const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas({
@@ -54,7 +55,8 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
   onZoomChange,
   onResize,
   onLoad,
-  onMapUnavailable
+  onMapUnavailable,
+  onMapError
 }, ref) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -67,6 +69,7 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
   const onResizeRef = useLatestRef(onResize);
   const onLoadRef = useLatestRef(onLoad);
   const onMapUnavailableRef = useLatestRef(onMapUnavailable);
+  const onMapErrorRef = useLatestRef(onMapError);
   const saveRef = useLatestRef(save);
   const client = useWebSocket(MapClient);
   const showPlayers = players !== undefined;
@@ -197,6 +200,9 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
         case "mapUnavailable":
           onMapUnavailableRef.current?.();
           return;
+        case "mapError":
+          onMapErrorRef.current?.(e.data);
+          return;
       }
     };
 
@@ -211,7 +217,7 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
     if(settingsRef.current?.debugMode) {
       worker.postMessage({ type: "setFpsReporting", enabled: true } satisfies MainToWorker);
     }
-  }, [save, onFpsChangeRef, onTilesLoadedChangeRef, onLoadRef, onMapUnavailableRef, postRequestTiles]);
+  }, [save, onFpsChangeRef, onTilesLoadedChangeRef, onLoadRef, onMapUnavailableRef, onMapErrorRef, postRequestTiles]);
 
   const setCenter = (coord: { x: number, z: number }) => {
     viewportRef.current.camera.x = coord.x / TILE_BLOCKS;

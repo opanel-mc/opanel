@@ -11,6 +11,7 @@ import type {
   ViewportMessage,
   WorkerToMain,
 } from "./tile-worker-protocol";
+import axios from "axios";
 import {
   initSync,
   init_panic_hook,
@@ -191,11 +192,15 @@ class TileWorker {
         if(useCache) self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
         return;
       }
-      
+
       await this.cacheTileBundle(bytes, useCache, generation);
-    } catch {
+    } catch (e) {
       if(generation === this.cacheGeneration && useCache) {
-        self.postMessage({ type: "mapUnavailable" } satisfies WorkerToMain);
+        self.postMessage({
+          type: "mapError",
+          status: axios.isAxiosError(e) ? e.response?.status ?? e.status : undefined,
+          message: e instanceof Error ? e.message : String(e),
+        } satisfies WorkerToMain);
       }
     } finally {
       if(generation === this.cacheGeneration) {
