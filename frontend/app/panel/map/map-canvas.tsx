@@ -14,7 +14,7 @@ import {
 } from "react";
 import MapTileWorker from "@/lib/map/tile-worker?worker";
 import wasmUrl from "@/wasm-lib/pkg/wasm_lib_bg.wasm?url";
-import { DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, useMapTiles } from "@/hooks/use-map-tiles";
+import { DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, ZOOM_DECIMALS, useMapTiles } from "@/hooks/use-map-tiles";
 import { useLatestRef } from "@/hooks/use-latest-ref";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { type ChunksFlushedPayload, MapClient } from "@/lib/ws/map";
@@ -288,6 +288,8 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
     return () => resizeObserver.disconnect();
   }, [setViewportSize, onResizeRef]);
 
+  const hideName = projection !== null && Number(projection.zoom.toFixed(ZOOM_DECIMALS)) < DEFAULT_ZOOM;
+
   return (
     <div
       ref={containerRef}
@@ -307,7 +309,6 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
         const z = originY + position.z * zoom;
         if(!width || !height || x < 0 || x > width || z < 0 || z > height) return null;
 
-        const hideName = zoom < DEFAULT_ZOOM;
         return (
           <div
             key={uuid}
