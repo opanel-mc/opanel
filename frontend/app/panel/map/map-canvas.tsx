@@ -297,7 +297,7 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
       onPointerCancel={handlePointerEnd}
       onPointerLeave={handlePointerLeave}
       onWheel={handleWheel}
-      className="relative isolate w-full h-full overflow-hidden touch-none cursor-grab active:cursor-grabbing select-none">
+      className="relative isolate w-full h-full overflow-clip touch-none cursor-grab active:cursor-grabbing select-none">
       <canvas ref={canvasRef} className="block w-full h-full image-pixelated"/>
 
       {/** Player avatars (Realtime player positions) */}
@@ -311,6 +311,7 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
         return (
           <div
             key={uuid}
+            onDragStart={(e) => e.preventDefault()}
             tabIndex={hideName ? 0 : undefined}
             className={cn(
               "group/player-marker absolute flex -translate-x-1/2 -translate-y-full flex-col items-center gap-0.5 hover:z-10 focus:z-10",
