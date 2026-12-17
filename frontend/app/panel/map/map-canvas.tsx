@@ -14,7 +14,7 @@ import {
 } from "react";
 import MapTileWorker from "@/lib/map/tile-worker?worker";
 import wasmUrl from "@/wasm-lib/pkg/wasm_lib_bg.wasm?url";
-import { MAX_ZOOM, MIN_ZOOM, useMapTiles } from "@/hooks/use-map-tiles";
+import { DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, useMapTiles } from "@/hooks/use-map-tiles";
 import { useLatestRef } from "@/hooks/use-latest-ref";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { type ChunksFlushedPayload, MapClient } from "@/lib/ws/map";
@@ -310,9 +310,16 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
         return (
           <div
             key={uuid}
-            className="pointer-events-auto absolute flex -translate-x-1/2 -translate-y-full flex-col items-center gap-0.5 hover:z-10"
+            tabIndex={zoom < DEFAULT_ZOOM ? 0 : undefined}
+            className="group pointer-events-auto absolute flex -translate-x-1/2 -translate-y-full flex-col items-center gap-0.5 hover:z-10 focus:z-10"
             style={{ left: `${x / width * 100}%`, top: `${z / height * 100}%` }}>
-            <span className={cn("pointer-events-none rounded-xs bg-black/60 pl-1 pr-0.5 pt-0.5 text-xs text-white shadow-sm", minecraftAE.className)}>{name}</span>
+            <span className={cn(
+              "pointer-events-none rounded-xs bg-black/60 pl-1 pr-0.5 pt-0.5 text-xs text-white shadow-sm",
+              minecraftAE.className,
+              zoom < DEFAULT_ZOOM && "invisible group-hover:visible group-focus:visible"
+            )}>
+              {name}
+            </span>
             <PlayerAvatar name={name} className="pointer-events-none size-6 shadow-md"/>
           </div>
         );
