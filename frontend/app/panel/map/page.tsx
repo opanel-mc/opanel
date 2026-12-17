@@ -230,10 +230,12 @@ export default function ServerMap() {
             [500, $("common.error.500")]
           ])}/>
 
-        <div className="absolute bottom-6 left-6 bg-accent border w-xs max-sm:w-40 h-10 rounded-lg shadow-xl flex items-center max-sm:flex-row-reverse">
+        <div className="absolute bottom-6 left-6 bg-accent border w-xs max-sm:w-auto max-sm:min-w-40 h-10 rounded-lg shadow-xl flex items-center max-sm:flex-row-reverse">
           <Select value={save} onValueChange={setSave}>
-            <SelectTrigger className="bg-transparent! border-0 ring-0! outline-none px-4 max-sm:hidden cursor-pointer">
-              <SelectValue />
+            <SelectTrigger className="min-w-0 bg-transparent! border-0 ring-0! outline-none px-4 max-sm:hidden cursor-pointer">
+              <SelectValue>
+                <span className="truncate">{save}</span>
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {saves.map(({ name }, i) => (
@@ -241,7 +243,7 @@ export default function ServerMap() {
               ))}
             </SelectContent>
           </Select>
-          <span className={cn("ml-auto max-sm:mr-1 px-2 text-xs", googleSansCode.className)}>
+          <span className={cn("ml-auto shrink-0 whitespace-nowrap max-sm:mr-1 px-2 text-xs", googleSansCode.className)}>
             {coord ? `${coord.x.toFixed(0)} ${coord.z.toFixed(0)}` : ""}
           </span>
           <Button
