@@ -36,6 +36,7 @@ import { sendGetRequest, toastError } from "@/lib/api";
 import { $ } from "@/lib/i18n";
 import { changeSettings, getSettings } from "@/lib/settings";
 import { DEFAULT_ZOOM } from "@/hooks/use-map-tiles";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { PlayersClient } from "@/lib/ws/players";
 import { emitter } from "@/lib/emitter";
 import { serverType } from "@/lib/global";
@@ -102,28 +103,34 @@ function PlayerList({
   players,
   onLocate
 }: {
-  players: PlayerMoveData[]
+  players?: PlayerMoveData[]
   onLocate: (position: PlayerMoveData["position"]) => void
 }) {
-  const [search, setSearch] = useState("");
-  const query = search.trim().toLowerCase();
-  const results = query ? players.filter(({ name }) => name.toLowerCase().includes(query)) : players;
+  const isMobile = useIsMobile();
+  const [search, setSearch] = useState<string | null>(null);
+  const query = search?.trim().toLowerCase();
+  const results = query ? players?.filter(({ name }) => name.toLowerCase().includes(query)) : players;
 
   return (
-    <Popover onOpenChange={() => setSearch("")}>
+    <Popover open={!!players && search !== null} onOpenChange={(open) => setSearch(open ? "" : null)}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
           className="absolute top-6 right-6 bg-accent! shadow-xl cursor-pointer"
-          aria-label={$("dashboard.players.title")}>
+          disabled={!players}>
           <Users />
-          {players.length}
+          <span className="sr-only">{$("dashboard.players.title")} </span>
+          {players?.length ?? "—"}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
         className="flex max-h-[50dvh] w-60 flex-col gap-1 p-2"
-        onOpenAutoFocus={(e) => e.preventDefault()}>
+        onOpenAutoFocus={(e) => {
+          if(!isMobile) return;
+          e.preventDefault();
+          if(e.target instanceof HTMLElement) e.target.focus();
+        }}>
         <InputGroup className="shrink-0">
           <InputGroupAddon>
             <Search />
@@ -131,18 +138,21 @@ function PlayerList({
           <InputGroupInput
             type="search"
             placeholder={$("players.search.placeholder")}
-            value={search}
+            value={search ?? ""}
             onChange={(e) => setSearch(e.target.value)}/>
         </InputGroup>
         <div className="overflow-y-auto o-scrollbar">
-          {!results.length && <p className="p-2 text-sm text-muted-foreground">{$("players.empty")}</p>}
-          {results.map(({ uuid, name, position }, i) => (
+          {!results?.length && <p className="p-2 text-sm text-muted-foreground">{$("players.empty")}</p>}
+          {results?.map(({ uuid, name, position }, i) => (
             <Button
               key={uuid}
               variant="ghost"
               className={cn("w-full justify-start px-2 cursor-pointer", !query && "motion-safe:animate-in fade-in duration-150 fill-mode-backwards")}
               style={{ animationDelay: `${Math.min(i * 30, 240)}ms` }}
-              onClick={() => onLocate(position)}>
+              onClick={() => {
+                onLocate(position);
+                if(isMobile) setSearch(null);
+              }}>
               <PlayerAvatar name={name} className="size-5 shrink-0"/>
               <span className="truncate">{name}</span>
             </Button>
@@ -162,10 +172,10 @@ export default function ServerMap() {
   const [tilesLoaded, setTilesLoaded] = useState(0);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
-  const [players, setPlayers] = useState<PlayerMoveData[]>([]);
+  const [players, setPlayers] = useState<PlayerMoveData[]>();
   const mapRef = useRef<MapCanvasHandle | null>(null);
   const showPlayers = !isPumpkin(serverType) && settings.showPlayers;
-  const mapPlayers = showPlayers ? players.filter(({ position }) => position.save === save) : undefined;
+  const mapPlayers = showPlayers && save ? players?.filter(({ position }) => position.save === save) : undefined;
 
   const fetchServerWorlds = async () => {
     try {
@@ -208,7 +218,7 @@ export default function ServerMap() {
 
         active = false;
         online.clear();
-        setPlayers([]);
+        setPlayers(undefined);
       }
     });
 
@@ -259,7 +269,7 @@ export default function ServerMap() {
     return () => {
       active = false;
       client.close();
-      setPlayers([]);
+      setPlayers(undefined);
     };
   }, [showPlayers]);
 
@@ -288,7 +298,7 @@ export default function ServerMap() {
             [500, $("common.error.500")]
           ])}/>
 
-        {mapPlayers && (
+        {showPlayers && (
           <PlayerList players={mapPlayers} onLocate={(position) => mapRef.current?.setCenter(position)}/>
         )}
 
