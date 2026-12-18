@@ -125,6 +125,7 @@ function PlayerList({
       </PopoverTrigger>
       <PopoverContent
         align="end"
+        aria-label={$("dashboard.players.title")}
         className="flex max-h-[50dvh] w-60 flex-col gap-1 p-2"
         onOpenAutoFocus={(e) => {
           if(!isMobile) return;
@@ -139,7 +140,10 @@ function PlayerList({
             type="search"
             placeholder={$("players.search.placeholder")}
             value={search ?? ""}
-            onChange={(e) => setSearch(e.target.value)}/>
+            onChange={(e) => {
+              const value = e.target.value;
+              setSearch((current) => current === null ? null : value);
+            }}/>
         </InputGroup>
         <div className="overflow-y-auto o-scrollbar">
           {!results?.length && <p className="p-2 text-sm text-muted-foreground">{$("players.empty")}</p>}
