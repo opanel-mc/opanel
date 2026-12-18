@@ -118,22 +118,24 @@ function MapPlayerList({
     : players
   );
 
+  useEffect(() => {
+    if(open) {
+      setSearchString("");
+    }
+  }, [open]);
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild={asChild}>{children}</PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-60 max-h-[50dvh] p-0 flex flex-col gap-1 overflow-hidden"
-        onOpenAutoFocus={(e) => {
-          if(!isMobile) return;
-          e.preventDefault();
-          if(e.target instanceof HTMLElement) e.target.focus();
-        }}>
+        className="w-60 max-h-[50dvh] p-0 flex flex-col gap-1 overflow-hidden">
         <InputGroup className="shrink-0 border-0 border-b rounded-none outline-none!">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
           <InputGroupInput
+            autoFocus
             placeholder={$("players.search.placeholder")}
             value={searchString}
             onChange={(e) => setSearchString(e.target.value)}/>
@@ -150,10 +152,7 @@ function MapPlayerList({
               className="px-2 w-full justify-start rounded-sm cursor-pointer"
               onClick={() => {
                 onLocate(position);
-                if(isMobile) {
-                  setOpen(false);
-                  setSearchString("");
-                }
+                isMobile && setOpen(false)
               }}>
               <PlayerAvatar name={name} className="size-5 shrink-0"/>
               <span className="truncate">{name}</span>
