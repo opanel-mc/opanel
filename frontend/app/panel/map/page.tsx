@@ -110,7 +110,8 @@ function MapPlayerList({
   onLocate: (position: PlayerMoveData["position"]) => void
 }>) {
   const isMobile = useIsMobile();
-  const [searchString, setSearchString] = useState<string>("");
+  const [open, setOpen] = useState(false);
+  const [searchString, setSearchString] = useState("");
   const results = (
     searchString
     ? players.filter(({ name }) => name.toLowerCase().includes(searchString.trim().toLowerCase()))
@@ -118,7 +119,7 @@ function MapPlayerList({
   );
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild={asChild}>{children}</PopoverTrigger>
       <PopoverContent
         align="start"
@@ -149,7 +150,10 @@ function MapPlayerList({
               className="px-2 w-full justify-start rounded-sm cursor-pointer"
               onClick={() => {
                 onLocate(position);
-                isMobile && setSearchString("");
+                if(isMobile) {
+                  setOpen(false);
+                  setSearchString("");
+                }
               }}>
               <PlayerAvatar name={name} className="size-5 shrink-0"/>
               <span className="truncate">{name}</span>
