@@ -99,63 +99,57 @@ function MapSettingsPopover({
   );
 }
 
-function PlayerList({
+function MapPlayerList({
+  children,
+  asChild,
   players,
   onLocate
-}: {
-  players?: PlayerMoveData[]
+}: PropsWithChildren<{
+  asChild?: boolean
+  players: PlayerMoveData[]
   onLocate: (position: PlayerMoveData["position"]) => void
-}) {
+}>) {
   const isMobile = useIsMobile();
-  const [search, setSearch] = useState<string | null>(null);
-  const query = search?.trim().toLowerCase();
-  const results = query ? players?.filter(({ name }) => name.toLowerCase().includes(query)) : players;
+  const [searchString, setSearchString] = useState<string>("");
+  const results = (
+    searchString
+    ? players.filter(({ name }) => name.toLowerCase().includes(searchString.trim().toLowerCase()))
+    : players
+  );
 
   return (
-    <Popover open={!!players && search !== null} onOpenChange={(open) => setSearch(open ? "" : null)}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className="absolute top-6 right-6 bg-accent! shadow-xl cursor-pointer"
-          disabled={!players}>
-          <Users />
-          <span className="sr-only">{$("dashboard.players.title")} </span>
-          {players?.length ?? "—"}
-        </Button>
-      </PopoverTrigger>
+    <Popover>
+      <PopoverTrigger asChild={asChild}>{children}</PopoverTrigger>
       <PopoverContent
-        align="end"
-        aria-label={$("dashboard.players.title")}
-        className="flex max-h-[50dvh] w-60 flex-col gap-1 p-2"
+        align="start"
+        className="w-60 max-h-[50dvh] p-0 flex flex-col gap-1 overflow-hidden"
         onOpenAutoFocus={(e) => {
           if(!isMobile) return;
           e.preventDefault();
           if(e.target instanceof HTMLElement) e.target.focus();
         }}>
-        <InputGroup className="shrink-0">
+        <InputGroup className="shrink-0 border-0 border-b rounded-none outline-none!">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
           <InputGroupInput
-            type="search"
             placeholder={$("players.search.placeholder")}
-            value={search ?? ""}
-            onChange={(e) => {
-              const value = e.target.value;
-              setSearch((current) => current === null ? null : value);
-            }}/>
+            value={searchString}
+            onChange={(e) => setSearchString(e.target.value)}/>
         </InputGroup>
-        <div className="overflow-y-auto o-scrollbar">
-          {!results?.length && <p className="p-2 text-sm text-muted-foreground">{$("players.empty")}</p>}
-          {results?.map(({ uuid, name, position }, i) => (
+
+        <div className="p-1 pt-0 overflow-y-auto o-scrollbar">
+          {results.length === 0 && (
+            <p className="p-2 text-xs text-muted-foreground text-center">{$("players.empty")}</p>
+          )}
+          {results.map(({ uuid, name, position }) => (
             <Button
               key={uuid}
               variant="ghost"
-              className={cn("w-full justify-start px-2 cursor-pointer", !query && "motion-safe:animate-in fade-in duration-150 fill-mode-backwards")}
-              style={{ animationDelay: `${Math.min(i * 30, 240)}ms` }}
+              className="px-2 w-full justify-start rounded-sm cursor-pointer"
               onClick={() => {
                 onLocate(position);
-                if(isMobile) setSearch(null);
+                isMobile && setSearchString("");
               }}>
               <PlayerAvatar name={name} className="size-5 shrink-0"/>
               <span className="truncate">{name}</span>
@@ -303,7 +297,17 @@ export default function ServerMap() {
           ])}/>
 
         {showPlayers && (
-          <PlayerList players={mapPlayers} onLocate={(position) => mapRef.current?.setCenter(position)}/>
+          <MapPlayerList
+            players={mapPlayers ?? []}
+            onLocate={(position) => mapRef.current?.setCenter(position)}
+            asChild>
+            <Button
+              variant="outline"
+              className={cn("absolute top-6 left-6 bg-accent! shadow-xl cursor-pointer", googleSansCode.className)}>
+              <Users />
+              {mapPlayers?.length ?? "-"}
+            </Button>
+          </MapPlayerList>
         )}
 
         <div className="absolute bottom-6 left-6 bg-accent border min-w-xs max-sm:min-w-40 h-10 rounded-lg shadow-xl flex items-center max-sm:flex-row-reverse">
@@ -366,7 +370,7 @@ export default function ServerMap() {
         </div>
 
         {settings.debugMode && (
-          <div className={cn("pointer-events-none absolute top-2 right-2 min-w-24 px-1 py-0.5 bg-accent/50 text-xs flex flex-col items-end gap-1", showPlayers && "top-18", googleSansCode.className)}>
+          <div className={cn("pointer-events-none absolute top-2 right-2 min-w-24 px-1 py-0.5 bg-accent/50 text-xs flex flex-col items-end gap-1", googleSansCode.className)}>
             <span>W: {viewportSize.width.toFixed(2)}</span>
             <span>H: {viewportSize.height.toFixed(2)}</span>
             <span>{fps} FPS</span>
