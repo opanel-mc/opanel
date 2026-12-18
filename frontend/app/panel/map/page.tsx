@@ -6,11 +6,13 @@ import type { RenderSettings } from "@/lib/map/tile-worker-protocol";
 import type { PlayerMoveData } from "@/lib/ws/players";
 import dynamic from "next/dynamic";
 import { type PropsWithChildren, useEffect, useRef, useState } from "react";
-import { House, MapPinned, Minus, Plus, RotateCw, Settings } from "lucide-react";
+import { House, MapPinned, Minus, Plus, RotateCw, Search, Settings, Users } from "lucide-react";
 import { toast } from "sonner";
 import { SubPage } from "../sub-page";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Button } from "@/components/ui/button";
+import { PlayerAvatar } from "@/components/player-avatar";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import {
   Select,
   SelectContent,
@@ -34,6 +36,7 @@ import { sendGetRequest, toastError } from "@/lib/api";
 import { $ } from "@/lib/i18n";
 import { changeSettings, getSettings } from "@/lib/settings";
 import { DEFAULT_ZOOM } from "@/hooks/use-map-tiles";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { PlayersClient } from "@/lib/ws/players";
 import { emitter } from "@/lib/emitter";
 import { serverType } from "@/lib/global";
@@ -96,6 +99,71 @@ function MapSettingsPopover({
   );
 }
 
+function MapPlayerList({
+  children,
+  asChild,
+  players,
+  onLocate
+}: PropsWithChildren<{
+  asChild?: boolean
+  players: PlayerMoveData[]
+  onLocate: (position: PlayerMoveData["position"]) => void
+}>) {
+  const isMobile = useIsMobile();
+  const [open, setOpen] = useState(false);
+  const [searchString, setSearchString] = useState("");
+  const results = (
+    searchString
+    ? players.filter(({ name }) => name.toLowerCase().includes(searchString.trim().toLowerCase()))
+    : players
+  );
+
+  useEffect(() => {
+    if(open) {
+      setSearchString("");
+    }
+  }, [open]);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild={asChild}>{children}</PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-60 max-h-[50dvh] p-0 flex flex-col gap-1 overflow-hidden">
+        <InputGroup className="shrink-0 border-0 border-b rounded-none outline-none!">
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
+            autoFocus
+            placeholder={$("players.search.placeholder")}
+            value={searchString}
+            onChange={(e) => setSearchString(e.target.value)}/>
+        </InputGroup>
+
+        <div className="p-1 pt-0 overflow-y-auto o-scrollbar">
+          {results.length === 0 && (
+            <p className="p-2 text-xs text-muted-foreground text-center">{$("players.empty")}</p>
+          )}
+          {results.map(({ uuid, name, position }) => (
+            <Button
+              key={uuid}
+              variant="ghost"
+              className="px-2 w-full justify-start rounded-sm cursor-pointer"
+              onClick={() => {
+                onLocate(position);
+                isMobile && setOpen(false)
+              }}>
+              <PlayerAvatar name={name} className="size-5 shrink-0"/>
+              <span className="truncate">{name}</span>
+            </Button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export default function ServerMap() {
   const [saves, setSaves] = useState<Save[]>([]);
   const [save, setSave] = useState<string>("");
@@ -105,9 +173,10 @@ export default function ServerMap() {
   const [tilesLoaded, setTilesLoaded] = useState(0);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
-  const [players, setPlayers] = useState<PlayerMoveData[]>([]);
+  const [players, setPlayers] = useState<PlayerMoveData[]>();
   const mapRef = useRef<MapCanvasHandle | null>(null);
   const showPlayers = !isPumpkin(serverType) && settings.showPlayers;
+  const mapPlayers = showPlayers && save ? players?.filter(({ position }) => position.save === save) : undefined;
 
   const fetchServerWorlds = async () => {
     try {
@@ -150,7 +219,7 @@ export default function ServerMap() {
 
         active = false;
         online.clear();
-        setPlayers([]);
+        setPlayers(undefined);
       }
     });
 
@@ -201,7 +270,7 @@ export default function ServerMap() {
     return () => {
       active = false;
       client.close();
-      setPlayers([]);
+      setPlayers(undefined);
     };
   }, [showPlayers]);
 
@@ -216,7 +285,7 @@ export default function ServerMap() {
           ref={mapRef}
           save={save}
           settings={settings}
-          players={showPlayers ? players.filter(({ position }) => position.save === save) : undefined}
+          players={mapPlayers}
           onCoordChange={setCoord}
           onFpsChange={setFps}
           onTilesLoadedChange={setTilesLoaded}
@@ -229,6 +298,20 @@ export default function ServerMap() {
             [401, $("common.error.401")],
             [500, $("common.error.500")]
           ])}/>
+
+        {showPlayers && (
+          <MapPlayerList
+            players={mapPlayers ?? []}
+            onLocate={(position) => mapRef.current?.setCenter(position)}
+            asChild>
+            <Button
+              variant="outline"
+              className={cn("absolute top-6 left-6 bg-accent! shadow-xl cursor-pointer", googleSansCode.className)}>
+              <Users />
+              {mapPlayers?.length ?? "-"}
+            </Button>
+          </MapPlayerList>
+        )}
 
         <div className="absolute bottom-6 left-6 bg-accent border min-w-xs max-sm:min-w-40 h-10 rounded-lg shadow-xl flex items-center max-sm:flex-row-reverse">
           <Select value={save} onValueChange={setSave}>
