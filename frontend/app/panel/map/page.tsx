@@ -6,11 +6,13 @@ import type { RenderSettings } from "@/lib/map/tile-worker-protocol";
 import type { PlayerMoveData } from "@/lib/ws/players";
 import dynamic from "next/dynamic";
 import { type PropsWithChildren, useEffect, useRef, useState } from "react";
-import { House, MapPinned, Minus, Plus, RotateCw, Settings } from "lucide-react";
+import { House, MapPinned, Minus, Plus, RotateCw, Search, Settings, Users } from "lucide-react";
 import { toast } from "sonner";
 import { SubPage } from "../sub-page";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Button } from "@/components/ui/button";
+import { PlayerAvatar } from "@/components/player-avatar";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import {
   Select,
   SelectContent,
@@ -96,6 +98,61 @@ function MapSettingsPopover({
   );
 }
 
+function PlayerList({
+  players,
+  onLocate
+}: {
+  players: PlayerMoveData[]
+  onLocate: (position: PlayerMoveData["position"]) => void
+}) {
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const results = query ? players.filter(({ name }) => name.toLowerCase().includes(query)) : players;
+
+  return (
+    <Popover onOpenChange={() => setSearch("")}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          className="absolute top-6 right-6 bg-accent! shadow-xl cursor-pointer"
+          aria-label={$("dashboard.players.title")}>
+          <Users />
+          {players.length}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="flex max-h-[50dvh] w-60 flex-col gap-1 p-2"
+        onOpenAutoFocus={(e) => e.preventDefault()}>
+        <InputGroup className="shrink-0">
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            placeholder={$("players.search.placeholder")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}/>
+        </InputGroup>
+        <div className="overflow-y-auto o-scrollbar">
+          {!results.length && <p className="p-2 text-sm text-muted-foreground">{$("players.empty")}</p>}
+          {results.map(({ uuid, name, position }, i) => (
+            <Button
+              key={uuid}
+              variant="ghost"
+              className={cn("w-full justify-start px-2 cursor-pointer", !query && "motion-safe:animate-in fade-in duration-150 fill-mode-backwards")}
+              style={{ animationDelay: `${Math.min(i * 30, 240)}ms` }}
+              onClick={() => onLocate(position)}>
+              <PlayerAvatar name={name} className="size-5 shrink-0"/>
+              <span className="truncate">{name}</span>
+            </Button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export default function ServerMap() {
   const [saves, setSaves] = useState<Save[]>([]);
   const [save, setSave] = useState<string>("");
@@ -108,6 +165,7 @@ export default function ServerMap() {
   const [players, setPlayers] = useState<PlayerMoveData[]>([]);
   const mapRef = useRef<MapCanvasHandle | null>(null);
   const showPlayers = !isPumpkin(serverType) && settings.showPlayers;
+  const mapPlayers = showPlayers ? players.filter(({ position }) => position.save === save) : undefined;
 
   const fetchServerWorlds = async () => {
     try {
@@ -216,7 +274,7 @@ export default function ServerMap() {
           ref={mapRef}
           save={save}
           settings={settings}
-          players={showPlayers ? players.filter(({ position }) => position.save === save) : undefined}
+          players={mapPlayers}
           onCoordChange={setCoord}
           onFpsChange={setFps}
           onTilesLoadedChange={setTilesLoaded}
@@ -229,6 +287,10 @@ export default function ServerMap() {
             [401, $("common.error.401")],
             [500, $("common.error.500")]
           ])}/>
+
+        {mapPlayers && (
+          <PlayerList players={mapPlayers} onLocate={(position) => mapRef.current?.setCenter(position)}/>
+        )}
 
         <div className="absolute bottom-6 left-6 bg-accent border min-w-xs max-sm:min-w-40 h-10 rounded-lg shadow-xl flex items-center max-sm:flex-row-reverse">
           <Select value={save} onValueChange={setSave}>
@@ -290,7 +352,7 @@ export default function ServerMap() {
         </div>
 
         {settings.debugMode && (
-          <div className={cn("pointer-events-none absolute top-2 right-2 min-w-24 px-1 py-0.5 bg-accent/50 text-xs flex flex-col items-end gap-1", googleSansCode.className)}>
+          <div className={cn("pointer-events-none absolute top-2 right-2 min-w-24 px-1 py-0.5 bg-accent/50 text-xs flex flex-col items-end gap-1", showPlayers && "top-18", googleSansCode.className)}>
             <span>W: {viewportSize.width.toFixed(2)}</span>
             <span>H: {viewportSize.height.toFixed(2)}</span>
             <span>{fps} FPS</span>
