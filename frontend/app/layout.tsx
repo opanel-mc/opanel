@@ -4,7 +4,7 @@ import "@/style/formatting-codes.css";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
-import { googleSansCode, notoColorEmoji, notoSansSC } from "@/lib/fonts";
+import { googleSansCode, notoSansCJK } from "@/lib/fonts";
 import { BrowserInit } from "./browser-init";
 import { LoadingBar } from "@/components/loading-bar";
 
@@ -23,7 +23,7 @@ export default function RootLayout({
   return (
     <html lang="zh-cn" suppressHydrationWarning>
       <body
-        className={cn(notoSansSC.className, notoColorEmoji.variable, googleSansCode.variable, "antialiased overflow-hidden relative")}>
+        className={cn(notoSansCJK.className, googleSansCode.variable, "antialiased overflow-hidden relative")}>
         <LoadingBar />
         <ThemeProvider
           attribute="class"

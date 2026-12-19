@@ -4,34 +4,8 @@
 
 import localFont from "next/font/local";
 
-export const notoSansSC = localFont({
-  src: [{ path: "../assets/fonts/NotoSansSC-VariableFont_wght.woff2", style: "normal" }],
-  fallback: ["notoColorEmoji"]
-});
-
-export const notoSansTC = localFont({
-  src: [{ path: "../assets/fonts/NotoSansTC-VariableFont_wght.woff2", style: "normal" }],
-  fallback: ["notoColorEmoji"]
-});
-
-export const notoSansHK = localFont({
-  src: [{ path: "../assets/fonts/NotoSansHK-VariableFont_wght.woff2", style: "normal" }],
-  fallback: ["notoColorEmoji"]
-});
-
-export const notoSansJP = localFont({
-  src: [{ path: "../assets/fonts/NotoSansJP-VariableFont_wght.woff2", style: "normal" }],
-  fallback: ["notoColorEmoji"]
-});
-
-export const notoSansKR = localFont({
-  src: [{ path: "../assets/fonts/NotoSansKR-VariableFont_wght.woff2", style: "normal" }],
-  fallback: ["notoColorEmoji"]
-});
-
-export const notoColorEmoji = localFont({
-  src: [{ path: "../assets/fonts/NotoColorEmoji-Regular.woff2", style: "normal" }],
-  variable: "--font-noto-color-emoji"
+export const notoSansCJK = localFont({
+  src: [{ path: "../assets/fonts/NotoSansCJKsc-VF.woff2", style: "normal", weight: "100 900" }]
 });
 
 export const googleSansCode = localFont({
@@ -55,7 +29,7 @@ export const unifont = localFont({
  * New Minecraft AE font
  * - Mojangles (Minecraft Seven)
  * - GNU Unifont
- * - Noto Sans SC
+ * - Noto Sans CJK
  * 
  * @see https://minecraft.wiki/w/Font#Fonts_available
  */
@@ -66,7 +40,7 @@ export const minecraftAE = localFont({
     { path: "../assets/fonts/Mojangles-Italic.woff2", style: "italic", weight: "400" },
     { path: "../assets/fonts/Mojangles-BoldItalic.woff2", style: "italic", weight: "600" },
   ],
-  fallback: ["unifont", "notoSansSC"]
+  fallback: ["unifont", "notoSansCJK"]
 });
 
 /** Old Minecraft AE font (for obfuscated text) */

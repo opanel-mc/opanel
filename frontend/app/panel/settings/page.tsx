@@ -42,6 +42,15 @@ import {
 import { getLogLevels } from "@/lib/ws/terminal";
 import { Extensions } from "./extensions";
 import { serverType } from "@/lib/global";
+import FlagCN from "@/assets/images/misc/flag-cn.svg?url";
+import FlagDE from "@/assets/images/misc/flag-de.svg?url";
+import FlagUS from "@/assets/images/misc/flag-us.svg?url";
+import FlagFR from "@/assets/images/misc/flag-fr.svg?url";
+import FlagKR from "@/assets/images/misc/flag-kr.svg?url";
+import FlagKP from "@/assets/images/misc/flag-kp.svg?url";
+import FlagJP from "@/assets/images/misc/flag-jp.svg?url";
+
+const LANGUAGE_FLAGS = [FlagCN, FlagDE, FlagUS, FlagFR, FlagKR, FlagKP, FlagJP] as const;
 
 const SETTINGS_TAB_VALUES = [
   "general",
@@ -80,7 +89,7 @@ function SettingsItem<K extends keyof SettingsStorageType>({
   id
 }: {
   id: K
-  name: string
+  name: React.ReactNode
   description?: string
   control: React.ReactNode
 }) {
@@ -307,7 +316,13 @@ export default function Settings() {
             <Section>
               <SettingsItem
                 id="system.language"
-                name="🇨🇳 🇩🇪 🇺🇸 🇫🇷 🇰🇷 🇰🇵 🇯🇵"
+                name={
+                  <span className="flex items-center gap-1">
+                    {LANGUAGE_FLAGS.map(src => (
+                      <img key={src} src={src} alt="" className="aspect-3/2 h-3 shrink-0 rounded-xs sm:h-3.5"/>
+                    ))}
+                  </span>
+                }
                 control={
                   <Select
                     defaultValue={getSettings("system.language")}
