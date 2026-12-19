@@ -5,13 +5,7 @@
 import localFont from "next/font/local";
 
 export const notoSansCJK = localFont({
-  src: [{ path: "../assets/fonts/NotoSansCJKsc-VF.woff2", style: "normal", weight: "100 900" }],
-  fallback: ["notoColorEmoji"]
-});
-
-export const notoColorEmoji = localFont({
-  src: [{ path: "../assets/fonts/NotoColorEmoji-Regular.woff2", style: "normal" }],
-  variable: "--font-noto-color-emoji"
+  src: [{ path: "../assets/fonts/NotoSansCJKsc-VF.woff2", style: "normal", weight: "100 900" }]
 });
 
 export const googleSansCode = localFont({
