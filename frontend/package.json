@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "oxlint .",
+    "lint:fix": "oxlint . --fix",
     "typecheck": "tsc --noEmit",
     "prelaunch": "node scripts/prelaunch",
     "prelaunch:force": "node scripts/prelaunch -f",
@@ -69,7 +70,6 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@stylistic/eslint-plugin": "^5.10.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
@@ -83,10 +83,9 @@
     "@types/yauzl": "^2.10.3",
     "@vitejs/plugin-react": "^6.1.0",
     "@vitejs/plugin-rsc": "^0.5.38",
-    "eslint-plugin-import": "^2.32.0",
-    "eslint-plugin-react": "^7.37.5",
     "jsdom": "^30.1.3",
     "oxlint": "^1.78.0",
+    "oxlint-plugin-nocpiun": "^0.2.1",
     "tailwind-scrollbar": "^4.0.2",
     "tailwindcss": "^4",
     "tw-animate-css": "^1.3.4",

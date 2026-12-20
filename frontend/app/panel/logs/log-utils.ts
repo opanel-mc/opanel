@@ -26,15 +26,15 @@ export function sortLogs(logs: string[]): LogData[] {
         a.name === "latest.log"
         ? 0
         : a.name === "debug.log"
-          ? 1
-          : 2
+        ? 1
+        : 2
       );
       const orderB = (
         b.name === "latest.log"
         ? 0
         : b.name === "debug.log"
-          ? 1
-          : 2
+        ? 1
+        : 2
       );
       if(orderA !== orderB) return orderA - orderB;
       if(orderA < 2) return 0;

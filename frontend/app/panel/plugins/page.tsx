@@ -210,15 +210,15 @@ export default function Plugins() {
         handleUpload(e.dataTransfer.files[0]);
       }}>
       {/* Drag and Drop Area */}
-      <div className={cn("absolute top-0 left-0 right-0 bottom-0 z-50 flex flex-col justify-center items-center gap-4 bg-background/90 pointer-events-none", uploadVisible ? "" : "hidden")}>
+      <div className={cn("pointer-events-none absolute top-0 bottom-0 left-0 right-0 flex flex-col justify-center items-center gap-4 bg-background/90 z-50", uploadVisible ? "" : "hidden")}>
         <div
-          className="absolute w-full h-full border-4 rounded-sm border-dashed"/>
+          className="absolute w-full h-full border-4 border-dashed rounded-sm"/>
         <Upload size={60} stroke="var(--color-muted-foreground)"/>
         <span className="text-muted-foreground">{$("plugins.dnd.label")}</span>
       </div>
 
       <div className="flex flex-col gap-3">
-        <div className="flex justify-between items-end max-lg:flex-col max-lg:gap-4">
+        <div className="flex max-lg:flex-col justify-between items-end max-lg:gap-4">
           <span className="text-sm text-muted-foreground">{$("plugins.hint", folderPath)}</span>
           {uploadProgress && (
             <div className="w-72 self-end max-md:w-full flex flex-col justify-end items-end gap-2">
@@ -234,7 +234,7 @@ export default function Plugins() {
             changeSettings("state.plugins.tab", value as TabValueType);
           }}>
           {/* Mobile only */}
-          <div className="flex flex-col gap-2 min-sm:hidden">
+          <div className="flex min-sm:hidden flex-col gap-2">
             <div className="flex gap-2">
               <Button
                 variant="ghost"
@@ -267,7 +267,7 @@ export default function Plugins() {
             </InputGroup>
           </div>
 
-          <div className="flex justify-between items-end max-lg:flex-col-reverse max-lg:items-start">
+          <div className="flex max-lg:flex-col-reverse justify-between items-end max-lg:items-start">
             <TabsList>
               <TabsTrigger value="enabled-list">
                 <PackageCheck />
@@ -284,7 +284,7 @@ export default function Plugins() {
                 </Badge>
               </TabsTrigger>
             </TabsList>
-            <div className="min-w-fit border-b border-b-sidebar-border max-lg:border-b-transparent pb-1 flex gap-2 max-sm:hidden *:cursor-pointer">
+            <div className="min-w-fit pb-1 border-b border-b-sidebar-border max-lg:border-b-transparent flex max-sm:hidden gap-2 *:cursor-pointer">
               <Button
                 variant="ghost"
                 title={$("plugins.action.refresh")}

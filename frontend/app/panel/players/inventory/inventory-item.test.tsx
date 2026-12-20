@@ -389,7 +389,7 @@ describe("test inventory item", () => {
         </InventoryTextureContext.Provider>
       </VersionContext.Provider>
     );
-    const items = screen.getAllByRole("img").map(image => image.parentElement as HTMLElement);
+    const items = screen.getAllByRole("img").map((image) => image.parentElement as HTMLElement);
 
     fireEvent.mouseEnter(items[0], { clientX: 20, clientY: 30 });
     expect(document.querySelectorAll("[data-slot='inventory-item-hover']")).toHaveLength(1);

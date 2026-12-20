@@ -12,13 +12,13 @@ export abstract class WebSocketClient<M extends string> {
 
   constructor(route: string) {
     checkAuth().then((res) => {
-      if(!res) {
-        if(this.socket !== null) {
-          this.socket.close();
-          this.socket = null;
-        }
-        window.location.href = "/login";
+      if(res) return;
+      
+      if(this.socket !== null) {
+        this.socket.close();
+        this.socket = null;
       }
+      window.location.href = "/login";
     });
 
     const url = new URL(route, wsUrl);
@@ -72,9 +72,9 @@ export abstract class WebSocketClient<M extends string> {
   }
 
   public close() {
-    if(this.socket) {
-      this.socket.close();
-      this.socket = null;
-    }
+    if(!this.socket) return;
+
+    this.socket.close();
+    this.socket = null;
   }
 }

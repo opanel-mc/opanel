@@ -28,9 +28,11 @@ export class NbtNumber implements NbtValue {
   }
 
   text(): string {
-    const value = (this.unit === "d" || this.unit === "f") && Number.isInteger(this.value)
+    const value = (
+      (this.unit === "d" || this.unit === "f") && Number.isInteger(this.value)
       ? this.value.toFixed(1)
-      : this.value.toString();
+      : this.value.toString()
+    );
     return `${value}${this.unit ? this.unit : ""}`;
   }
 }

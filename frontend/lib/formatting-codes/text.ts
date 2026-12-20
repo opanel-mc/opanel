@@ -175,16 +175,16 @@ export function parseTextToANSI(text: string): string {
           const b = parseInt(rgb.slice(4, 6), 16);
           result += "\x1b[0m";
           activeCodes = [`38;2;${r};${g};${b}`];
-          result += `\x1b[${activeCodes.join(';')}m`;
+          result += `\x1b[${activeCodes.join(";")}m`;
           i += 13;
           continue;
         }
       }
       
       if(ansiColorMap[code]) {
-        result += '\x1b[0m';
+        result += "\x1b[0m";
         activeCodes = [ansiColorMap[code]];
-        result += `\x1b[${activeCodes.join(';')}m`;
+        result += `\x1b[${activeCodes.join(";")}m`;
         i++;
         continue;
       }

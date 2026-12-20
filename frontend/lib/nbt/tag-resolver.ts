@@ -30,7 +30,10 @@ export class TagResolver extends ItemNBTResolver {
 
         const enchantmentId = enchantment.get("id");
         const enchantmentLevel = enchantment.get("lvl");
-        if(enchantmentId instanceof NbtString && enchantmentLevel instanceof NbtNumber) {
+        if(
+          enchantmentId instanceof NbtString
+          && enchantmentLevel instanceof NbtNumber
+        ) {
           this.enchantments.set(enchantmentId.value, enchantmentLevel.value);
         }
       }

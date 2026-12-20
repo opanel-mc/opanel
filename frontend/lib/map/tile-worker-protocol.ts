@@ -92,18 +92,20 @@ export interface TilesLoadedMessage {
   value: number
 }
 
-export type MainToWorker =
-  | InitMessage
+export type MainToWorker = (
+  InitMessage
   | SetSettingsMessage
   | SetFpsReportingMessage
   | ViewportMessage
   | RequestTilesMessage
   | RefreshMessage
-  | ChunksFlushMessage;
+  | ChunksFlushMessage
+);
 
-export type WorkerToMain =
-  | ReadyMessage
+export type WorkerToMain = (
+  ReadyMessage
   | MapUnavailableMessage
   | MapErrorMessage
   | FpsMessage
-  | TilesLoadedMessage;
+  | TilesLoadedMessage
+);

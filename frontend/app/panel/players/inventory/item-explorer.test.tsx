@@ -29,7 +29,7 @@ function ExplorerHarness() {
 
   return (
     <InventoryTextureContext.Provider value={textures}>
-      <button onClick={() => setHeldVersion(version => version + 1)}>
+      <button onClick={() => setHeldVersion((version) => version + 1)}>
         held {heldVersion}
       </button>
       <ItemExplorer onInteract={onInteract}/>

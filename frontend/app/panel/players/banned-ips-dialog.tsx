@@ -100,7 +100,7 @@ export function BannedIpsDialog({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="float-right h-4 cursor-pointer hover:!bg-transparent"
+                        className="float-right h-4 hover:!bg-transparent cursor-pointer"
                         title={$("players.banned-ips.pardon")}
                         onClick={() => handlePardonIp(ip)}>
                         <ShieldOff className="stroke-green-600"/>
@@ -111,7 +111,7 @@ export function BannedIpsDialog({
               </TableBody>
             </Table>
           </div>
-          <div className={cn("flex gap-2 p-2", bannedIps.length > 0 && "border-t")}>
+          <div className={cn("p-2 flex gap-2", bannedIps.length > 0 && "border-t")}>
             <Input
               value={inputtedIp}
               placeholder={$("players.banned-ips.input.placeholder")}

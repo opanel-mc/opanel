@@ -1,7 +1,7 @@
 import type { ArrayItem, GithubReleaseResponse } from "@/lib/types";
 import Link from "next/link";
 import { type PropsWithChildren, useEffect, useState } from "react";
-import * as MarkdownJSX from "markdown-to-jsx";
+import MarkdownJSX from "markdown-to-jsx";
 import { RotateCw, SquareArrowOutUpRight } from "lucide-react";
 import {
   Dialog,
@@ -110,15 +110,15 @@ export function UpdateDialog({
           </div>
           {(hasNewUpdate && releaseInfo) && (
             <div className="max-h-64 px-3 space-y-3 overflow-y-auto o-scrollbar">
-              <h2 className="font-semibold text-xl">{$("settings.update.release-note.title", releaseInfo.tag_name)}</h2>
-              <MarkdownJSX.default
+              <h2 className="text-xl font-semibold">{$("settings.update.release-note.title", releaseInfo.tag_name)}</h2>
+              <MarkdownJSX
                 options={{
                   wrapper: "article",
                   forceWrapper: true
                 }}
                 className={cn("text-sm *:wrap-anywhere", googleSansCode.className)}>
                 {preprocessMarkdown(releaseInfo.body)}
-              </MarkdownJSX.default>
+              </MarkdownJSX>
             </div>
           )}
         </div>

@@ -33,7 +33,7 @@ function SystemInfoItem({
         <props.icon size={18}/>
         <span>{name}:</span>
       </div>
-      <span className={cn("text-sm text-muted-foreground space-y-1", googleSansCode.className)}>
+      <span className={cn("space-y-1 text-sm text-muted-foreground", googleSansCode.className)}>
         {children}
       </span>
     </div>

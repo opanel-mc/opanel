@@ -87,9 +87,11 @@ export function resolveInventoryInteraction({
       if(clickedItem.id === AIR) return { nextHeldItem: null };
       return {
         nextHeldItem: clickedItem,
-        replacementItem: source === "explorer"
+        replacementItem: (
+          source === "explorer"
           ? undefined
           : emptyItem(clickedItem.slot)
+        )
       };
     }
 
@@ -97,9 +99,11 @@ export function resolveInventoryInteraction({
       if(heldItem.slot === -1 && sameItem(clickedItem, heldItem)) {
         const count = transferableCount(heldItem.count, 1, maxStackSize);
         return {
-          nextHeldItem: count > 0
+          nextHeldItem: (
+            count > 0
             ? { ...heldItem, count: heldItem.count + count }
             : heldItem
+          )
         };
       }
       return { nextHeldItem: null };
@@ -132,9 +136,11 @@ export function resolveInventoryInteraction({
     const remainingCount = Math.floor(clickedItem.count / 2);
     return {
       nextHeldItem: { ...clickedItem, count: Math.ceil(clickedItem.count / 2) },
-      replacementItem: remainingCount > 0
+      replacementItem: (
+        remainingCount > 0
         ? { ...clickedItem, count: remainingCount }
         : emptyItem(clickedItem.slot)
+      )
     };
   }
 
@@ -180,9 +186,11 @@ export function replaceInventoryItem(
     return inventory;
   }
 
-  const replacement = item.id === AIR || item.count <= 0
+  const replacement = (
+    item.id === AIR || item.count <= 0
     ? { slot: item.slot, id: AIR, count: 0 }
-    : { ...item };
+    : { ...item }
+  );
   const currentItem = inventoryData.items[item.slot];
 
   if(

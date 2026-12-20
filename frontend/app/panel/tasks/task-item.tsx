@@ -27,17 +27,17 @@ export function TaskItem({
 
   return (
     <FilesEditorSidebarListItem
-      className="hover:bg-muted border grid grid-rows-2 grid-cols-2 gap-1"
+      className="grid border grid-cols-2 grid-rows-2 gap-1 hover:bg-muted"
       id={task.id}
       isActive={isActive}
       onClick={onClick}>
       <div className="flex items-center gap-2">
         <FileClock />
-        <span className="whitespace-nowrap overflow-hidden text-ellipsis">
+        <span className="overflow-hidden text-ellipsis whitespace-nowrap">
           {name}
         </span>
         {task.enabled && (
-          <div className="rounded-full w-1 h-1 mr-2 bg-green-600 dark:bg-emerald-500"/>
+          <div className="w-1 h-1 mr-2 rounded-full bg-green-600 dark:bg-emerald-500"/>
         )}
       </div>
       <div className="ml-auto -mr-1 flex" onClick={(e) => e.stopPropagation()}>
@@ -56,7 +56,7 @@ export function TaskItem({
           </Button>
         </Alert>
       </div>
-      <span className={cn("align-bottom text-xs text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis", googleSansCode.className)}>
+      <span className={cn("overflow-hidden text-xs text-muted-foreground text-ellipsis align-bottom whitespace-nowrap", googleSansCode.className)}>
         {task.cron}
       </span>
       <Switch

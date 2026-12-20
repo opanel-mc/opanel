@@ -131,7 +131,7 @@ export default function Gamerules() {
       outerClassName="max-h-[100dvh] overflow-y-hidden"
       pageClassName="min-h-0 min-xl:px-64!"
       className="flex-1 min-h-0 flex flex-col gap-3">
-      <div className="flex justify-between items-center gap-3 max-sm:flex-col-reverse max-sm:items-end">
+      <div className="flex max-sm:flex-col-reverse justify-between items-center max-sm:items-end gap-3">
         <InputGroup className="flex-1">
           <InputGroupAddon>
             <Search />
@@ -167,43 +167,45 @@ export default function Gamerules() {
       <form
         className="min-h-0 flex flex-col gap-4"
         onSubmit={form.handleSubmit(handleSubmit)}>
-        <div className="flex-1 overflow-y-auto o-scrollbar space-y-5 pr-2">
+        <div className="flex-1 pr-2 space-y-5 overflow-y-auto o-scrollbar">
           {
             Object.keys(serverGamerules).length > 0
             ? Array.from(gamerulesMap).map(([key, value]) => {
-                const preset = gamerulePresets.find(({ id, type }) => (id === key && typeof value === type));
+              const preset = gamerulePresets.find(({ id, type }) => (id === key && typeof value === type));
 
-                return (
-                  <Controller
-                    /** @see https://github.com/react-hook-form/react-hook-form/issues/10977#issuecomment-1737917718 */
-                    defaultValue={value}
-                    control={form.control}
-                    name={key}
-                    render={({ field, fieldState }) => (
-                      <Field
-                        orientation="horizontal"
-                        data-invalid={fieldState.invalid}
-                        className={cn(
-                          "p-3 gap-4 flex-wrap rounded-md border bg-background dark:bg-transparent",
-                          (searchString && !key.toLowerCase().includes(searchString.toLowerCase())) && "hidden"
-                        )}>
-                        <FieldContent className="min-w-0">
-                          <FieldLabel htmlFor={`${formId}-${field.name}`} className="max-w-full">
-                            {(preset && preset.icon) && <preset.icon size={17}/>}
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span tabIndex={0} className="text-ellipsis overflow-hidden">{key}</span>
-                              </TooltipTrigger>
-                              <TooltipContent>{preset?.name || key}</TooltipContent>
-                            </Tooltip>
-                          </FieldLabel>
-                          {(preset && preset.description) && <FieldDescription>{preset.description}</FieldDescription>}
-                          {fieldState.invalid && (
-                            <FieldError id={`${formId}-${field.name}-error`} errors={[fieldState.error]}/>
-                          )}
-                        </FieldContent>
-                        <div className="flex items-center gap-2">
-                          {typeof field.value === "boolean" ? (
+              return (
+                <Controller
+                  /** @see https://github.com/react-hook-form/react-hook-form/issues/10977#issuecomment-1737917718 */
+                  defaultValue={value}
+                  control={form.control}
+                  name={key}
+                  render={({ field, fieldState }) => (
+                    <Field
+                      orientation="horizontal"
+                      data-invalid={fieldState.invalid}
+                      className={cn(
+                        "p-3 rounded-md flex-wrap gap-4 border bg-background dark:bg-transparent",
+                        (searchString && !key.toLowerCase().includes(searchString.toLowerCase())) && "hidden"
+                      )}>
+                      <FieldContent className="min-w-0">
+                        <FieldLabel htmlFor={`${formId}-${field.name}`} className="max-w-full">
+                          {(preset && preset.icon) && <preset.icon size={17}/>}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span tabIndex={0} className="overflow-hidden text-ellipsis">{key}</span>
+                            </TooltipTrigger>
+                            <TooltipContent>{preset?.name || key}</TooltipContent>
+                          </Tooltip>
+                        </FieldLabel>
+                        {(preset && preset.description) && <FieldDescription>{preset.description}</FieldDescription>}
+                        {fieldState.invalid && (
+                          <FieldError id={`${formId}-${field.name}-error`} errors={[fieldState.error]}/>
+                        )}
+                      </FieldContent>
+                      <div className="flex items-center gap-2">
+                        {
+                          typeof field.value === "boolean"
+                          ? (
                             <Switch
                               id={`${formId}-${field.name}`}
                               aria-invalid={fieldState.invalid}
@@ -218,7 +220,8 @@ export default function Gamerules() {
                                 setChanged(true);
                               }}
                               className="cursor-pointer"/>
-                          ) : (
+                          )
+                          : (
                             <Input
                               id={`${formId}-${field.name}`}
                               aria-invalid={fieldState.invalid}
@@ -232,13 +235,14 @@ export default function Gamerules() {
                               }}
                               className="w-28"
                               autoComplete="off"/>
-                          )}
-                        </div>
-                      </Field>
-                    )}
-                    key={key}/>
-                );
-              })
+                          )
+                        }
+                      </div>
+                    </Field>
+                  )}
+                  key={key}/>
+              );
+            })
             : new Array(10).fill(null).map((_, i) => (
               <Skeleton className="h-11" key={i}/>
             ))
@@ -263,7 +267,7 @@ export default function Gamerules() {
               args={[
                 <><kbd>ctrl</kbd>+<kbd>S</kbd></>
               ]}
-              className="mr-2 text-sm text-muted-foreground max-sm:hidden"/>
+              className="mr-2 max-sm:hidden text-sm text-muted-foreground"/>
             <Button
               type="reset"
               variant="outline"

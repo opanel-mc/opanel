@@ -49,6 +49,7 @@ export function LoadingBar() {
     }, UPDATE_INTERVAL_MS);
 
     return () => {
+      // oxlint-disable-next-line legibility/prefer-guard-clauses
       if(timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;

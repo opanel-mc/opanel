@@ -68,22 +68,22 @@ export function SaveCard({
   return (
     <Card
       className={cn(
-        "rounded-md min-h-fit p-3 flex flex-col justify-between dark:bg-transparent hover:bg-muted cursor-pointer",
+        "min-h-fit p-3 rounded-md flex flex-col justify-between dark:bg-transparent hover:bg-muted cursor-pointer",
         isSelected && "bg-green-50 hover:bg-background border-green-600 dark:bg-green-950 dark:border-green-900",
         className
       )}
       onClick={() => handleSetCurrent()}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className="w-full flex flex-col gap-1 px-1 overflow-hidden">
+          <div className="w-full px-1 flex flex-col gap-1 overflow-hidden">
             <MinecraftText className="wrap-anywhere">{base64ToString(displayName)}</MinecraftText>
-            <span className="text-sm text-muted-foreground w-full overflow-hidden whitespace-nowrap text-ellipsis">{name}</span>
+            <span className="w-full overflow-hidden text-sm text-muted-foreground text-ellipsis whitespace-nowrap">{name}</span>
           </div>
         </TooltipTrigger>
         <TooltipContent>{path}</TooltipContent>
       </Tooltip>
       <div className="flex justify-between items-center">
-        <div className="flex items-center flex-wrap gap-3 pl-1">
+        <div className="pl-1 flex flex-wrap items-center gap-3">
           <span className="text-sm">{gameModeToString(defaultGameMode)}</span>
           {isPrimaryWorld && (
             <Badge variant="outline" className="h-fit border-emerald-700 dark:border-green-900">

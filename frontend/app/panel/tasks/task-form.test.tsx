@@ -37,13 +37,17 @@ it("keeps edits when toggling a task but clears them when switching to an identi
 describe("task form save shortcut", () => {
   it.each(["create", "edit"] as const)("submits once with Ctrl+S in %s mode", async (mode) => {
     const onSave = vi.fn();
-    const task = mode === "create" ? undefined : {
-      id: "existing",
-      name: btoa("My task"),
-      cron: "0 0 * * *",
-      commands: ["say hello"],
-      enabled: true
-    };
+    const task = (
+      mode === "create"
+      ? undefined
+      : {
+        id: "existing",
+        name: btoa("My task"),
+        cron: "0 0 * * *",
+        commands: ["say hello"],
+        enabled: true
+      }
+    );
     const { rerender } = render(<TaskForm task={task} onSave={onSave} disabled/>);
     const editor = await screen.findByTestId("monaco-editor");
     const shortcut = { key: "s", ctrlKey: true };

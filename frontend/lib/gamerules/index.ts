@@ -25,7 +25,7 @@ export type GameruleTranslations = Record<string, Pick<Gamerule, "name" | "descr
 
 export type ServerGamerules = Record<string, boolean | number>;
 
-const translations: Record<LanguageCode, { default: GameruleTranslations; wikiUrl: string }> = {
+const translations: Record<LanguageCode, { default: GameruleTranslations, wikiUrl: string }> = {
   "zh-cn": zhCN,
   "zh-tw": zhTW,
   "zh-hk": zhHK,
@@ -38,7 +38,7 @@ const translations: Record<LanguageCode, { default: GameruleTranslations; wikiUr
 
 export function getGamerulePresets(language: LanguageCode, legacy = false): Gamerule[] {
   const texts = translations[language]?.default;
-  return (legacy ? gamerulePresetsOld : gamerulePresets).map(preset => ({
+  return (legacy ? gamerulePresetsOld : gamerulePresets).map((preset) => ({
     ...preset,
     name: texts?.[preset.id]?.name ?? "",
     description: texts?.[preset.id]?.description ?? ""

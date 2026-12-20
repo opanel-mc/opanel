@@ -123,7 +123,7 @@ export default function Thanks() {
           </p>
           <div className="flex flex-col items-end max-md:items-center *:whitespace-nowrap">
             <span className="font-semibold">Shirasawa</span>
-            <a href={`https://github.com/neko-craft/NekoMaid`} target="_blank" rel="noopener noreferrer">
+            <a href="https://github.com/neko-craft/NekoMaid" target="_blank" rel="noopener noreferrer">
               neko-craft/NekoMaid
             </a>
           </div>

@@ -11,7 +11,7 @@ const VIEWPORT_QUERY_KEY = "v";
 const COORD_LIMIT = 2_000_000;
 
 export interface UseMapTilesOptions {
-  postWorkerMessage: (msg: MainToWorker) => void;
+  postWorkerMessage: (msg: MainToWorker) => void
 }
 
 type ViewportUpdateKind = "viewport" | "requestTiles" | "refresh";
@@ -34,8 +34,10 @@ function parseViewportFromUrl(): { x: number, z: number, zoom: number } {
   let zoom = parseFloat(zoomStr);
 
   if(
-    !Number.isFinite(x) || !Number.isFinite(z)
-    || Math.abs(x) > COORD_LIMIT || Math.abs(z) > COORD_LIMIT
+    !Number.isFinite(x)
+    || !Number.isFinite(z)
+    || Math.abs(x) > COORD_LIMIT
+    || Math.abs(z) > COORD_LIMIT
   ) {
     x = 0;
     z = 0;

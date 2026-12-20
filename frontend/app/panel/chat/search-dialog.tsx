@@ -113,7 +113,7 @@ export function SearchDialog({
               <TabsTrigger value="server">{$("chat.search.tab.server")}</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="o-scrollbar flex h-80 flex-col overflow-y-auto pr-1">
+          <div className="h-80 pr-1 flex flex-col overflow-y-auto o-scrollbar">
             {
               !normalizedSearchString
               ? (
@@ -140,11 +140,11 @@ export function SearchDialog({
                 </Empty>
               )
               : (
-                <div className="flex flex-col gap-2 py-1">
+                <div className="py-1 flex flex-col gap-2">
                   {results.map((message) => (
                     <button
                       type="button"
-                      className="w-full rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/60 cursor-pointer"
+                      className="w-full px-2 py-2 rounded-md hover:bg-muted/60 text-left transition-colors cursor-pointer"
                       onClick={() => handleSelect(message.id)}
                       key={message.id}>
                       <ChatMessageItem {...message}/>

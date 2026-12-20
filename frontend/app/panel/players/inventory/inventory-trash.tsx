@@ -32,9 +32,9 @@ export function InventoryTrash({
       role="button"
       className={cn(
         "h-10 max-md:h-8 aspect-square p-1 select-none",
-        "flex items-center justify-center border rounded-sm",
-        "bg-red-100/70 border-red-200 text-red-600",
-        "dark:bg-red-950/60 dark:border-red-950 dark:text-red-400",
+        "rounded-sm flex justify-center border items-center",
+        "border-red-200 bg-red-100/70 text-red-600",
+        "dark:border-red-950 dark:bg-red-950/60 dark:text-red-400",
         canDelete && "hover:bg-red-200 dark:hover:bg-red-950",
         className
       )}

@@ -8,7 +8,7 @@ const richStylingMap: Record<string, keyof HTMLElementTagNameMap> = {
   "b": "b",
   "i": "i",
   "s": "span"
-}
+};
 
 export function localize(id: TranslationKey): string {
   return languages[getSettings("system.language")][id] || id;
@@ -89,4 +89,4 @@ export const $mc = (itemId: string) => {
   if(text === itemKey) text = localize(blockKey);
   if(text === blockKey) text = itemId;
   return text;
-}
+};

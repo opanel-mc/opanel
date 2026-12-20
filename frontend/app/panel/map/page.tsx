@@ -149,10 +149,10 @@ function MapPlayerList({
             <Button
               key={uuid}
               variant="ghost"
-              className="px-2 w-full justify-start rounded-sm cursor-pointer"
+              className="w-full px-2 rounded-sm justify-start cursor-pointer"
               onClick={() => {
                 onLocate(position);
-                isMobile && setOpen(false)
+                isMobile && setOpen(false);
               }}>
               <PlayerAvatar name={name} className="size-5 shrink-0"/>
               <span className="truncate">{name}</span>
@@ -278,7 +278,7 @@ export default function ServerMap() {
     <SubPage
       title={$("map.title")}
       showHeader={false}
-      className="min-h-0 bg-background p-0!">
+      className="min-h-0 p-0! bg-background">
       <div className="relative w-full h-full shadow-[inset_0px_0px_20px_4px_rgba(0,0,0,0.14)]">
         <MapCanvas
           key={save}
@@ -313,9 +313,9 @@ export default function ServerMap() {
           </MapPlayerList>
         )}
 
-        <div className="absolute bottom-6 left-6 bg-accent border min-w-xs max-sm:min-w-40 h-10 rounded-lg shadow-xl flex items-center max-sm:flex-row-reverse">
+        <div className="absolute bottom-6 left-6 min-w-xs border max-sm:min-w-40 h-10 rounded-lg flex max-sm:flex-row-reverse items-center bg-accent shadow-xl">
           <Select value={save} onValueChange={setSave}>
-            <SelectTrigger className="w-38 shrink-0 bg-transparent! border-0 ring-0! outline-none px-4 max-sm:hidden cursor-pointer">
+            <SelectTrigger className="w-38 shrink-0 px-4 border-0 outline-none ring-0! max-sm:hidden bg-transparent! cursor-pointer">
               <SelectValue>
                 <span className="truncate">{save}</span>
               </SelectValue>
@@ -326,7 +326,7 @@ export default function ServerMap() {
               ))}
             </SelectContent>
           </Select>
-          <span className={cn("ml-auto shrink-0 whitespace-nowrap max-sm:mr-1 px-2 text-xs", googleSansCode.className)}>
+          <span className={cn("ml-auto shrink-0 max-sm:mr-1 px-2 text-xs whitespace-nowrap", googleSansCode.className)}>
             {coord ? `${coord.x.toFixed(0)} ${coord.z.toFixed(0)}` : ""}
           </span>
           <Button
@@ -373,7 +373,7 @@ export default function ServerMap() {
         </div>
 
         {settings.debugMode && (
-          <div className={cn("pointer-events-none absolute top-2 right-2 min-w-24 px-1 py-0.5 bg-accent/50 text-xs flex flex-col items-end gap-1", googleSansCode.className)}>
+          <div className={cn("pointer-events-none absolute top-2 right-2 min-w-24 px-1 py-0.5 flex flex-col items-end gap-1 bg-accent/50 text-xs", googleSansCode.className)}>
             <span>W: {viewportSize.width.toFixed(2)}</span>
             <span>H: {viewportSize.height.toFixed(2)}</span>
             <span>{fps} FPS</span>

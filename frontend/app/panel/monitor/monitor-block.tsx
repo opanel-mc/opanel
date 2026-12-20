@@ -134,7 +134,7 @@ type ActivityChartData = {
   dateLabel: string
   fullDateLabel: string
   playerCount: number
-}
+};
 
 function formatActivityDate(dateText: string | null, options: Intl.DateTimeFormatOptions): string {
   if(!dateText) return "";
@@ -492,14 +492,14 @@ function TpsMonitorStatus() {
       className: "border-red-600/30 bg-red-500/10 text-red-700 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-300",
       dotClassName: "bg-red-600 dark:bg-red-400"
     };
-  }
+  };
   const tpsStatus = getTpsStatus(latestTps);
 
   return (
     <Badge
       variant="outline"
       title={`${latestTps.toFixed(1)} TPS`}
-      className={cn("cursor-help gap-1.5 px-2 py-0.5", tpsStatus.className)}>
+      className={cn("px-2 py-0.5 gap-1.5 cursor-help", tpsStatus.className)}>
       <div className={cn("w-2 h-2 rounded-full", tpsStatus.dotClassName)}/>
       {tpsStatus.label}
     </Badge>
@@ -515,16 +515,20 @@ export function TpsMonitorBlock({ className }: {
     <MonitorBlock
       title="TPS"
       description={$("monitor.tps.description")}
-      additionalInfo={mode === "history" ? (
-        <MonitorHistoryAverage metrics={["tps"]}>
-          {({ tps }) => (
-            <span className={cn("text-xs", googleSansCode.className)}>
-              <span className="mr-3">{$("monitor.history.average")}</span>
-              {`${tps.toFixed(1)} TPS`}
-            </span>
-          )}
-        </MonitorHistoryAverage>
-      ) : <TpsMonitorStatus />}
+      additionalInfo={
+        mode === "history"
+        ? (
+          <MonitorHistoryAverage metrics={["tps"]}>
+            {({ tps }) => (
+              <span className={cn("text-xs", googleSansCode.className)}>
+                <span className="mr-3">{$("monitor.history.average")}</span>
+                {`${tps.toFixed(1)} TPS`}
+              </span>
+            )}
+          </MonitorHistoryAverage>
+        )
+        : <TpsMonitorStatus />
+      }
       className={className}>
       <MonitorHistoryChart series={TPS_NAVIGATOR_SERIES}>
         {(data, isHistory, range) => (
@@ -592,18 +596,18 @@ function NetworkMonitorValues({ data, children }: PropsWithChildren<{
   data: Pick<MonitorData, "networkUpload" | "networkDownload"> | null
 }>) {
   return (
-    <span className={cn("text-xs flex items-center [&>svg]:size-3", googleSansCode.className)}>
+    <span className={cn("flex items-center text-xs [&>svg]:size-3", googleSansCode.className)}>
       {children}
       <MoveUp />
       {`${data ? formatDataSize(data.networkUpload) : "0 KB"}/s`}
       <MoveDown className="ml-2"/>
       {`${data ? formatDataSize(data.networkDownload) : "0KB"}/s`}
       <ArrowUpDown className="ml-2 mr-1"/>
-      {`${
+      {`${(
         data
         ? formatDataSize((data.networkUpload + data.networkDownload) / 2)
         : "0KB"
-      }/s`}
+      )}/s`}
     </span>
   );
 }
@@ -628,15 +632,19 @@ export function NetworkMonitorBlock({ className }: {
     <MonitorBlock
       title={$("monitor.network.title")}
       description={$("monitor.network.description")}
-      additionalInfo={mode === "history" ? (
-        <MonitorHistoryAverage metrics={["networkUpload", "networkDownload"]}>
-          {(averages) => (
-            <NetworkMonitorValues data={averages}>
-              <span className="mr-3">{$("monitor.history.average")}</span>
-            </NetworkMonitorValues>
-          )}
-        </MonitorHistoryAverage>
-      ) : <NetworkMonitorStatus />}
+      additionalInfo={
+        mode === "history"
+        ? (
+          <MonitorHistoryAverage metrics={["networkUpload", "networkDownload"]}>
+            {(averages) => (
+              <NetworkMonitorValues data={averages}>
+                <span className="mr-3">{$("monitor.history.average")}</span>
+              </NetworkMonitorValues>
+            )}
+          </MonitorHistoryAverage>
+        )
+        : <NetworkMonitorStatus />
+      }
       className={className}>
       <MonitorHistoryChart series={NETWORK_NAVIGATOR_SERIES}>
         {(data, isHistory, range) => (
@@ -706,7 +714,7 @@ function DiskIOMonitorValues({ data, children }: PropsWithChildren<{
   data: Pick<MonitorData, "diskRead" | "diskWrite"> | null
 }>) {
   return (
-    <span className={cn("text-xs flex items-center [&>svg]:size-3", googleSansCode.className)}>
+    <span className={cn("flex items-center text-xs [&>svg]:size-3", googleSansCode.className)}>
       {children}
       <span className="mr-2">Read</span>
       {`${data ? formatDataSize(data.diskRead) : "0 KB"}/s`}
@@ -736,15 +744,19 @@ export function DiskIOMonitorBlock({ className }: {
     <MonitorBlock
       title={$("monitor.disk-io.title")}
       description={$("monitor.disk-io.description")}
-      additionalInfo={mode === "history" ? (
-        <MonitorHistoryAverage metrics={["diskRead", "diskWrite"]}>
-          {(averages) => (
-            <DiskIOMonitorValues data={averages}>
-              <span className="mr-3">{$("monitor.history.average")}</span>
-            </DiskIOMonitorValues>
-          )}
-        </MonitorHistoryAverage>
-      ) : <DiskIOMonitorStatus />}
+      additionalInfo={
+        mode === "history"
+        ? (
+          <MonitorHistoryAverage metrics={["diskRead", "diskWrite"]}>
+            {(averages) => (
+              <DiskIOMonitorValues data={averages}>
+                <span className="mr-3">{$("monitor.history.average")}</span>
+              </DiskIOMonitorValues>
+            )}
+          </MonitorHistoryAverage>
+        )
+        : <DiskIOMonitorStatus />
+      }
       className={className}>
       <MonitorHistoryChart series={DISK_NAVIGATOR_SERIES}>
         {(data, isHistory, range) => (

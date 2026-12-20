@@ -51,15 +51,15 @@ export function TimeCard({
       {
         ctx && (
           <>
-            <div className="flex flex-col gap-1 justify-center items-center">
+            <div className="flex flex-col justify-center items-center gap-1">
               <div className="text-2xl font-bold">{millisToTime(uptime)}</div>
-              <span className="text-xs text-center max-xl:text-sm text-muted-foreground">{$("dashboard.time.uptime")}</span>
+              <span className="text-xs text-center text-muted-foreground max-xl:text-sm">{$("dashboard.time.uptime")}</span>
             </div>
             <Tooltip>
               <TooltipTrigger>
-                <div className="h-full flex flex-col gap-1 justify-center items-center">
+                <div className="h-full flex flex-col justify-center items-center gap-1">
                   <div className="text-2xl font-bold">{gameTickToTime(ingameTime % dayTicks)}</div>
-                  <span className="text-xs max-xl:text-sm text-muted-foreground">{$("dashboard.time.ingame-time")}</span>
+                  <span className="text-xs text-muted-foreground max-xl:text-sm">{$("dashboard.time.ingame-time")}</span>
                 </div>
               </TooltipTrigger>
               <TooltipContent>{$("dashboard.time.ingame-time.tooltip")}</TooltipContent>

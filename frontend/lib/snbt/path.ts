@@ -38,7 +38,10 @@ export function parsePath(path: NbtPathSegment): NbtPath {
       if(current !== "") {
         tokens.push(current);
         current = "";
-      } else if(tokens.length === 0 || typeof tokens[tokens.length - 1] === "number") {
+      } else if(
+        tokens.length === 0
+        || typeof tokens[tokens.length - 1] === "number"
+      ) {
         throw new Error("Unexpected opening bracket");
       }
       inBracket = true;

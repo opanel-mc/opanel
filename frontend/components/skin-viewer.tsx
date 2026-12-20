@@ -69,13 +69,13 @@ export function SkinViewer({
   }, [loadCape]);
 
   return (
-    <div className="group/skin-viewer relative">
-      <canvas ref={canvasRef} className="block h-[150px] w-full"/>
+    <div className="relative group/skin-viewer">
+      <canvas ref={canvasRef} className="w-full h-[150px] block"/>
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="cursor-pointer absolute top-1 right-1 *:fill-foreground *:stroke-transparent opacity-0 duration-100 pointer-events-none group-hover/skin-viewer:opacity-100 group-hover/skin-viewer:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto"
+        className="group-hover/skin-viewer:pointer-events-auto pointer-events-none focus-visible:pointer-events-auto absolute top-1 right-1 group-hover/skin-viewer:opacity-100 opacity-0 focus-visible:opacity-100 duration-100 cursor-pointer *:fill-foreground *:stroke-transparent"
         title={$(isAnimated ? "skin-viewer.pause" : "skin-viewer.play")}
         onClick={() => setIsAnimated((current) => !current)}>
         {isAnimated ? <Pause /> : <Play />}

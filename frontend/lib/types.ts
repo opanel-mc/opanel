@@ -130,7 +130,7 @@ export interface PlayerInventory {
 export type Whitelist = {
   name: string
   uuid: string
-}[]
+}[];
 
 export interface Plugin {
   fileName: string // base64
@@ -172,7 +172,7 @@ export interface ScheduledTask {
 
 export interface ActivityData {
   date: string | null // yyyy-MM-dd'T'HH:mm:ss
-  players: { name: string; uuid: string }[]
+  players: { name: string, uuid: string }[]
 }
 
 export type EditorRefType = Parameters<OnMount>[0];
@@ -345,4 +345,4 @@ export type GithubReleaseResponse = {
   prerelease: boolean
   published_at: string
   body: string
-}[]
+}[];

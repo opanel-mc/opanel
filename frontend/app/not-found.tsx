@@ -13,7 +13,7 @@ export default function NotFound() {
 
   return (
     <div className="w-screen h-screen flex justify-center items-center">
-      <div className="text-center space-y-4">
+      <div className="space-y-4 text-center">
         <h1 className={cn("text-9xl text-muted-foreground", googleSansCode.className)}>{"{404}"}</h1>
         <p className="text-lg">{$("not-found.description")}</p>
         <div className="mt-10 space-x-2 [&>*]:cursor-pointer">

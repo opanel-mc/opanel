@@ -67,7 +67,7 @@ export default function Logs() {
   }, []);
 
   const archiveDates = useMemo(() => {
-    const dates: { year: string; month: string; day: string }[] = [];
+    const dates: { year: string, month: string, day: string }[] = [];
     for(const name of logs) {
       const match = LOG_ARCHIVE_PATTERN.exec(name);
       if(match) dates.push({ year: match[1], month: match[2], day: match[3] });
@@ -129,7 +129,7 @@ export default function Logs() {
       className="flex-1 flex flex-col gap-5">
       <div className="flex justify-between items-center gap-2">
         <Select value={year} onValueChange={setYear}>
-          <SelectTrigger className="min-lg:w-32 max-lg:flex-1">
+          <SelectTrigger className="max-lg:flex-1 min-lg:w-32">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -141,7 +141,7 @@ export default function Logs() {
         </Select>
 
         <Select value={month} onValueChange={setMonth}>
-          <SelectTrigger className="min-lg:w-32 max-lg:flex-1">
+          <SelectTrigger className="max-lg:flex-1 min-lg:w-32">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -153,7 +153,7 @@ export default function Logs() {
         </Select>
         
         <Select value={day} onValueChange={setDay}>
-          <SelectTrigger className="min-lg:w-32 max-lg:flex-1">
+          <SelectTrigger className="max-lg:flex-1 min-lg:w-32">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -181,14 +181,14 @@ export default function Logs() {
           asChild>
           <Button
             variant="destructive"
-            className="cursor-pointer max-md:hidden">
+            className="max-md:hidden cursor-pointer">
             <Trash2 />
             {$("logs.clear")}
           </Button>
         </Alert>
       </div>
 
-      <div className="flex items-center gap-2 min-lg:hidden">
+      <div className="flex min-lg:hidden items-center gap-2">
         <InputGroup>
           <InputGroupAddon>
             <Search />
@@ -206,7 +206,7 @@ export default function Logs() {
           asChild>
           <Button
             variant="destructive"
-            className="cursor-pointer min-md:hidden">
+            className="min-md:hidden cursor-pointer">
             <Trash2 />
             {$("logs.clear")}
           </Button>

@@ -39,7 +39,7 @@ export const ItemExplorer = memo(({
 
   return (
     <div className={cn("min-h-0 flex flex-col gap-2", className)}>
-      <div className="flex-1 border rounded-sm bg-background dark:bg-transparent flex flex-wrap content-start overflow-y-auto o-scrollbar">
+      <div className="flex-1 border rounded-sm flex flex-wrap overflow-y-auto bg-background content-start dark:bg-transparent o-scrollbar">
         {
           items.map((item) => (
             <InventoryItem

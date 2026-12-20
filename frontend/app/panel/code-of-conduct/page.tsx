@@ -139,7 +139,11 @@ export default function CodeOfConduct() {
 
   // Update the editor value when the current editing file is changed
   useEffect(() => {
-    if(!currentEditing || !codeOfConducts || !codeOfConducts.has(currentEditing)) return;
+    if(
+      !currentEditing
+      || !codeOfConducts
+      || !codeOfConducts.has(currentEditing)
+    ) return;
 
     setEditorValue(codeOfConducts.get(currentEditing) ?? "");
     setOriginalValue(codeOfConducts.get(currentEditing) ?? "");

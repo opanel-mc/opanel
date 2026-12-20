@@ -64,7 +64,7 @@ function Section({ className, children }: PropsWithChildren & {
   className?: string
 }) {
   return (
-    <div className={cn("bg-background dark:bg-transparent border rounded-md flex flex-col", className)}>{children}</div>
+    <div className={cn("rounded-md flex border flex-col bg-background dark:bg-transparent", className)}>{children}</div>
   );
 }
 
@@ -94,7 +94,7 @@ function SettingsItem<K extends keyof SettingsStorageType>({
   control: React.ReactNode
 }) {
   return (
-    <div id={id} className="flex justify-between items-center flex-wrap gap-2 px-4 py-3 border-b last:border-b-0">
+    <div id={id} className="px-4 py-3 border-b last:border-b-0 flex flex-wrap justify-between items-center gap-2">
       <div className="flex flex-col gap-1">
         <span className="text-sm">{name}</span>
         <span className="text-xs text-muted-foreground whitespace-pre-line">{description}</span>
@@ -109,9 +109,11 @@ export default function Settings() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabFromUrl = searchParams.get("tab");
-  const currentTab = (SETTINGS_TAB_VALUES as readonly string[]).includes(tabFromUrl ?? "")
+  const currentTab = (
+    (SETTINGS_TAB_VALUES as readonly string[]).includes(tabFromUrl ?? "")
     ? (tabFromUrl as (typeof SETTINGS_TAB_VALUES)[number])
-    : "general";
+    : "general"
+  );
   const [openLaunchCommand, setOpenLaunchCommand] = useState(false);
   const [mapFeatureEnabled, setMapFeatureEnabled] = useState(false);
   const [showInfoLevel, setShowInfoLevel] = useState(getSettings("terminal.log-levels").includes("INFO"));
@@ -155,7 +157,11 @@ export default function Settings() {
   };
 
   useEffect(() => {
-    if(searchParams.has("openLaunchCommand") && pathname.startsWith("/panel/settings")) {
+    // oxlint-disable-next-line legibility/prefer-guard-clauses
+    if(
+      searchParams.has("openLaunchCommand")
+      && pathname.startsWith("/panel/settings")
+    ) {
       setOpenLaunchCommand(true);
       toast.warning($("settings.server.launch-command.required"));
       
@@ -188,7 +194,7 @@ export default function Settings() {
       title={$("settings.title")}
       icon={<SettingsIcon />}
       pageClassName="min-xl:px-64!">
-      <div className="mb-4 flex justify-end min-sm:hidden">
+      <div className="mb-4 flex min-sm:hidden justify-end">
         <Button
           variant="outline"
           className="cursor-pointer"
@@ -318,8 +324,8 @@ export default function Settings() {
                 id="system.language"
                 name={
                   <span className="flex items-center gap-1">
-                    {LANGUAGE_FLAGS.map(src => (
-                      <img key={src} src={src} alt="" className="aspect-3/2 h-3 shrink-0 rounded-xs sm:h-3.5"/>
+                    {LANGUAGE_FLAGS.map((src) => (
+                      <img key={src} src={src} alt="" className="aspect-3/2 h-3 shrink-0 sm:h-3.5 rounded-xs"/>
                     ))}
                   </span>
                 }

@@ -12,8 +12,8 @@ function showBulletinToast(bulletin: ResolvedBulletin) {
   const toastId = `bulletin:${bulletin.readKey}`;
   const toastFn = (
     bulletin.level === "critical"
-      ? toast.error
-      : (bulletin.level === "warning" ? toast.warning : toast.info)
+    ? toast.error
+    : (bulletin.level === "warning" ? toast.warning : toast.info)
   );
 
   const dismissAndRecord = () => {
@@ -38,28 +38,32 @@ function showBulletinToast(bulletin: ResolvedBulletin) {
           className="text-xs"
           onNavigateInternal={dismissToast}/>
         {bulletin.actions.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-0.5">
+          <div className="pt-0.5 flex flex-wrap gap-2">
             {bulletin.actions.map((action, index) => {
               const isExternal = isExternalBulletinUrl(action.url);
               const linkClass = "inline-flex items-center gap-1 text-xs font-medium underline underline-offset-2 hover:opacity-80";
-              return isExternal ? (
-                <a
-                  key={`${action.url}-${index}`}
-                  href={action.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={linkClass}>
-                  {action.label}
-                  <SquareArrowOutUpRight className="size-3"/>
-                </a>
-              ) : (
-                <Link
-                  key={`${action.url}-${index}`}
-                  href={action.url}
-                  className={linkClass}
-                  onNavigate={dismissToast}>
-                  {action.label}
-                </Link>
+              return (
+                isExternal
+                ? (
+                  <a
+                    key={`${action.url}-${index}`}
+                    href={action.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={linkClass}>
+                    {action.label}
+                    <SquareArrowOutUpRight className="size-3"/>
+                  </a>
+                )
+                : (
+                  <Link
+                    key={`${action.url}-${index}`}
+                    href={action.url}
+                    className={linkClass}
+                    onNavigate={dismissToast}>
+                    {action.label}
+                  </Link>
+                )
               );
             })}
           </div>

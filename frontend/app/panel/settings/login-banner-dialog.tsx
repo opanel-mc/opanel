@@ -63,10 +63,10 @@ export function LoginBannerDialog({
   };
 
   useEffect(() => {
-    if(!dialogOpen) {
-      setFile(null);
-      setPreviewDataUrl(null);
-    }
+    if(dialogOpen) return;
+    
+    setFile(null);
+    setPreviewDataUrl(null);
   }, [dialogOpen]);
 
   return (
@@ -84,18 +84,18 @@ export function LoginBannerDialog({
             <div
               className="flex-2/5 h-full bg-cover bg-center shadow-[inset_0px_0px_35px_-15px_rgba(0,0,0,0.85)]"
               style={{ backgroundImage: `url(${previewDataUrl ?? `${apiUrl}/assets/login-banner?t=${timestamp}`})` }}/>
-            <div className="flex-3/5 border-l z-10 flex justify-center items-center">
+            <div className="flex-3/5 border-l flex justify-center items-center z-10">
               <div className="flex flex-col items-center gap-6">
                 <Brand className="[&_svg]:w-20"/>
                 <div className="aspect-[3/2] w-24 p-1.5 rounded-xs border flex flex-col gap-1">
                   <div className="w-2/5 h-0.5 bg-foreground"/>
-                  <div className="w-4/5 h-0.5 bg-muted-foreground mb-auto"/>
+                  <div className="w-4/5 h-0.5 mb-auto bg-muted-foreground"/>
                   <div className="flex justify-between">
                     <div className="w-1/5 h-0.5 bg-foreground"/>
                     <div className="w-1/5 h-0.5 bg-muted-foreground"/>
                   </div>
                   <div className="h-2.5 rounded-xs border"/>
-                  <div className="h-2.5 bg-foreground rounded-xs opacity-50"/>
+                  <div className="h-2.5 rounded-xs bg-foreground opacity-50"/>
                 </div>
               </div>
             </div>

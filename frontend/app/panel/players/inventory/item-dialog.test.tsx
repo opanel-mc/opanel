@@ -42,8 +42,8 @@ vi.mock("@/lib/nbt/snbt-format", async () => {
 });
 
 function renderItemDialog(options?: {
-  snbt?: string,
-  disabled?: boolean,
+  snbt?: string
+  disabled?: boolean
   id?: string
 }) {
   const updateItemNBT = vi.fn();

@@ -90,11 +90,13 @@ export function ContainerEditor({
           data-container-size={container.size}
           className={cn(
             "w-[calc(9*48px+2px)] max-md:w-[calc(9*32px+2px)] max-w-full",
-            "grid grid-cols-9 content-start border rounded-sm",
+            "rounded-sm grid content-start border grid-cols-9",
             "[&>*]:border-r [&>*]:border-b [&>*:nth-child(9n)]:border-r-0",
-            container.size > 45
+            (
+              container.size > 45
               ? "max-h-[calc(5*48px+2px)] max-md:max-h-[calc(5*32px+2px)] overflow-x-hidden overflow-y-auto o-scrollbar"
               : "overflow-hidden"
+            )
           )}>
           {container.items.map((item) => (
             <InventoryItem
@@ -102,7 +104,7 @@ export function ContainerEditor({
               interactionMode="container"
               onInteract={handleInteract}
               rightDragState={rightDragState}
-              className="min-w-0 w-full max-md:h-[32px]"
+              className="w-full min-w-0 max-md:h-[32px]"
               key={item.slot}/>
           ))}
         </div>
@@ -118,7 +120,7 @@ export function ContainerEditor({
               itemStack={heldItem}
               held
               interactionMode="container"
-              className="fixed top-0 left-0 z-[90] bg-transparent!"
+              className="fixed top-0 left-0 bg-transparent! z-[90]"
               ref={heldItemElemRef}/>
           ),
           document.body

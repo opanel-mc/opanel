@@ -150,7 +150,7 @@ export function PlayerSheet({
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    className="cursor-pointer text-muted-foreground! hover:bg-transparent! *:size-3!"
+                    className="hover:bg-transparent! text-muted-foreground! cursor-pointer *:size-3!"
                     onClick={() => copyToClipboard(player.name)}>
                     <Copy />
                   </Button>
@@ -164,7 +164,7 @@ export function PlayerSheet({
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  className="cursor-pointer text-muted-foreground! hover:bg-transparent! *:size-3!"
+                  className="hover:bg-transparent! text-muted-foreground! cursor-pointer *:size-3!"
                   onClick={() => copyToClipboard(player.uuid)}>
                   <Copy />
                 </Button>
@@ -191,7 +191,7 @@ export function PlayerSheet({
                           asChild>
                           <button
                             type="button"
-                            className="cursor-pointer mr-1.5 text-destructive">
+                            className="mr-1.5 text-destructive cursor-pointer">
                             <Ban size={12}/>
                           </button>
                         </Alert>
@@ -210,7 +210,7 @@ export function PlayerSheet({
                 <span className={cn("text-xs", googleSansCode.className)}>
                   <button
                     type="button"
-                    className="cursor-pointer mr-1.5 text-muted-foreground! hover:bg-transparent! *:size-3!"
+                    className="mr-1.5 hover:bg-transparent! text-muted-foreground! cursor-pointer *:size-3!"
                     onClick={() => copyToClipboard(positionStr)}>
                     <Copy size={12}/>
                   </button>

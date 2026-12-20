@@ -50,7 +50,7 @@ export function InventoryContent({
 
   return (
     <div className="w-fit">
-      <div className="flex justify-end items-center gap-2 mb-4">
+      <div className="mb-4 flex justify-end items-center gap-2">
         <Label>{$("players.inventory.nbt-mode.label")}</Label>
         <Switch
           disabled={heldItem !== null}
@@ -94,28 +94,28 @@ export function InventoryContent({
         {/** Main */}
         <section className="flex-3 grid-rows-3 [&_*]:data-[slot=inventory-item]:nth-[n+19]:border-b-0">
           {inventory.main.items.slice(9, 36).map((item, i) => (
-              <InventoryItem
-                itemStack={item}
-                inventoryType={InventoryType.MAIN}
-                nbtEditMode={nbtEditMode}
-                onInteract={onInteract}
-                onUpdateItemNBT={onUpdateItemNBT}
-                rightDragState={rightDragState}
-                key={i}/>
+            <InventoryItem
+              itemStack={item}
+              inventoryType={InventoryType.MAIN}
+              nbtEditMode={nbtEditMode}
+              onInteract={onInteract}
+              onUpdateItemNBT={onUpdateItemNBT}
+              rightDragState={rightDragState}
+              key={i}/>
           ))}
         </section>
 
         {/** Main (Hotbar) */}
         <section className="flex-1 grid-rows-1 [&_*]:data-[slot=inventory-item]:border-b-0">
           {inventory.main.items.slice(0, 9).map((item, i) => (
-              <InventoryItem
-                itemStack={item}
-                inventoryType={InventoryType.MAIN}
-                nbtEditMode={nbtEditMode}
-                onInteract={onInteract}
-                onUpdateItemNBT={onUpdateItemNBT}
-                rightDragState={rightDragState}
-                key={i}/>
+            <InventoryItem
+              itemStack={item}
+              inventoryType={InventoryType.MAIN}
+              nbtEditMode={nbtEditMode}
+              onInteract={onInteract}
+              onUpdateItemNBT={onUpdateItemNBT}
+              rightDragState={rightDragState}
+              key={i}/>
           ))}
         </section>
 
@@ -125,14 +125,14 @@ export function InventoryContent({
         </h2>
         <section className="flex-3 grid-rows-3 [&_*]:data-[slot=inventory-item]:nth-[n+19]:border-b-0">
           {inventory.enderChest.items.map((item, i) => (
-              <InventoryItem
-                itemStack={item}
-                inventoryType={InventoryType.ENDER_CHEST}
-                nbtEditMode={nbtEditMode}
-                onInteract={onInteract}
-                onUpdateItemNBT={onUpdateItemNBT}
-                rightDragState={rightDragState}
-                key={i}/>
+            <InventoryItem
+              itemStack={item}
+              inventoryType={InventoryType.ENDER_CHEST}
+              nbtEditMode={nbtEditMode}
+              onInteract={onInteract}
+              onUpdateItemNBT={onUpdateItemNBT}
+              rightDragState={rightDragState}
+              key={i}/>
           ))}
         </section>
         <InventoryTrash

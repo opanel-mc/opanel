@@ -1,3 +1,8 @@
+import type {
+  ConsoleLog,
+  TerminalClient,
+  ConsoleLogLevel,
+} from "@/lib/ws/terminal";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { format } from "date-format-parse";
 import { v7 as uuidv7 } from "uuid";
@@ -5,11 +10,6 @@ import AnsiConverter from "@/lib/ansi-to-html";
 import { cn, purifyUnsafeText } from "@/lib/utils";
 import { getSettings } from "@/lib/settings";
 import { googleSansCode } from "@/lib/fonts";
-import {
-  type ConsoleLog,
-  type TerminalClient,
-  type ConsoleLogLevel,
-} from "@/lib/ws/terminal";
 import { parseTextToANSI, secSign } from "@/lib/formatting-codes/text";
 
 const MAX_LOG_LINES = getSettings("terminal.max-log-lines");
@@ -28,14 +28,18 @@ function preprocessLogLine(line: string): string {
   }
 
   // Only linkify text outside the converter's anchors and HTML tags.
-  line = line.replace(/<a\b[^>]*>[\s\S]*?<\/a>|<[^>]*>|[^<]+/g, (fragment) => fragment.startsWith("<")
+  line = line.replace(/<a\b[^>]*>[\s\S]*?<\/a>|<[^>]*>|[^<]+/g, (fragment) => (
+    fragment.startsWith("<")
     ? fragment
-    : fragment.replace(urlRegex, (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`));
+    : fragment.replace(urlRegex, (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`)
+  ));
 
   // Draw underlines on text runs so they follow nested ANSI foreground colors.
-  return line.replace(/<[^>]*>|[^<]+/g, (fragment) => fragment.startsWith("<")
+  return line.replace(/<[^>]*>|[^<]+/g, (fragment) => (
+    fragment.startsWith("<")
     ? fragment
-    : `<span data-slot="terminal-log-text">${fragment}</span>`);
+    : `<span data-slot="terminal-log-text">${fragment}</span>`
+  ));
 }
 
 const Log = memo(({
@@ -73,7 +77,7 @@ const Log = memo(({
     <p
       data-slot="terminal-log"
       className={cn(
-        "px-1 leading-[133%] space-x-1 rounded-sm hover:bg-muted selection:bg-foreground selection:text-background cursor-default",
+        "px-1 rounded-sm space-x-1 hover:bg-muted selection:bg-foreground selection:text-background leading-[133%] cursor-default",
         getSettings("terminal.word-wrap") ? "text-wrap wrap-break-word whitespace-pre-wrap" : "whitespace-pre",
         !visible ? "hidden" : "",
         googleSansCode.className
@@ -97,7 +101,7 @@ const Log = memo(({
         </span>
       )}
       {(!mcdr && !simple && getSettings("terminal.source-name") && sourceName) && (
-        <span className="text-emerald-600 dark:text-emerald-500 max-md:hidden">{`(${sourceName})`}</span>
+        <span className="max-md:hidden text-emerald-600 dark:text-emerald-500">{`(${sourceName})`}</span>
       )}
       {
         thrownMessage == null
@@ -241,7 +245,7 @@ export function TerminalViewer({
   
   return (
     <div
-      className={cn(className, "border rounded-sm bg-background overflow-auto o-scrollbar px-1 py-2")}
+      className={cn(className, "border px-1 py-2 rounded-sm overflow-auto bg-background o-scrollbar")}
       ref={terminalRef}>
       {
         logs

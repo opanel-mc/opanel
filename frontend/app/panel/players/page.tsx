@@ -182,7 +182,7 @@ export default function Players() {
           changeSettings("state.players.tab", value as TabValueType);
         }}>
         {/* Mobile only */}
-        <div className="flex flex-col gap-2 min-sm:hidden">
+        <div className="flex min-sm:hidden flex-col gap-2">
           <div className="flex gap-2">
             <Button
               variant="ghost"
@@ -247,7 +247,7 @@ export default function Players() {
           </InputGroup>
         </div>
         
-        <div className="flex flex-col-reverse items-start gap-2 lg:flex-row lg:justify-between lg:items-end lg:gap-0 xl:flex-col-reverse xl:items-start xl:gap-2 2xl:flex-row 2xl:justify-between 2xl:items-end 2xl:gap-0">
+        <div className="flex lg:flex-row 2xl:flex-row flex-col-reverse xl:flex-col-reverse lg:justify-between 2xl:justify-between items-start lg:items-end xl:items-start 2xl:items-end gap-2 lg:gap-0 xl:gap-2 2xl:gap-0">
           <TabsList>
             <TabsTrigger value="player-list">
               {$("players.player-list.title")}
@@ -263,7 +263,7 @@ export default function Players() {
             </TabsTrigger>
           </TabsList>
 
-          <div className="min-w-fit border-b border-b-transparent lg:border-b-sidebar-border xl:border-b-transparent 2xl:border-b-sidebar-border pb-1 flex gap-2 max-sm:hidden *:cursor-pointer">
+          <div className="min-w-fit pb-1 border-b border-b-transparent lg:border-b-sidebar-border xl:border-b-transparent 2xl:border-b-sidebar-border flex max-sm:hidden gap-2 *:cursor-pointer">
             <Button
               variant="ghost"
               title={$("players.action.refresh")}

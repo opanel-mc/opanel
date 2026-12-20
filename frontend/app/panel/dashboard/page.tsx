@@ -62,6 +62,7 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
+    // oxlint-disable-next-line legibility/prefer-guard-clauses
     if(info && monitorDataList && versionCtx && !doneRef.current) {
       doneRef.current = true;
       emitter.emit("loading-done");
@@ -74,7 +75,7 @@ export default function Dashboard() {
       category={$("sidebar.server")}
       icon={<Gauge />}
       pageClassName="min-h-0 min-2xl:px-[5%] max-xl:flex-none max-xl-h:flex-none"
-      className="flex-1 min-h-0 min-xl:h-full max-xl:flex-none max-xl-h:min-h-[600px] min-xl:max-xl-h:h-[600px] min-xl:max-xl-h:flex-none flex max-xl:flex-col gap-2">
+      className="flex-1 min-xl:h-full min-xl:max-xl-h:h-[600px] max-xl:flex-none min-h-0 max-xl-h:min-h-[600px] min-xl:max-xl-h:flex-none flex max-xl:flex-col gap-2">
       {
         !isError
         ? (
@@ -86,7 +87,7 @@ export default function Dashboard() {
                 {
                   info && versionCtx
                   ? <InfoCard className="row-start-1 col-span-2"/>
-                  : <CardSkeleton className="row-start-1 col-span-2 min-lg:min-h-36 min-lg:max-h-36 min-h-52"/>
+                  : <CardSkeleton className="row-start-1 col-span-2 min-h-52 min-lg:min-h-36 min-lg:max-h-36"/>
                 }
 
                 {/* Center */}
@@ -127,8 +128,8 @@ export default function Dashboard() {
                 }
                 {
                   info
-                  ? <TerminalCard className="flex-1 min-h-0 max-xl:h-128 max-xl:flex-none"/>
-                  : <CardSkeleton className="flex-1 min-h-0 max-xl:h-128 max-xl:flex-none"/>
+                  ? <TerminalCard className="flex-1 max-xl:h-128 min-h-0 max-xl:flex-none"/>
+                  : <CardSkeleton className="flex-1 max-xl:h-128 min-h-0 max-xl:flex-none"/>
                 }
               </div>
             </MonitorContext.Provider>

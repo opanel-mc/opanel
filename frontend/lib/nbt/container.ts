@@ -123,7 +123,12 @@ function parseModernItems(container: NbtList): ItemStack[] | null {
 
     const slot = getInteger(entry.get("slot"));
     const item = entry.get("item");
-    if(slot === null || slot < 0 || slot >= MAX_CONTAINER_SIZE || !(item instanceof NbtObject)) {
+    if(
+      slot === null
+      || slot < 0
+      || slot >= MAX_CONTAINER_SIZE
+      || !(item instanceof NbtObject)
+    ) {
       return null;
     }
 
@@ -284,7 +289,10 @@ export function serializeContainerNBT(
     );
   } else {
     const blockEntityTag = root.get("BlockEntityTag");
-    if(!(blockEntityTag instanceof NbtObject) || !(blockEntityTag.get("Items") instanceof NbtList)) {
+    if(
+      !(blockEntityTag instanceof NbtObject)
+      || !(blockEntityTag.get("Items") instanceof NbtList)
+    ) {
       throw new Error("Missing legacy container tag");
     }
     blockEntityTag.set(

@@ -30,7 +30,7 @@ function PlayerHoverInfo({
         name={name}
         className="w-14 h-14 aspect-square"/>
       <div className="flex flex-col gap-2">
-        <span className="font-semibold flex items-center gap-1.5">
+        <span className="flex items-center gap-1.5 font-semibold">
           {name}
           {isOp && <ShieldHalf size={13} className="stroke-muted-foreground"/>}
         </span>
@@ -263,7 +263,7 @@ export const bannedColumns: ColumnDef<Player>[] = [
       <Button
         variant="ghost"
         size="icon"
-        className="float-right h-4 cursor-pointer hover:!bg-transparent"
+        className="float-right h-4 hover:!bg-transparent cursor-pointer"
         title={$("players.action.pardon")}
         onClick={async () => {
           await pardon(row.original.uuid);

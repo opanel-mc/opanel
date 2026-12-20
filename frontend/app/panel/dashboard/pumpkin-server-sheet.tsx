@@ -94,30 +94,30 @@ export function PumpkinServerSheet({
                 ]}/>
             </SheetDescription>
           </SheetHeader>
-          <div className="flex flex-col h-full">
+          <div className="h-full flex flex-col">
             {
               isLoading
-                ? (
-                  <div className="flex size-full items-center justify-center">
-                    <Spinner />
-                  </div>
-                )
-                : (
-                  <MonacoEditor
-                    defaultLanguage="ini"
-                    value={configuration}
-                    theme={theme === "dark" ? "opanel-theme-dark" : "opanel-theme"}
-                    options={{
-                      minimap: { enabled: false },
-                      automaticLayout: true,
-                      tabSize: 2,
-                      ...monacoSettingsOptions
-                    }}
-                    onChange={(value) => {
-                      setConfiguration(value ?? "");
-                      setChanged(true);
-                    }}/>
-                )
+              ? (
+                <div className="size-full flex justify-center items-center">
+                  <Spinner />
+                </div>
+              )
+              : (
+                <MonacoEditor
+                  defaultLanguage="ini"
+                  value={configuration}
+                  theme={theme === "dark" ? "opanel-theme-dark" : "opanel-theme"}
+                  options={{
+                    minimap: { enabled: false },
+                    automaticLayout: true,
+                    tabSize: 2,
+                    ...monacoSettingsOptions
+                  }}
+                  onChange={(value) => {
+                    setConfiguration(value ?? "");
+                    setChanged(true);
+                  }}/>
+              )
             }
           </div>
           <SheetFooter>

@@ -306,7 +306,7 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
       onPointerLeave={handlePointerLeave}
       onWheel={handleWheel}
       className="relative isolate w-full h-full overflow-clip touch-none cursor-grab active:cursor-grabbing select-none">
-      <canvas ref={canvasRef} className="block w-full h-full image-pixelated"/>
+      <canvas ref={canvasRef} className="w-full h-full block image-pixelated"/>
 
       {/** Player avatars (Realtime player positions) */}
       {projection && players?.map(({ uuid, name, position }) => {
@@ -321,12 +321,12 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
             onDragStart={(e) => e.preventDefault()}
             tabIndex={hideName ? 0 : undefined}
             className={cn(
-              "group/player-marker absolute flex -translate-x-1/2 -translate-y-full flex-col items-center gap-0.5 hover:z-10 focus:z-10",
+              "absolute flex flex-col items-center gap-0.5 -translate-x-1/2 -translate-y-full hover:z-10 focus:z-10 group/player-marker",
               hideName && "pointer-events-none"
             )}
             style={{ left: `${x / width * 100}%`, top: `${z / height * 100}%` }}>
             <span className={cn(
-              "pointer-events-none rounded-xs bg-black/60 pl-1 pr-0.5 pt-0.5 text-xs text-white shadow-sm",
+              "pointer-events-none pt-0.5 pl-1 pr-0.5 rounded-xs bg-black/60 text-xs text-white shadow-sm",
               minecraftAE.className,
               hideName && "invisible group-hover/player-marker:visible group-focus/player-marker:visible"
             )}>

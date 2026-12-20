@@ -36,20 +36,20 @@ export function Navbar({
 
   return (
     <nav
-      className={cn("min-h-12 bg-background border-b border-b-sidebar-border flex items-center justify-end max-sm:justify-between *:cursor-pointer", className)}
+      className={cn("min-h-12 border-b border-b-sidebar-border flex justify-end max-sm:justify-between items-center bg-background *:cursor-pointer", className)}
       {...props}>
-      <SidebarTrigger className="mr-auto max-sm:mr-0 hidden max-md:flex cursor-pointer"/>
+      <SidebarTrigger className="mr-auto max-sm:mr-0 max-md:flex hidden cursor-pointer"/>
       <UpdateDialog asChild>
         <Badge
           variant="outline"
-          className={cn("max-sm:hidden mr-2", googleSansCode.className)}>
+          className={cn("mr-2 max-sm:hidden", googleSansCode.className)}>
           {getUpdateCheckInfo().hasNewUpdate && (
             <div className="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-500"/>
           )}
           {`v${version}`}
         </Badge>
       </UpdateDialog>
-      <div className="mr-2 max-sm:mr-0 max-sm:space-x-0 max-sm:hidden">
+      <div className="mr-2 max-sm:mr-0 max-sm:hidden max-sm:space-x-0">
         <Button
           variant="ghost"
           asChild>
@@ -102,7 +102,7 @@ export function Navbar({
       </Button>
 
       {/* Mobile only */}
-      <h1 className="text-sm font-semibold min-sm:hidden">
+      <h1 className="min-sm:hidden text-sm font-semibold">
         {subTitle ?? title}
       </h1>
 

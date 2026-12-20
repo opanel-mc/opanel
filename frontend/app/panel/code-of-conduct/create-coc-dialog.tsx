@@ -25,7 +25,7 @@ export function CreateCodeOfConductDialog({
   onAction
 }: PropsWithChildren & {
   excludedLocales: string[]
-  asChild?: boolean,
+  asChild?: boolean
   onAction?: (lang: string) => void
 }) {
   const [dialogOpen, setDialogOpen] = useState<boolean>(false);
