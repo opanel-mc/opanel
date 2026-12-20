@@ -8,7 +8,11 @@ export function useCheckAuth(success?: () => void, done?: () => void) {
   useEffect(() => {
     checkAuth()
       .then((res) => {
-        if(!res && window.location.pathname !== "/login" && window.location.pathname !== "/login/") {
+        if(
+          !res
+          && window.location.pathname !== "/login"
+          && window.location.pathname !== "/login/"
+        ) {
           push("/login");
           return;
         }

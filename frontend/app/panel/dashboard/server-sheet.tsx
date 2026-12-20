@@ -71,7 +71,7 @@ export function ServerSheet({
 
   const fetchConfigFile = async () => {
     try {
-      const res = await sendGetRequest<ServerPropertiesResponse>(`/api/control/properties`);
+      const res = await sendGetRequest<ServerPropertiesResponse>("/api/control/properties");
       const rawProperties = base64ToString(res.properties);
       const propertiesObj: ServerProperties = new Properties(rawProperties).toObject();
       for(const key in propertiesObj) {
@@ -82,7 +82,11 @@ export function ServerSheet({
         const type = serverPropertiesPresets.find(({ id }) => id === key)?.type;
         if(type === "boolean" && (value === "true" || value === "false")) {
           propertiesObj[key] = value === "true";
-        } else if(type === "number" && Number.isFinite(Number(value)) && String(Number(value)) === value) {
+        } else if(
+          type === "number"
+          && Number.isFinite(Number(value))
+          && String(Number(value)) === value
+        ) {
           propertiesObj[key] = Number(value);
         } else {
           propertiesObj[key] = value.replaceAll("\n", "\\n");
@@ -111,7 +115,7 @@ export function ServerSheet({
     });
 
     try {
-      await sendPostRequest(`/api/control/properties`, stringToBase64(rawProperties));
+      await sendPostRequest("/api/control/properties", stringToBase64(rawProperties));
       toast.success($("dashboard.properties.save.success"));
       setChanged(false);
       setProperties({});
@@ -127,7 +131,7 @@ export function ServerSheet({
   return (
     <Sheet onOpenChange={(open) => open && fetchConfigFile()}>
       <SheetTrigger asChild={asChild}>{children}</SheetTrigger>
-      <SheetContent className="min-md:min-w-[450px] max-sm:w-full">
+      <SheetContent className="max-sm:w-full min-md:min-w-[450px]">
         <form className="min-h-0 flex flex-col gap-4" onSubmit={form.handleSubmit(handleSubmit)} onChange={() => setChanged(true)}>
           <SheetHeader>
             <SheetTitle>{$("dashboard.properties.title")}</SheetTitle>
@@ -154,7 +158,7 @@ export function ServerSheet({
                   control={form.control}
                   name={name}
                   render={({ field, fieldState }) => (
-                    <Field orientation="horizontal" data-invalid={fieldState.invalid} className="w-auto mx-1 p-4 gap-4 flex-wrap">
+                    <Field orientation="horizontal" data-invalid={fieldState.invalid} className="w-auto mx-1 p-4 flex-wrap gap-4">
                       <FieldContent>
                         <FieldLabel htmlFor={`${formId}-${field.name}`}>
                           {(preset && preset.icon) && <preset.icon size={17}/>}
@@ -166,29 +170,33 @@ export function ServerSheet({
                         )}
                       </FieldContent>
                       <div className="flex items-center gap-2">
-                        {typeof field.value === "boolean" ? (
-                          <Switch
-                            id={`${formId}-${field.name}`}
-                            aria-invalid={fieldState.invalid}
-                            aria-describedby={fieldState.invalid ? `${formId}-${field.name}-error` : undefined}
-                            name={field.name}
-                            ref={field.ref}
-                            onBlur={field.onBlur}
-                            disabled={field.disabled}
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            className="cursor-pointer"/>
-                        ) : (
-                          <Input
-                            id={`${formId}-${field.name}`}
-                            aria-invalid={fieldState.invalid}
-                            aria-describedby={fieldState.invalid ? `${formId}-${field.name}-error` : undefined}
-                            {...field}
-                            value={field.value}
-                            type={typeof value === "number" ? "number" : "text"}
-                            className="w-28"
-                            autoComplete="off"/>
-                        )}
+                        {
+                          typeof field.value === "boolean"
+                          ? (
+                            <Switch
+                              id={`${formId}-${field.name}`}
+                              aria-invalid={fieldState.invalid}
+                              aria-describedby={fieldState.invalid ? `${formId}-${field.name}-error` : undefined}
+                              name={field.name}
+                              ref={field.ref}
+                              onBlur={field.onBlur}
+                              disabled={field.disabled}
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              className="cursor-pointer"/>
+                          )
+                          : (
+                            <Input
+                              id={`${formId}-${field.name}`}
+                              aria-invalid={fieldState.invalid}
+                              aria-describedby={fieldState.invalid ? `${formId}-${field.name}-error` : undefined}
+                              {...field}
+                              value={field.value}
+                              type={typeof value === "number" ? "number" : "text"}
+                              className="w-28"
+                              autoComplete="off"/>
+                          )
+                        }
                       </div>
                     </Field>
                   )}

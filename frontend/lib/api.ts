@@ -5,13 +5,13 @@ import { $ } from "./i18n";
 
 export const apiUrl = (
   (process.env.NODE_ENV === "development")
-  ? `http://localhost:3000` // dev
+  ? "http://localhost:3000" // dev
   : "" // prod
 );
 
 export const wsUrl = (
   (process.env.NODE_ENV === "development" || !globalThis["window"])
-  ? `ws://localhost:3000` // dev
+  ? "ws://localhost:3000" // dev
   : `${window.location.protocol === "http:" ? "ws" : "wss"}://${window.location.host}` // prod
 );
 
@@ -21,7 +21,11 @@ export const wsUrl = (
  * By default, it will set the description to `e.message`.
  */
 export function toastError(e: AxiosError, message: string, descriptions: [number, string][]) {
-  if(e.status === 401 && window.location.pathname !== "/login" && window.location.pathname !== "/login/") {
+  if(
+    e.status === 401
+    && window.location.pathname !== "/login"
+    && window.location.pathname !== "/login/"
+  ) {
     window.location.href = "/login";
     return;
   }
@@ -53,11 +57,15 @@ export async function sendGetBlobRequest(route: string, withCredentials = true):
 }
 
 export async function sendPostRequest<R, T = any>(route: string, body?: T, withCredentials = true): Promise<APIResponse<R>> {
-  const data = body ? (
-    typeof body === "string"
-    ? body
-    : JSON.stringify(body)
-  ) : "";
+  const data = (
+    body
+    ? (
+      typeof body === "string"
+      ? body
+      : JSON.stringify(body)
+    )
+    : ""
+  );
   
   return (await axios.request({
     method: "post",
@@ -70,11 +78,15 @@ export async function sendPostRequest<R, T = any>(route: string, body?: T, withC
 }
 
 export async function sendPostBlobRequest<T = any>(route: string, body?: T, withCredentials = true): Promise<Blob> {
-  const data = body ? (
-    typeof body === "string"
-    ? body
-    : JSON.stringify(body)
-  ) : "";
+  const data = (
+    body
+    ? (
+      typeof body === "string"
+      ? body
+      : JSON.stringify(body)
+    )
+    : ""
+  );
   
   return (await axios.request({
     method: "post",
@@ -88,11 +100,15 @@ export async function sendPostBlobRequest<T = any>(route: string, body?: T, with
 }
 
 export async function sendPatchRequest<R, T = any>(route: string, body?: T, withCredentials = true): Promise<APIResponse<R>> {
-  const data = body ? (
-    typeof body === "string"
-    ? body
-    : JSON.stringify(body)
-  ) : "";
+  const data = (
+    body
+    ? (
+      typeof body === "string"
+      ? body
+      : JSON.stringify(body)
+    )
+    : ""
+  );
   
   return (await axios.request({
     method: "patch",
@@ -105,11 +121,15 @@ export async function sendPatchRequest<R, T = any>(route: string, body?: T, with
 }
 
 export async function sendDeleteRequest<T = any>(route: string, body?: T, withCredentials = true): Promise<APIResponse<never>> {
-  const data = body ? (
-    typeof body === "string"
-    ? body
-    : JSON.stringify(body)
-  ) : "";
+  const data = (
+    body
+    ? (
+      typeof body === "string"
+      ? body
+      : JSON.stringify(body)
+    )
+    : ""
+  );
   
   return (await axios.request({
     method: "delete",

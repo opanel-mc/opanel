@@ -51,15 +51,27 @@ class NbtParser {
     if(/[0-9-]/.test(char)) {
       return this.parseNumber();
     }
-    if(char === "t" && this.index + 4 <= this.length && this.input.slice(this.index, this.index + 4) === "true") {
+    if(
+      char === "t"
+      && this.index + 4 <= this.length
+      && this.input.slice(this.index, this.index + 4) === "true"
+    ) {
       this.index += 4;
       return new NbtBool(true);
     }
-    if(char === "f" && this.index + 5 <= this.length && this.input.slice(this.index, this.index + 5) === "false") {
+    if(
+      char === "f"
+      && this.index + 5 <= this.length
+      && this.input.slice(this.index, this.index + 5) === "false"
+    ) {
       this.index += 5;
       return new NbtBool(false);
     }
-    if(char === "n" && this.index + 4 <= this.length && this.input.slice(this.index, this.index + 4) === "null") {
+    if(
+      char === "n"
+      && this.index + 4 <= this.length
+      && this.input.slice(this.index, this.index + 4) === "null"
+    ) {
       this.index += 4;
       return new NbtNull();
     }
@@ -275,7 +287,7 @@ class NbtParser {
     return new NbtNumber(value, unit);
   }
 
-  private parseKey(): { key: string; quoted: boolean } {
+  private parseKey(): { key: string, quoted: boolean } {
     this.skipWhitespace();
     if(this.index >= this.length) {
       throw new Error("Unexpected end of input while parsing key");

@@ -39,7 +39,7 @@ describe("minifyNBT", () => {
   });
 
   it("should preserve whitespace inside single-quoted strings", () => {
-    expect(minifyNBT(`{text: 'hello world'}`)).toBe(`{text:'hello world'}`);
+    expect(minifyNBT("{text: 'hello world'}")).toBe("{text:'hello world'}");
   });
 
   it("should preserve whitespace after escaped quote inside string", () => {
@@ -47,6 +47,6 @@ describe("minifyNBT", () => {
   });
 
   it("should handle strings with no whitespace correctly", () => {
-    expect(minifyNBT(`{a:1,b:2}`)).toBe(`{a:1,b:2}`);
+    expect(minifyNBT("{a:1,b:2}")).toBe("{a:1,b:2}");
   });
 });

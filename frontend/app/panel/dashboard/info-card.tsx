@@ -32,9 +32,11 @@ function ControlButtonGroup({
   const [isReloadingServer, setIsReloadingServer] = useState(false);
   const [isRestartingServer, setIsRestartingServer] = useState(false);
   const [isStoppingServer, setIsStoppingServer] = useState(false);
-  const ServerConfigSheet = isPumpkin(serverType)
+  const ServerConfigSheet = (
+    isPumpkin(serverType)
     ? PumpkinServerSheet
-    : ServerSheet;
+    : ServerSheet
+  );
 
   return (
     <div className={cn("flex gap-1 [&>*]:cursor-pointer", className)}>
@@ -60,9 +62,11 @@ function ControlButtonGroup({
         <Button
           variant="ghost"
           size="icon"
-          title={serverType === "Pumpkin"
+          title={
+            serverType === "Pumpkin"
             ? $("dashboard.info.controls.edit-pumpkin-config")
-            : $("dashboard.info.controls.edit-properties")}>
+            : $("dashboard.info.controls.edit-properties")
+          }>
           <Settings />
         </Button>
       </ServerConfigSheet>
@@ -151,11 +155,11 @@ export function InfoCard({
   const warningState = monitorCtx[monitorCtx.length - 1].cpu >= 80 || monitorCtx[monitorCtx.length - 1].tps <= 16;
 
   return (
-    <Card className={cn(className, "p-0 max-lg:p-4 flex flex-col rounded-sm shadow-none min-lg:min-h-36 min-lg:max-h-36 min-xl:overflow-hidden max-lg:gap-3")}>
-      <div className="min-lg:flex-1 flex max-md:flex-col gap-6 max-lg:border-b max-lg:pb-3">
+    <Card className={cn(className, "min-lg:min-h-36 min-lg:max-h-36 p-0 max-lg:p-4 rounded-sm flex flex-col max-lg:gap-3 min-xl:overflow-hidden shadow-none")}>
+      <div className="min-lg:flex-1 max-lg:pb-3 max-lg:border-b flex max-md:flex-col gap-6">
         <div className="aspect-square max-md:aspect-auto relative group/favicon">
           <img
-            className="aspect-square h-full max-md:w-32 max-md:h-32 rounded-xs min-xl:rounded-none image-pixelated"
+            className="aspect-square max-md:w-32 h-full max-md:h-32 rounded-xs min-xl:rounded-none image-pixelated"
             src={(ctx && ctx.favicon) ? (apiUrl + ctx.favicon) : PackIcon.src}
             alt="favicon"
             ref={faviconRef}/>
@@ -163,16 +167,16 @@ export function InfoCard({
             <Button
               variant="secondary"
               size="icon-sm"
-              className="absolute bottom-0 ml-2 mb-2 cursor-pointer flex md:hidden md:group-hover/favicon:flex">
+              className="absolute bottom-0 mb-2 ml-2 flex md:group-hover/favicon:flex md:hidden cursor-pointer">
               <Pencil />
             </Button>
           </FaviconDialog>
         </div>
         
-        <div className="p-4 pl-0 min-w-0 flex-1 flex flex-col gap-2">
+        <div className="flex-1 min-w-0 p-4 pl-0 flex flex-col gap-2">
           <div className="flex max-lg:flex-col gap-4 max-lg:gap-1 [&>*]:space-x-2 [&>*]:whitespace-nowrap">
             <div>
-              <span className="font-semibold text-nowrap">{$("dashboard.info.version")}</span>
+              <span className="text-nowrap font-semibold">{$("dashboard.info.version")}</span>
               <span
                 className="cursor-pointer select-none"
                 onClick={() => setShowingJavaVersion(!showingJavaVersion)}>
@@ -184,7 +188,7 @@ export function InfoCard({
               </span>
             </div>
             <div>
-              <span className="font-semibold text-nowrap">{$("dashboard.info.port")}</span>
+              <span className="text-nowrap font-semibold">{$("dashboard.info.port")}</span>
               <span className={cn("text-emerald-500", googleSansCode.className)}>{ctx ? ctx.port : ""}</span>
             </div>
           </div>
@@ -228,7 +232,7 @@ export function InfoCard({
           <ControlButtonGroup className="self-end max-lg:hidden"/>
         </div>
       </div>
-      <ControlButtonGroup className="hidden flex-row-reverse self-start max-lg:flex"/>
+      <ControlButtonGroup className="max-lg:flex hidden self-start flex-row-reverse"/>
     </Card>
   );
 }

@@ -37,7 +37,7 @@ export default function Tasks() {
   const [selection, setSelection] = useState<Selection>({ taskId: null, draftKey: 0 });
   const [pendingOperations, setPendingOperations] = useState(() => new Map<TaskKey, Operation>());
 
-  const currentTask = tasks?.find(task => task.id === selection.taskId);
+  const currentTask = tasks?.find((task) => task.id === selection.taskId);
   const currentOperation = pendingOperations.get(selection.taskId ?? selection.draftKey);
 
   const runOperation = async (key: TaskKey, operation: Operation, action: () => Promise<void>) => {
@@ -93,7 +93,7 @@ export default function Tasks() {
     try {
       const definition = { ...data, name: stringToBase64(data.name) };
       await sendPostRequest(`/api/tasks/${id}`, data);
-      setTasks((tasks) => tasks?.map(task => task.id === id ? { ...task, ...definition } : task) ?? null);
+      setTasks((tasks) => tasks?.map((task) => task.id === id ? { ...task, ...definition } : task) ?? null);
       toast.success($("tasks.edit.success"));
     } catch (e: any) {
       toastError(e, $("tasks.edit.error"), [
@@ -108,7 +108,7 @@ export default function Tasks() {
   const deleteTask = (id: string) => runOperation(id, { type: "delete" }, async () => {
     try {
       await sendDeleteRequest(`/api/tasks/${id}`);
-      setTasks((tasks) => tasks?.filter(task => task.id !== id) ?? null);
+      setTasks((tasks) => tasks?.filter((task) => task.id !== id) ?? null);
       setSelection((current) => current.taskId === id ? newDraft(current) : current);
     } catch (e: any) {
       toastError(e, $("tasks.delete.error"), [
@@ -123,7 +123,7 @@ export default function Tasks() {
   const toggleTask = (id: string, enabled: boolean) => runOperation(id, { type: "toggle" }, async () => {
     try {
       await sendPatchRequest(`/api/tasks/${id}?enabled=${enabled ? "1" : "0"}`);
-      setTasks((tasks) => tasks?.map(task => task.id === id ? { ...task, enabled } : task) ?? null);
+      setTasks((tasks) => tasks?.map((task) => task.id === id ? { ...task, enabled } : task) ?? null);
     } catch (e: any) {
       const error = e.response?.data?.error;
       const detail = typeof error === "string" ? error.trim() : "";
@@ -182,7 +182,7 @@ export default function Tasks() {
                   <button
                     type="button"
                     className={cn(
-                      "text-sm border hover:bg-muted transition-colors duration-75 flex justify-center items-center gap-2 cursor-pointer",
+                      "flex border justify-center items-center gap-2 hover:bg-muted text-sm transition-colors duration-75 cursor-pointer",
                       !currentTask && "bg-muted"
                     )}
                     onClick={() => setSelection(newDraft)}>

@@ -16,7 +16,7 @@ export default function ExtensionPage() {
     <SubPage
       title=""
       showHeader={false}
-      className="min-h-0 bg-background p-0!">
+      className="min-h-0 p-0! bg-background">
       {iframeSrc && (
         <iframe
           className="size-full border-0"

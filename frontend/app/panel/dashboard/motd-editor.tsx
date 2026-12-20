@@ -78,7 +78,7 @@ export function MotdEditor({
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor={`${formId}-${field.name}`} className="sr-only">{$("dashboard.motd.title")}</FieldLabel>
-                <div className="flex flex-col gap-3 min-w-0">
+                <div className="min-w-0 flex flex-col gap-3">
                   <MinecraftText maxLines={2} className="wrap-anywhere">{"§7"+ field.value}</MinecraftText>
                   <Textarea
                     id={`${formId}-${field.name}`}
@@ -109,7 +109,7 @@ export function MotdEditor({
                 args={[
                   <><kbd>ctrl</kbd>+<kbd>Enter</kbd></>
                 ]}
-                className="text-sm text-muted-foreground max-sm:hidden"/>
+                className="max-sm:hidden text-sm text-muted-foreground"/>
             </div>
             <div className="space-x-2">
               <DialogClose asChild>

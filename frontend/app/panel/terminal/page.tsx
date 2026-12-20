@@ -337,11 +337,11 @@ export default function Terminal() {
   });
 
   useKeydown("Escape", {}, () => {
-    if(showSearchBox) {
-      setSearchString("");
-      setShowSearchBox(false);
-      inputRef.current?.focus();
-    }
+    if(!showSearchBox) return;
+
+    setSearchString("");
+    setShowSearchBox(false);
+    inputRef.current?.focus();
   });
 
   return (
@@ -349,9 +349,9 @@ export default function Terminal() {
       title={$("terminal.title")}
       showHeader={false}
       outerClassName="max-h-[100dvh] overflow-y-hidden"
-      className="min-h-0 min-w-0 bg-background p-0! gap-0">
+      className="min-w-0 min-h-0 p-0! gap-0 bg-background">
       <div
-        className="flex-1 min-w-0 min-h-0 bg-background flex flex-col overflow-hidden"
+        className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-background"
         ref={terminalContainerRef}>
         <TerminalViewer
           client={client}
@@ -359,7 +359,7 @@ export default function Terminal() {
           filter={searchRegexMode ? parseRegex(searchString) : searchString}
           filterCaseSensitive={searchCaseSensitive}
           className="flex-1 min-h-0 border-none"/>
-        <div className="shrink-0 px-3 pt-1 flex justify-between items-center max-md:flex-col max-md:items-start max-md:gap-2">
+        <div className="shrink-0 px-3 pt-1 flex max-md:flex-col justify-between items-center max-md:items-start max-md:gap-2">
           <div className={cn("flex flex-wrap items-center gap-1 transition-[gap]", editingShortcuts && "gap-3")}>
             {versionCtx?.mcdr && (
               <Button
@@ -379,35 +379,39 @@ export default function Terminal() {
               <div
                 className="relative *:cursor-pointer"
                 key={shortcut.name}>
-                {editingShortcuts ? (
-                  <>
-                    <EditShortcutDialog
-                      container={fullscreen ? terminalContainerRef.current : undefined}
-                      shortcut={shortcut}
-                      onEdit={handleEditShortcut}
-                      onMigrate={legacyShortcuts.includes(shortcut) ? handleMigrateShortcut : undefined}
-                      asChild>
-                      <Button variant="outline" size="xs">{shortcut.name}</Button>
-                    </EditShortcutDialog>
-                    <button
-                      className="absolute -top-1 -left-2 rounded-full bg-accent p-0.5 z-10"
-                      onClick={() => handleRemoveShortcut(shortcut)}>
-                      <X size={13}/>
-                    </button>
-                  </>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    onClick={() => {
-                      if(!inputRef.current) return;
-                      inputRef.current.value = shortcut.command;
-                      inputRef.current.focus();
-                    }}
-                    onDoubleClick={() => handleSend()}>
-                    {shortcut.name}
-                  </Button>
-                )}
+                {
+                  editingShortcuts
+                  ? (
+                    <>
+                      <EditShortcutDialog
+                        container={fullscreen ? terminalContainerRef.current : undefined}
+                        shortcut={shortcut}
+                        onEdit={handleEditShortcut}
+                        onMigrate={legacyShortcuts.includes(shortcut) ? handleMigrateShortcut : undefined}
+                        asChild>
+                        <Button variant="outline" size="xs">{shortcut.name}</Button>
+                      </EditShortcutDialog>
+                      <button
+                        className="absolute -top-1 -left-2 p-0.5 rounded-full bg-accent z-10"
+                        onClick={() => handleRemoveShortcut(shortcut)}>
+                        <X size={13}/>
+                      </button>
+                    </>
+                  )
+                  : (
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        if(!inputRef.current) return;
+                        inputRef.current.value = shortcut.command;
+                        inputRef.current.focus();
+                      }}
+                      onDoubleClick={() => handleSend()}>
+                      {shortcut.name}
+                    </Button>
+                  )
+                }
               </div>
             ))}
             <div className="flex *:cursor-pointer">
@@ -431,7 +435,7 @@ export default function Terminal() {
             </div>
           </div>
           {showSearchBox && (
-            <div className="min-w-72 py-1 min-md:self-end max-sm:min-w-full">
+            <div className="min-w-72 max-sm:min-w-full min-md:self-end py-1">
               <InputGroup className="h-6 rounded-sm">
                 <InputGroupAddon className="pl-2">
                   <TextSearch />
@@ -449,7 +453,7 @@ export default function Terminal() {
                       setSearchCaseSensitive((prev) => !prev);
                       searchInputRef.current?.focus();
                     }}
-                    className={cn("cursor-pointer transition-none hover:text-muted-foreground hover:bg-transparent!", searchCaseSensitive && "text-theme hover:text-theme")}>
+                    className={cn("hover:bg-transparent! hover:text-muted-foreground transition-none cursor-pointer", searchCaseSensitive && "text-theme hover:text-theme")}>
                     <CaseSensitive className="size-4"/>
                   </InputGroupButton>
                   <InputGroupButton
@@ -457,7 +461,7 @@ export default function Terminal() {
                       setSearchRegexMode((prev) => !prev);
                       searchInputRef.current?.focus();
                     }}
-                    className={cn("cursor-pointer transition-none hover:text-muted-foreground hover:bg-transparent!", searchRegexMode && "text-theme hover:text-theme")}>
+                    className={cn("hover:bg-transparent! hover:text-muted-foreground transition-none cursor-pointer", searchRegexMode && "text-theme hover:text-theme")}>
                     <Regex />
                   </InputGroupButton>
                 </InputGroupAddon>

@@ -33,7 +33,7 @@ function AutocompleteItem({
       variant="ghost"
       size="sm"
       className={cn(
-        "block h-5 p-1 rounded-xs text-xs text-left cursor-pointer transition-none hover:bg-transparent active:bg-muted data-[selected=true]:text-yellow-700 dark:data-[selected=true]:text-yellow-300",
+        "h-5 p-1 rounded-xs block hover:bg-transparent active:bg-muted text-xs text-left transition-none cursor-pointer data-[selected=true]:text-yellow-700 dark:data-[selected=true]:text-yellow-300",
         googleSansCode.className
       )}
       data-selected={selected}
@@ -236,7 +236,7 @@ export function AutocompleteInput({
       </InputGroup>
       <div
         className={cn(
-          "absolute flex flex-col bg-popover min-w-40 w-fit max-h-32 p-1 border rounded-sm overflow-hidden overflow-y-auto",
+          "absolute w-fit min-w-40 max-h-32 p-1 rounded-sm flex flex-col border overflow-hidden overflow-y-auto bg-popover",
           "o-scrollbar",
           (!enabled || isInvisible || !inputFocused) ? "hidden" : "",
           positionReady ? "visible" : "invisible"

@@ -128,27 +128,33 @@ const configurationGroupItems: SidebarItemDef[] = [
   }
 ];
 
-function ItemRenderer(item: SidebarItemDef) {
+function ItemRenderer({
+  name,
+  url,
+  icon: Icon,
+  condition,
+  excludedServerTypes
+}: SidebarItemDef) {
   const pathname = usePathname();
   const versionCtx = useContext(VersionContext);
 
-  if(item.excludedServerTypes && item.excludedServerTypes.includes(serverType)) {
+  if(excludedServerTypes && excludedServerTypes.includes(serverType)) {
     return <></>;
   }
 
-  if(item.condition && (!versionCtx || !item.condition(versionCtx))) {
+  if(condition && (!versionCtx || !condition(versionCtx))) {
     return <></>;
   }
 
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        isActive={pathname.startsWith(item.url)}
+        isActive={pathname.startsWith(url)}
         asChild>
-        <Link href={item.url} className="pl-2.5">
-          {pathname.startsWith(item.url) && <SidebarIndicator />}
-          <item.icon />
-          <span className="whitespace-nowrap">{item.name}</span>
+        <Link href={url} className="pl-2.5">
+          {pathname.startsWith(url) && <SidebarIndicator />}
+          <Icon />
+          <span className="whitespace-nowrap">{name}</span>
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -160,7 +166,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="h-12 pl-4 bg-background border-b border-b-sidebar-border flex flex-row items-center gap-0 group-data-[state=collapsed]:justify-center group-data-[state=collapsed]:pt-3 group-data-[state=collapsed]:pl-2">
+      <SidebarHeader className="h-12 pl-4 border-b border-b-sidebar-border flex flex-row items-center gap-0 bg-background group-data-[state=collapsed]:justify-center group-data-[state=collapsed]:pt-3 group-data-[state=collapsed]:pl-2">
         <Logo size={26}/>
         <h1 className={cn("m-2 text-lg text-theme font-semibold select-none group-data-[state=collapsed]:hidden", minecraftAE.className)}>OPanel</h1>
       </SidebarHeader>
@@ -208,7 +214,7 @@ export function AppSidebar() {
           </SidebarGroup>
         )}
       </SidebarContent>
-      <SidebarFooter className="p-4 max-sm:p-2 bg-background min-sm:items-end max-sm:flex-row max-sm:justify-between group-data-[state=collapsed]:px-0 group-data-[state=collapsed]:items-center">
+      <SidebarFooter className="p-4 max-sm:p-2 max-sm:flex-row max-sm:justify-between min-sm:items-end bg-background group-data-[state=collapsed]:px-0 group-data-[state=collapsed]:items-center">
         <Button
           variant="ghost"
           className="min-sm:hidden"

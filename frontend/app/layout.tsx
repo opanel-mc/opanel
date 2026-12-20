@@ -18,12 +18,12 @@ export const metadata: Metadata = {
 export default function RootLayout({
   children,
 }: Readonly<{
-  children: React.ReactNode;
+  children: React.ReactNode
 }>) {
   return (
     <html lang="zh-cn" suppressHydrationWarning>
       <body
-        className={cn(notoSansCJK.className, googleSansCode.variable, "antialiased overflow-hidden relative")}>
+        className={cn(notoSansCJK.className, googleSansCode.variable, "antialiased relative overflow-hidden")}>
         <LoadingBar />
         <ThemeProvider
           attribute="class"

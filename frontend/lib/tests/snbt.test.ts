@@ -16,12 +16,12 @@ import {
 type NbtNumberValue = InstanceType<typeof NbtNumber>;
 
 interface TypedArrayValue {
-  children: NbtNumberValue[];
-  addChild(value: NbtNumberValue): void;
-  isEmpty(): boolean;
-  get(...path: unknown[]): unknown;
-  set(index: string | number | (string | number)[], value: NbtNumberValue): void;
-  text(): string;
+  children: NbtNumberValue[]
+  addChild(value: NbtNumberValue): void
+  isEmpty(): boolean
+  get(...path: unknown[]): unknown
+  set(index: string | number | (string | number)[], value: NbtNumberValue): void
+  text(): string
 }
 
 type TypedArrayConstructor = new (children?: NbtNumberValue[]) => TypedArrayValue;

@@ -3,17 +3,21 @@ import axios from "axios";
 // Sync with `/frontend/lib/api.ts`
 const apiUrl = (
   (process.env.NODE_ENV === "development")
-  ? `http://localhost:3000` // dev
+  ? "http://localhost:3000" // dev
   : "" // prod
 );
 
 // Sync with `/frontend/lib/api.ts`
 async function sendPostBlobRequest<T = any>(route: string, body?: T): Promise<Blob> {
-  const data = body ? (
-    typeof body === "string"
-    ? body
-    : JSON.stringify(body)
-  ) : "";
+  const data = (
+    body
+    ? (
+      typeof body === "string"
+      ? body
+      : JSON.stringify(body)
+    )
+    : ""
+  );
 
   return (await axios.request({
     method: "post",
@@ -38,7 +42,10 @@ export async function fetchTiles(
     );
     return await blob.arrayBuffer();
   } catch (e) {
-    if(axios.isAxiosError(e) && (e.response?.status === 404 || e.response?.status === 503)) {
+    if(
+      axios.isAxiosError(e)
+      && (e.response?.status === 404 || e.response?.status === 503)
+    ) {
       return null;
     }
     throw e;

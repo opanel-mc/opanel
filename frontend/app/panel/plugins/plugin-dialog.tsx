@@ -1,6 +1,6 @@
+import type { PropsWithChildren } from "react";
 import type { Plugin } from "@/lib/types";
 import Link from "next/link";
-import { type PropsWithChildren } from "react";
 import { Download, House, SquareArrowOutUpRight } from "lucide-react";
 import {
   Dialog,
@@ -51,9 +51,9 @@ export function PluginDialog({
             </DialogDescription>
           </div>
         </DialogHeader>
-        <div className="flex flex-col gap-2 min-w-0">
+        <div className="min-w-0 flex flex-col gap-2">
           <div className="pb-2 border-b flex justify-between items-end">
-            <div className="pb-1 text-sm leading-5.5 min-w-0">
+            <div className="min-w-0 pb-1 text-sm leading-5.5">
               <span className="text-muted-foreground">{$("plugins.detailed-info.author")}</span>
               <span className="space-x-2 wrap-anywhere *:whitespace-nowrap">
                 {

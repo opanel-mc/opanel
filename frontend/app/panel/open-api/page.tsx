@@ -143,7 +143,7 @@ export default function OpenAPI() {
       {enabled && (
         <>
           <Text
-            className="block text-sm text-muted-foreground mb-4"
+            className="mb-4 block text-sm text-muted-foreground"
             id="open-api.hint"
             args={[
               <Link
@@ -154,7 +154,7 @@ export default function OpenAPI() {
                 opanel.cn
               </Link>
             ]}/>
-          <div className="mb-3 px-1 flex items-center justify-between gap-2">
+          <div className="mb-3 px-1 flex justify-between items-center gap-2">
             <h2 className="text-lg font-semibold">
               {$("open-api.interfaces.title")}
             </h2>

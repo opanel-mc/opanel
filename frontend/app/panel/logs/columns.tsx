@@ -1,4 +1,4 @@
-import type { ColumnDef } from "@tanstack/react-table"
+import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 import { Download, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ export const columns: ColumnDef<Log>[] = [
         <Button
           variant="link"
           size="sm"
-          className="h-4 font-semibold text-foreground"
+          className="h-4 text-foreground font-semibold"
           asChild>
           <Link href={`/panel/logs/view?log=${name}`}>{name}</Link>
         </Button>

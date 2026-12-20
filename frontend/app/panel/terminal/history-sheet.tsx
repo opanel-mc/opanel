@@ -44,7 +44,7 @@ export function HistorySheet({
           e.preventDefault();
           onClose();
         }}>
-        <SheetHeader className="shrink-0 flex-row items-center gap-2 pl-6 pr-12 pb-2">
+        <SheetHeader className="shrink-0 pb-2 pl-6 pr-12 flex-row items-center gap-2">
           <SheetTitle>{$("terminal.history")}</SheetTitle>
           <Button
             variant="ghost"
@@ -54,12 +54,12 @@ export function HistorySheet({
             <Trash2 />
           </Button>
         </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <div className="flex-1 min-h-0 px-4 pb-4 overflow-y-auto">
           {history.map((command, i) => (
             <Button
               variant="ghost"
               size="sm"
-              className={cn("block w-full px-2 py-0 text-left truncate cursor-pointer", googleSansCode.className)}
+              className={cn("w-full px-2 py-0 block text-left truncate cursor-pointer", googleSansCode.className)}
               title={command}
               onClick={() => onSelect(command)}
               onDoubleClick={() => {

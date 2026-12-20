@@ -72,8 +72,8 @@ class TileWorker {
 
   private static inBounds(viewport: Viewport, x: number, z: number): boolean {
     return (
-      x >= viewport.tileBounds.xMin && x <= viewport.tileBounds.xMax &&
-      z >= viewport.tileBounds.zMin && z <= viewport.tileBounds.zMax
+      x >= viewport.tileBounds.xMin && x <= viewport.tileBounds.xMax
+      && z >= viewport.tileBounds.zMin && z <= viewport.tileBounds.zMax
     );
   }
 
@@ -264,7 +264,11 @@ class TileWorker {
       if(!stamped) continue;
 
       this.loadedTiles.add(key);
-      if(this.pendingFrame === null && this.currentViewport && TileWorker.inBounds(this.currentViewport, x, z)) {
+      if(
+        this.pendingFrame === null
+        && this.currentViewport
+        && TileWorker.inBounds(this.currentViewport, x, z)
+      ) {
         this.pendingFrame = requestAnimationFrame(() => {
           this.pendingFrame = null;
           if(this.currentViewport) this.render(this.currentViewport);

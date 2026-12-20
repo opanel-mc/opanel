@@ -134,7 +134,10 @@ export function formatMonitorHistoryTooltip(
   payload: readonly { payload?: unknown }[] | undefined
 ): string {
   const value = payload?.[0]?.payload as Partial<MonitorHistoryChartData> | undefined;
-  if(typeof value?.timestamp !== "number" || typeof value.durationMs !== "number") return "";
+  if(
+    typeof value?.timestamp !== "number"
+    || typeof value.durationMs !== "number"
+  ) return "";
 
   const formatter = new Intl.DateTimeFormat(undefined, {
     year: "numeric",

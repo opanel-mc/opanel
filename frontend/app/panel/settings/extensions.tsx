@@ -88,15 +88,15 @@ function ExtensionItem({ extension }: { extension: Extension }) {
   const description = base64ToString(extension.description);
 
   return (
-    <div className="grid grid-cols-[minmax(10rem,1fr)_minmax(12rem,1.5fr)_auto_auto] items-center gap-4 border-b px-3 py-2 last:border-b-0 max-lg:grid-cols-[minmax(0,1fr)_auto_auto] max-sm:grid-cols-[minmax(0,1fr)_auto]">
+    <div className="px-3 py-2 border-b last:border-b-0 grid grid-cols-[minmax(10rem,1fr)_minmax(12rem,1.5fr)_auto_auto] max-lg:grid-cols-[minmax(0,1fr)_auto_auto] max-sm:grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
       <Tooltip>
         <TooltipTrigger asChild>
           <div className="min-w-0 leading-5">
-            <div className="flex min-w-0 items-baseline gap-2">
-              <span className="text-sm truncate font-semibold">{extension.name}</span>
+            <div className="min-w-0 flex items-baseline gap-2">
+              <span className="text-sm font-semibold truncate">{extension.name}</span>
               <span className="shrink-0 text-xs text-muted-foreground">v{extension.version}</span>
             </div>
-            <div className={cn("truncate text-xs text-muted-foreground", googleSansCode.className)}>
+            <div className={cn("text-xs text-muted-foreground truncate", googleSansCode.className)}>
               {extension.extId}
             </div>
           </div>
@@ -105,9 +105,9 @@ function ExtensionItem({ extension }: { extension: Extension }) {
           {fileName}
         </TooltipContent>
       </Tooltip>
-      <div className="min-w-0 leading-5 max-lg:hidden">
-        <div className="truncate text-sm">{description}</div>
-        <div className="truncate text-xs text-muted-foreground">
+      <div className="min-w-0 max-lg:hidden leading-5">
+        <div className="text-sm truncate">{description}</div>
+        <div className="text-xs text-muted-foreground truncate">
           {extension.author}
           <span className="mx-2">·</span>
           <span className={googleSansCode.className}>{formatDataSize(extension.size)}</span>
@@ -152,13 +152,17 @@ function ExtensionItem({ extension }: { extension: Extension }) {
         <Button
           variant="ghost"
           size="icon-sm"
-          title={extension.enabled
+          title={
+            extension.enabled
             ? $("extensions.action.toggle.disable")
-            : $("extensions.action.toggle.enable")}
+            : $("extensions.action.toggle.enable")
+          }
           onClick={() => toggleExtension(fileName, !extension.enabled)}>
-          {extension.enabled
+          {
+            extension.enabled
             ? <Ban className="stroke-red-400"/>
-            : <PackagePlus className="stroke-green-600"/>}
+            : <PackagePlus className="stroke-green-600"/>
+          }
         </Button>
         <Button
           variant="ghost"
@@ -293,16 +297,16 @@ export function Extensions() {
       }}>
       {/* Drag and Drop Area */}
       <div className={cn(
-        "pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 rounded-md bg-background/90",
+        "pointer-events-none absolute inset-0 rounded-md flex flex-col justify-center items-center gap-4 bg-background/90 z-50",
         !uploadVisible && "hidden"
       )}>
-        <div className="absolute inset-0 rounded-md border-4 border-dashed"/>
+        <div className="absolute inset-0 border-4 border-dashed rounded-md"/>
         <Upload size={60} stroke="var(--color-muted-foreground)"/>
         <span className="text-muted-foreground">{$("extensions.dnd.label")}</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="mr-auto min-w-56 flex-1">
+        <InputGroup className="flex-1 min-w-56 mr-auto">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
@@ -324,20 +328,21 @@ export function Extensions() {
           onInputFile={handleInputExtensionFile}/>
       </div>
 
-      <div className="flex min-h-5 items-center justify-between gap-3 text-sm text-muted-foreground max-sm:flex-col max-sm:items-stretch">
-        <span className="truncate max-md:text-xs" title={folderPath}>
+      <div className="min-h-5 flex max-sm:flex-col justify-between items-center max-sm:items-stretch gap-3 text-sm text-muted-foreground">
+        <span className="max-md:text-xs truncate" title={folderPath}>
           {$("extensions.hint", folderPath)}
         </span>
         {uploadProgress !== null && (
-          <div className="flex w-72 shrink-0 flex-col items-end gap-1 max-sm:w-full">
+          <div className="w-72 max-sm:w-full shrink-0 flex flex-col items-end gap-1">
             <span>{$("extensions.progress.label", uploadName ?? "")}</span>
             <Progress value={uploadProgress * 100} className="h-1"/>
           </div>
         )}
       </div>
 
-      <div className="o-scrollbar flex max-h-[calc(100dvh-26rem)] flex-col overflow-y-auto rounded-md border bg-background dark:bg-transparent max-sm:max-h-[calc(100dvh-18rem)]">
-        {visibleExtensions.length > 0
+      <div className="max-h-[calc(100dvh-26rem)] max-sm:max-h-[calc(100dvh-18rem)] rounded-md flex flex-col border overflow-y-auto bg-background dark:bg-transparent o-scrollbar">
+        {
+          visibleExtensions.length > 0
           ? visibleExtensions.map((extension, i) => (
             <ExtensionItem extension={extension} key={i}/>
           ))
@@ -349,13 +354,16 @@ export function Extensions() {
                 </EmptyMedia>
                 <EmptyTitle>{$("extensions.empty.title")}</EmptyTitle>
                 <EmptyDescription>
-                  {normalizedSearch
+                  {
+                    normalizedSearch
                     ? $("extensions.empty.search-description")
-                    : $("extensions.empty.description")}
+                    : $("extensions.empty.description")
+                  }
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
-          )}
+          )
+        }
       </div>
       <footer className="shrink-0">
         <Text

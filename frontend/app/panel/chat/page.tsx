@@ -137,9 +137,9 @@ function ChatView() {
       title={$("chat.title")}
       showHeader={false}
       outerClassName="max-h-[100dvh] overflow-y-hidden"
-      className="min-h-0 min-w-0 p-0! gap-0">
+      className="min-w-0 min-h-0 p-0! gap-0">
       <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-        <div className="relative flex-1 min-h-0 flex flex-col">
+        <div className="flex-1 relative min-h-0 flex flex-col">
           {
             (initialized && messages.length === 0)
             ? (
@@ -156,13 +156,13 @@ function ChatView() {
             : (
               <div
                 ref={viewportRef}
-                className="o-scrollbar flex-1 overflow-y-auto py-6"
+                className="flex-1 py-6 overflow-y-auto o-scrollbar"
                 onScroll={({ currentTarget }) => {
                   const nearBottom = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 32;
                   followLatestRef.current = nearBottom;
                   setAwayFromBottom(!nearBottom);
                 }}>
-                <div className="flex min-h-full flex-col justify-end gap-6">
+                <div className="min-h-full flex flex-col justify-end gap-6">
                   {messages.map((message) => (
                     <ChatMessageItem
                       {...message}
@@ -177,7 +177,7 @@ function ChatView() {
           {awayFromBottom && (
             <Button
               size="xs"
-              className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2.5! gap-1.5 rounded-full shadow-md hover:bg-primary cursor-pointer"
+              className="absolute bottom-2 left-1/2 px-2.5! rounded-full gap-1.5 hover:bg-primary shadow-md -translate-x-1/2 cursor-pointer"
               onClick={() => scrollToLatest(true)}>
               <ArrowDownToLine />
               {$("chat.jump-to-bottom")}

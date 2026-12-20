@@ -64,7 +64,7 @@ export default function LogView() {
       category={$("sidebar.management")}
       pageClassName="min-h-0"
       className="flex-1 min-h-0 flex flex-col">
-      <div className="mb-3 shrink-0 flex justify-between items-center gap-3 max-md:flex-col max-md:items-start">
+      <div className="mb-3 shrink-0 flex max-md:flex-col justify-between items-center max-md:items-start gap-3">
         <Text
           id="logs.view.hint"
           args={[
@@ -75,7 +75,7 @@ export default function LogView() {
             )
           ]}
           className="text-sm text-muted-foreground"/>
-        <div className="[&>*]:cursor-pointer max-md:self-end">
+        <div className="max-md:self-end *:cursor-pointer">
           {log && (
             <Alert
               title={$("logs.action.upload.confirm.title")}

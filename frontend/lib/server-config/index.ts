@@ -23,7 +23,7 @@ export type PropertyTranslations = Record<string, string>;
 
 export type ServerProperties = Record<string, boolean | number | string>;
 
-const translations: Record<LanguageCode, { default: PropertyTranslations; wikiUrl: string }> = {
+const translations: Record<LanguageCode, { default: PropertyTranslations, wikiUrl: string }> = {
   "zh-cn": zhCN,
   "zh-tw": zhTW,
   "zh-hk": zhHK,
@@ -36,7 +36,7 @@ const translations: Record<LanguageCode, { default: PropertyTranslations; wikiUr
 
 export function getServerPropertiesPresets(language: LanguageCode): Property[] {
   const texts = translations[language]?.default;
-  return serverPropertiesPresets.map(preset => ({
+  return serverPropertiesPresets.map((preset) => ({
     ...preset,
     description: texts?.[preset.id] ?? ""
   }));

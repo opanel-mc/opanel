@@ -22,7 +22,7 @@ export function ConfigItem({
         <span>{name}</span>
       </div>
       {(isActive && !isSaved) && (
-        <div className="rounded-full w-2 h-2 mr-2 bg-foreground"/>
+        <div className="w-2 h-2 mr-2 rounded-full bg-foreground"/>
       )}
     </FilesEditorSidebarListItem>
   );

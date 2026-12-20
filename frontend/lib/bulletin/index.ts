@@ -194,9 +194,11 @@ export async function checkBulletins(options?: {
   const bypassCache = options?.force === true;
 
   // Get cached bulletins
-  let payload: BulletinPayload | null = bypassCache
+  let payload: BulletinPayload | null = (
+    bypassCache
     ? null
-    : getValidCachedPayload(baseUrl, keyId, now);
+    : getValidCachedPayload(baseUrl, keyId, now)
+  );
   let fetchedFresh = false;
 
   // No cache or cache outdated

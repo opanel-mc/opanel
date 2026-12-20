@@ -98,15 +98,15 @@ describe("TagResolver", () => {
     "1",
     "true",
     "[]",
-    `{Enchantments:{}}`,
-    `{Enchantments:[{}]}`,
-    `{Enchantments:[{id:1,lvl:1}]}`,
-    `{display:1}`,
-    `{display:{Lore:1}}`,
-    `{Potion:1}`,
-    `{BlockEntityTag:1}`,
-    `{BlockEntityTag:{Bees:1}}`,
-    `{display:{color:{}}}`
+    "{Enchantments:{}}",
+    "{Enchantments:[{}]}",
+    "{Enchantments:[{id:1,lvl:1}]}",
+    "{display:1}",
+    "{display:{Lore:1}}",
+    "{Potion:1}",
+    "{BlockEntityTag:1}",
+    "{BlockEntityTag:{Bees:1}}",
+    "{display:{color:{}}}"
   ])("safely ignores malformed NBT: %s", (snbt) => {
     expect(() => {
       const resolver = new TagResolver("minecraft:potion", snbt);
@@ -138,7 +138,7 @@ describe("TagResolver", () => {
   });
 
   it("uses a fixed max stack size of 64 for legacy tags", () => {
-    const resolver = new TagResolver("minecraft:stone", `{max_stack_size:16}`);
+    const resolver = new TagResolver("minecraft:stone", "{max_stack_size:16}");
 
     expect(resolver.getMaxStackSize()).toBe(64);
   });

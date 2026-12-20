@@ -29,7 +29,7 @@ export const OPEN_API_INTERFACES: readonly OpenAPIInterfaceDefinition[] = [
         method: "GET",
         route: "/open-api/info",
         description: "open-api.interfaces.info.description",
-        request: `{}`,
+        request: "{}",
         response: `{
   motd: string
   port: number
@@ -60,7 +60,7 @@ export const OPEN_API_INTERFACES: readonly OpenAPIInterfaceDefinition[] = [
         method: "GET",
         route: "/open-api/monitor",
         description: "open-api.interfaces.monitor.description",
-        request: `{}`,
+        request: "{}",
         response: `{
   cpu: number
   memory: number
@@ -82,7 +82,7 @@ export const OPEN_API_INTERFACES: readonly OpenAPIInterfaceDefinition[] = [
         method: "GET",
         route: "/open-api/plugins",
         description: "open-api.interfaces.plugins.description",
-        request: `{}`,
+        request: "{}",
         response: `{
   plugins: {
     fileName: string
@@ -108,7 +108,7 @@ export const OPEN_API_INTERFACES: readonly OpenAPIInterfaceDefinition[] = [
         method: "GET",
         route: "/open-api/players",
         description: "open-api.interfaces.players.description",
-        request: `{}`,
+        request: "{}",
         response: `{
   players: {
     name: string
@@ -148,7 +148,7 @@ export const OPEN_API_INTERFACES: readonly OpenAPIInterfaceDefinition[] = [
         method: "GET",
         route: "/open-api/logs",
         description: "open-api.interfaces.logs.description",
-        request: `{}`,
+        request: "{}",
         response: `{
   logs: string[]
 }`

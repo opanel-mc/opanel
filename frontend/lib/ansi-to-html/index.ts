@@ -2,40 +2,49 @@ import * as entities from "entities";
 
 export interface ConverterOptions {
   /** The default foreground color used when reset color codes are encountered. */
-  fg?: string;
+  fg?: string
   /** The default background color used when reset color codes are encountered. */
-  bg?: string;
+  bg?: string
   /** Convert newline characters to `<br/>`. */
-  newline?: boolean;
+  newline?: boolean
   /** Generate HTML/XML entities. */
-  escapeXML?: boolean;
+  escapeXML?: boolean
   /** Save style and hyperlink state across invocations of `toHtml()`. */
-  stream?: boolean;
+  stream?: boolean
   /** Can override specific colors or the entire ANSI palette. */
-  colors?: string[] | Record<number, string>;
+  colors?: string[] | Record<number, string>
 }
 
 type ResolvedOptions = Required<ConverterOptions>;
 type Token = "text" | "display" | "xterm256Foreground" | "xterm256Background" | "rgb" | "hyperlink";
 type TokenData = string | number;
 type Output = string | 0 | undefined;
-type Category = "all" | "bold" | "underline" | "blink" | "hide" | "strike"
-  | "foreground-color" | "background-color" | null;
+type Category = (
+  "all"
+  | "bold"
+  | "underline"
+  | "blink"
+  | "hide"
+  | "strike"
+  | "foreground-color"
+  | "background-color"
+  | null
+);
 
 interface StickyToken {
-  token: Token;
-  data: TokenData;
-  category: Category;
+  token: Token
+  data: TokenData
+  category: Category
 }
 
 interface TokenHandler {
-  pattern: RegExp;
-  sub: (match: string, group: string) => string;
+  pattern: RegExp
+  sub: (match: string, group: string) => string
 }
 
 interface StyleTag {
-  tag: string;
-  opening: string;
+  tag: string
+  opening: string
 }
 
 const OSC_HYPERLINK_START = "\x1b]8;";
@@ -69,9 +78,9 @@ function getDefaultColors(): Record<number, string> {
     15: "#FFF"
   };
 
-  range(0, 5).forEach(red => {
-    range(0, 5).forEach(green => {
-      range(0, 5).forEach(blue => setStyleColor(red, green, blue, colors));
+  range(0, 5).forEach((red) => {
+    range(0, 5).forEach((green) => {
+      range(0, 5).forEach((blue) => setStyleColor(red, green, blue, colors));
     });
   });
 
@@ -245,8 +254,6 @@ function range(low: number, high: number): number[] {
   return results;
 }
 
-
-
 /**
  * Returns a new function that is true if value is NOT the same category
  * @param {string} category
@@ -281,7 +288,11 @@ function categoryForCode(code: TokenData): Category {
     result = "strike";
   } else if((29 < code && code < 38) || code === 39 || (89 < code && code < 98)) {
     result = "foreground-color";
-  } else if((39 < code && code < 48) || code === 49 || (99 < code && code < 108)) {
+  } else if(
+    (39 < code && code < 48)
+    || code === 49
+    || (99 < code && code < 108)
+  ) {
     result = "background-color";
   }
 
@@ -597,7 +608,7 @@ export default class Filter {
 
     if(hyperlink) buf.push(openHyperlink(hyperlink));
 
-    this.stickyStack.forEach(element => {
+    this.stickyStack.forEach((element) => {
       const output = generateOutput(stack, element.token, element.data, options);
 
       if(output) {
@@ -617,7 +628,7 @@ export default class Filter {
         hyperlink = url;
         if(hyperlink) buf.push(openHyperlink(hyperlink));
         stack.push(...styles);
-        buf.push(...styles.map(style => style.opening));
+        buf.push(...styles.map((style) => style.opening));
         return;
       }
 

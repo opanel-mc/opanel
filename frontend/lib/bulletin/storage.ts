@@ -39,9 +39,11 @@ export function getBulletinStorage(): BulletinStorageState {
       keyId: typeof parsed.keyId === "string" ? parsed.keyId : undefined,
       lastCheckedAt: typeof parsed.lastCheckedAt === "number" ? parsed.lastCheckedAt : undefined,
       pollIntervalSec: typeof parsed.pollIntervalSec === "number" ? parsed.pollIntervalSec : undefined,
-      dismissedKeys: Array.isArray(parsed.dismissedKeys)
+      dismissedKeys: (
+        Array.isArray(parsed.dismissedKeys)
         ? parsed.dismissedKeys.filter((item): item is string => typeof item === "string")
-        : [],
+        : []
+      ),
       cachedPayload: parsed.cachedPayload,
     };
   } catch {
@@ -61,7 +63,12 @@ function pruneDismissedKeys(dismissedKeys: string[], cachedPayload?: BulletinPay
   const activeKeys = new Set<string>();
   if(Array.isArray(cachedPayload?.bulletins)) {
     for(const item of cachedPayload.bulletins) {
-      if(item && typeof item === "object" && typeof item.id === "string" && typeof item.revision === "number") {
+      if(
+        item
+        && typeof item === "object"
+        && typeof item.id === "string"
+        && typeof item.revision === "number"
+      ) {
         activeKeys.add(getBulletinReadKey(item));
       }
     }
@@ -97,16 +104,22 @@ export function saveBulletinCache(
   accepted: boolean
 } {
   const state = getBulletinStorage();
-  const existingPayload = state.baseUrl === baseUrl && state.keyId === keyId
+  const existingPayload = (
+    state.baseUrl === baseUrl && state.keyId === keyId
     ? bulletinPayloadSchema.safeParse(state.cachedPayload)
-    : null;
+    : null
+  );
 
   // Compare server-signed `updatedAt` so local clock rollbacks cannot block cache refreshes
   // and stale out-of-order/mirror responses cannot overwrite a newer published payload.
   if(existingPayload?.success) {
     const existingUpdatedMs = Date.parse(existingPayload.data.updatedAt);
     const incomingUpdatedMs = Date.parse(payload.updatedAt);
-    if(!Number.isNaN(existingUpdatedMs) && !Number.isNaN(incomingUpdatedMs) && existingUpdatedMs > incomingUpdatedMs) {
+    if(
+      !Number.isNaN(existingUpdatedMs)
+      && !Number.isNaN(incomingUpdatedMs)
+      && existingUpdatedMs > incomingUpdatedMs
+    ) {
       return {
         payload: existingPayload.data,
         accepted: false,

@@ -6,7 +6,7 @@ export function OnlineBadge({
   isOnline,
   className
 }: {
-  isOnline: boolean,
+  isOnline: boolean
   className?: string
 }) {
   return (

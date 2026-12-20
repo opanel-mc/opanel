@@ -44,7 +44,7 @@ export const enabledPluginColumns: ColumnDef<Plugin>[] = [
     cell: ({ row }) => {
       const { description } = row.original;
       return (
-        <span className="max-w-96 overflow-hidden text-ellipsis block">
+        <span className="max-w-96 block overflow-hidden text-ellipsis">
           {description ? base64ToString(description) : ""}
         </span>
       );

@@ -131,11 +131,11 @@ export default function MCPConfiguration() {
         </ConfigItem>
         {enabled && (
           <ConfigItem name={$("mcp.item.config")}>
-            <div className="w-full h-72 relative">
+            <div className="relative w-full h-72">
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute left-2 bottom-2 z-10 h-8 w-8 cursor-pointer"
+                className="absolute bottom-2 left-2 w-8 h-8 z-10 cursor-pointer"
                 onClick={() => copyToClipboard(mcpConfigJson)}>
                 <Copy />
               </Button>

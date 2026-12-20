@@ -35,7 +35,7 @@ describe("OSC 8 hyperlinks", () => {
     const element = parseHtml(new Filter().toHtml(input));
     const links = [...element.querySelectorAll("a")];
 
-    expect(links.map(link => [link.textContent, link.getAttribute("href")])).toEqual([
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["[Github Repository]", "https://github.com/Pumpkin-MC/Pumpkin"],
       ["[Donate]", "https://pumpkinmc.org/donate/"],
       ["[Website]", "https://pumpkinmc.org/"]
@@ -56,7 +56,7 @@ describe("OSC 8 hyperlinks", () => {
     const html = new Filter().toHtml("\x1b]8;;\x07\x1b]8;;https://one.example\x07one\x1b]8;;https://two.example\x07two\x1b]8;;\x07\x1b]8;;\x07 plain");
     const element = parseHtml(html);
 
-    expect([...element.querySelectorAll("a")].map(link => [link.textContent, link.getAttribute("href")])).toEqual([
+    expect([...element.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["one", "https://one.example"],
       ["two", "https://two.example"]
     ]);
@@ -94,8 +94,8 @@ describe("OSC 8 hyperlinks", () => {
       const links = [...element.querySelectorAll("a")];
 
       expect(element.textContent).toBe("before 文档 after");
-      expect(links.map(link => link.textContent).join("")).toBe("文档");
-      expect(links.every(link => link.getAttribute("href") === "https://example.com?a=1&b=2")).toBe(true);
+      expect(links.map((link) => link.textContent).join("")).toBe("文档");
+      expect(links.every((link) => link.getAttribute("href") === "https://example.com?a=1&b=2")).toBe(true);
       expect(filter.toHtml("plain")).toBe("plain");
     }
   });

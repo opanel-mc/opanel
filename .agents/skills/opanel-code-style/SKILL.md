@@ -10,7 +10,7 @@ metadata:
 修改前先看目标文件、同类实现和直接调用方。新文件从最接近的实现入手。按本次改动选择下列文档，跨层改动同时读对应部分。以用户要求、仓库明确规范和当前接口契约为准，以下偏好用于决定有多种合理写法时如何取舍。如果发现本技能或参考文档中的内容与维护者的实际偏好有冲突，可以根据维护者的反馈更新对应文档。
 
 - 涉及 Java，读 [Java 与平台适配](references/java.md)，覆盖扩展 API、核心逻辑、平台公共层和版本实现。
-- 涉及前端，读 [前端写法](references/frontend.md) 和 `frontend/.oxlintrc.json`。修改文案时同时读 `frontend/lang/README.md`。
+- 涉及前端，读 [前端写法](references/frontend.md) 和 `frontend/oxlint.config.ts`。修改文案时同时读 `frontend/lang/README.md`。
 - 评估或处理代码审查意见时，读 [审查意见取舍](references/review.md)。
 - 其他代码沿用所在目录的写法。Pumpkin 另按根目录 `AGENTS.md` 的专门约定执行。
 

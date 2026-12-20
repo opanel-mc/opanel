@@ -118,8 +118,8 @@ function InventoryItemTooltip({
     <div
       data-slot="inventory-item-hover"
       className={cn(
-        "fixed flex w-max max-w-[calc(100vw-1rem)] whitespace-normal pointer-events-none flex-col *:leading-5.5 z-[100] cc-root text-white",
-        "bg-[rgba(0,0,0,.95)] outline-2 -outline-offset-4 outline-[rgb(41,5,96)] rounded-sm py-1 px-2",
+        "pointer-events-none fixed w-max max-w-[calc(100vw-1rem)] flex flex-col text-white whitespace-normal z-[100] *:leading-5.5 cc-root",
+        "px-2 py-1 rounded-sm outline-2 -outline-offset-4 outline-[rgb(41,5,96)] bg-[rgba(0,0,0,.95)]",
         minecraftAE.className
       )}
       ref={ref}>
@@ -130,7 +130,7 @@ function InventoryItemTooltip({
         {resolvedNBT?.getName() ?? $mc(itemStack.id)}
       </span>
       {(resolvedNBT && (resolvedNBT.hasEnchantments() || resolvedNBT.getLore().length > 0)) && (
-        <div className="flex flex-col gap-0 mb-4 cc-7">
+        <div className="mb-4 flex flex-col gap-0 cc-7">
           {Array.from(resolvedNBT.getEnchantments()).map(([id, level]) => (
             <span key={id}>
               {$(`enchantment.minecraft.${id.replace("minecraft:", "")}` as any) +" "}
@@ -141,7 +141,7 @@ function InventoryItemTooltip({
               }
             </span>
           ))}
-          <div className="flex flex-col gap-0 cc-5 italic">
+          <div className="flex flex-col gap-0 italic cc-5">
             {resolvedNBT.getLore().map((line, i) => (
               <span key={i}>{line}</span>
             ))}

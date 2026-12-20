@@ -51,7 +51,7 @@ const MonitorHistoryOverviewPlot = memo(function MonitorHistoryOverviewPlot({
   return (
     <ChartContainer
       config={config}
-      className="pointer-events-none absolute inset-0 h-full w-full">
+      className="pointer-events-none absolute inset-0 w-full h-full">
       <AreaChart
         accessibilityLayer
         data={data}
@@ -83,13 +83,15 @@ function StatusMessage({
   compact?: boolean
 }) {
   if(status === "idle" || status === "loading") {
-    return compact
-      ? <Skeleton className="h-12 w-full rounded-sm"/>
+    return (
+      compact
+      ? <Skeleton className="w-full h-12 rounded-sm"/>
       : (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner />{$("monitor.history.loading")}
         </div>
-      );
+      )
+    );
   }
 
   const message = (
@@ -102,7 +104,7 @@ function StatusMessage({
 
   return (
     <div className={cn(
-      "flex items-center justify-center gap-2 text-xs text-muted-foreground",
+      "flex justify-center items-center gap-2 text-xs text-muted-foreground",
       compact ? "h-12 rounded-sm border border-dashed bg-muted/20" : "text-sm"
     )}>
       <span>{message}</span>
@@ -154,9 +156,9 @@ const MonitorHistoryNavigator = memo(function MonitorHistoryNavigator({
   );
 
   return (
-    <div className="border-t bg-muted/10 px-3 py-2">
-      <div className="mb-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span className="min-w-0 flex-1 truncate" title={rangeLabel}>{rangeLabel}</span>
+    <div className="px-3 py-2 border-t bg-muted/10">
+      <div className="min-w-0 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span className="flex-1 min-w-0 truncate" title={rangeLabel}>{rangeLabel}</span>
         <Button
           variant={mode === "live" ? "secondary" : "ghost"}
           size="xs"
@@ -167,44 +169,48 @@ const MonitorHistoryNavigator = memo(function MonitorHistoryNavigator({
         </Button>
       </div>
 
-      {overviewStatus === "ready" ? (
-        <div className="relative h-12 overflow-hidden rounded-sm border bg-muted/20">
-          <MonitorHistoryOverviewPlot config={config} data={overviewData} series={series}/>
-          <Slider
-            aria-label={$("monitor.history.navigator")}
-            min={0}
-            max={Math.max(0, overviewData.length - 1)}
-            step={1}
-            minStepsBetweenThumbs={0}
-            value={[draftSelection.startIndex, draftSelection.endIndex]}
-            onValueChange={([startIndex, endIndex]) => {
-              setDraftSelection({ startIndex, endIndex });
-            }}
-            onValueCommit={([startIndex, endIndex]) => {
-              const nextSelection = { startIndex, endIndex };
-              setDraftSelection(nextSelection);
-              commitSelection(nextSelection);
-            }}
-            className={cn(
-              "absolute inset-0 z-10 h-12 px-[3px]",
-              "[&_[data-slot=slider-track]]:h-full",
-              "[&_[data-slot=slider-track]]:rounded-sm",
-              "[&_[data-slot=slider-track]]:bg-transparent",
-              "[&_[data-slot=slider-range]]:border-x",
-              "[&_[data-slot=slider-range]]:border-foreground/40",
-              "[&_[data-slot=slider-range]]:bg-foreground/15",
-              "[&_[data-slot=slider-thumb]]:h-6",
-              "[&_[data-slot=slider-thumb]]:w-1.5",
-              "[&_[data-slot=slider-thumb]]:rounded-full",
-              "[&_[data-slot=slider-thumb]]:border-background",
-              "[&_[data-slot=slider-thumb]]:bg-foreground",
-              "[&_[data-slot=slider-thumb]]:ring-0!",
-              "[&_[data-slot=slider-thumb]]:hover:cursor-ew-resize",
-            )}/>
-        </div>
-      ) : (
-        <StatusMessage status={overviewStatus} retry={retryOverview} compact/>
-      )}
+      {
+        overviewStatus === "ready"
+        ? (
+          <div className="relative h-12 rounded-sm overflow-hidden border bg-muted/20">
+            <MonitorHistoryOverviewPlot config={config} data={overviewData} series={series}/>
+            <Slider
+              aria-label={$("monitor.history.navigator")}
+              min={0}
+              max={Math.max(0, overviewData.length - 1)}
+              step={1}
+              minStepsBetweenThumbs={0}
+              value={[draftSelection.startIndex, draftSelection.endIndex]}
+              onValueChange={([startIndex, endIndex]) => {
+                setDraftSelection({ startIndex, endIndex });
+              }}
+              onValueCommit={([startIndex, endIndex]) => {
+                const nextSelection = { startIndex, endIndex };
+                setDraftSelection(nextSelection);
+                commitSelection(nextSelection);
+              }}
+              className={cn(
+                "absolute inset-0 h-12 px-[3px] z-10",
+                "[&_[data-slot=slider-track]]:h-full",
+                "[&_[data-slot=slider-track]]:rounded-sm",
+                "[&_[data-slot=slider-track]]:bg-transparent",
+                "[&_[data-slot=slider-range]]:border-x",
+                "[&_[data-slot=slider-range]]:border-foreground/40",
+                "[&_[data-slot=slider-range]]:bg-foreground/15",
+                "[&_[data-slot=slider-thumb]]:h-6",
+                "[&_[data-slot=slider-thumb]]:w-1.5",
+                "[&_[data-slot=slider-thumb]]:rounded-full",
+                "[&_[data-slot=slider-thumb]]:border-background",
+                "[&_[data-slot=slider-thumb]]:bg-foreground",
+                "[&_[data-slot=slider-thumb]]:ring-0!",
+                "[&_[data-slot=slider-thumb]]:hover:cursor-ew-resize",
+              )}/>
+          </div>
+        )
+        : (
+          <StatusMessage status={overviewStatus} retry={retryOverview} compact/>
+        )
+      }
     </div>
   );
 });
@@ -234,11 +240,13 @@ export function MonitorHistoryChart({
   return (
     <>
       <div className="relative">
-        {isHistoryMode
+        {
+          isHistoryMode
           ? children(detailData, true, selectedRange)
-          : <LiveMonitorChart>{children}</LiveMonitorChart>}
+          : <LiveMonitorChart>{children}</LiveMonitorChart>
+        }
         {isHistoryMode && detailStatus !== "ready" && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-[1px]">
+          <div className="absolute inset-0 flex justify-center items-center bg-background/80 backdrop-blur-[1px]">
             <StatusMessage status={detailStatus} retry={retryDetail}/>
           </div>
         )}

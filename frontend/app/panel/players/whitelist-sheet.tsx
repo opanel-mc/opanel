@@ -71,7 +71,7 @@ export function WhitelistSheet({
               ]}/>
           </SheetDescription>
         </SheetHeader>
-        <div className="flex flex-col h-full">
+        <div className="h-full flex flex-col">
           {value && <MonacoEditor
             defaultLanguage="json"
             value={value}

@@ -62,7 +62,10 @@ export default function PanelLayout({
   });
 
   useKeydown("a", { ctrl: true }, (e) => {
-    if(e.target instanceof HTMLElement && (e.target.matches("input, textarea") || e.target.isContentEditable)) return;
+    if(
+      e.target instanceof HTMLElement
+      && (e.target.matches("input, textarea") || e.target.isContentEditable)
+    ) return;
     e.preventDefault();
   });
   useKeydown("p", { ctrl: true }, (e) => e.preventDefault());

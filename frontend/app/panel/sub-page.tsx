@@ -39,10 +39,10 @@ export function SubPage({
   }, [title, subTitle]);
 
   return (
-    <div className={cn("group max-h-[100dvh] bg-sidebar flex-1 flex flex-col", outerClassName)}>
+    <div className={cn("flex-1 max-h-[100dvh] flex flex-col bg-sidebar group", outerClassName)}>
       <div className="flex-1 min-h-0 flex flex-col overflow-y-auto">
         <Navbar
-          className="sticky top-0 z-10 shrink-0 bg-background/70 px-8 backdrop-blur-lg max-sm:px-2"
+          className="sticky top-0 px-8 shrink-0 max-sm:px-2 bg-background/70 backdrop-blur-lg z-10"
           title={title}
           subTitle={subTitle}/>
         <div className={cn(
@@ -54,7 +54,7 @@ export function SubPage({
             showHeader
             ? (
               <>
-                <div className="space-y-4 max-sm:hidden">
+                <div className="max-sm:hidden space-y-4">
                   {category && (
                     <Breadcrumb className="mb-3">
                       <BreadcrumbList>

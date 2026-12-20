@@ -52,7 +52,7 @@ const message = (id: number) => ({ time: id, name: "Server", text: stringToBase6
 it("shows the initial snapshot and appends arriving messages", () => {
   render(
     <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
-      <ChatPage/>
+      <ChatPage />
     </VersionContext.Provider>
   );
   act(() => {
@@ -67,7 +67,7 @@ it("shows the initial snapshot and appends arriving messages", () => {
 it("shows empty state when initial snapshot has no messages", () => {
   render(
     <VersionContext.Provider value={createMockVersionContext()}>
-      <ChatPage/>
+      <ChatPage />
     </VersionContext.Provider>
   );
   act(() => listeners.get("init")?.([]));
@@ -77,7 +77,7 @@ it("shows empty state when initial snapshot has no messages", () => {
 it("sends trimmed messages directly and clears the draft", () => {
   render(
     <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
-      <ChatPage/>
+      <ChatPage />
     </VersionContext.Provider>
   );
   act(() => listeners.get("init")?.([]));
@@ -93,7 +93,7 @@ it("sends trimmed messages directly and clears the draft", () => {
 it("clears messages when clicking clear and receiving clear packet", () => {
   render(
     <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
-      <ChatPage/>
+      <ChatPage />
     </VersionContext.Provider>
   );
   act(() => listeners.get("init")?.([message(1), message(2)]));
@@ -114,7 +114,7 @@ it("clears messages when clicking clear and receiving clear packet", () => {
 it("opens search dialog and filters messages by query and tab", () => {
   render(
     <VersionContext.Provider value={createMockVersionContext({ serverType: "Forge" })}>
-      <ChatPage/>
+      <ChatPage />
     </VersionContext.Provider>
   );
   act(() => {
@@ -148,7 +148,7 @@ it("redirects to dashboard on unsupported Pumpkin servers", () => {
   push.mockClear();
   render(
     <VersionContext.Provider value={createMockVersionContext({ serverType: "Pumpkin" })}>
-      <ChatPage/>
+      <ChatPage />
     </VersionContext.Provider>
   );
   expect(push).toHaveBeenCalledWith("/panel/dashboard");

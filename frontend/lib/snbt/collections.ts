@@ -3,15 +3,15 @@ import { parsePath } from "./path";
 import { NbtNumber, NbtString } from "./tags";
 
 interface NbtPathAccess extends NbtValue {
-  get<V extends NbtValue = NbtValue>(path: NbtPath): V | undefined;
-  set(index: NbtPath, value: NbtValue): void;
+  get<V extends NbtValue = NbtValue>(path: NbtPath): V | undefined
+  set(index: NbtPath, value: NbtValue): void
 }
 
 interface NbtTypedArrayOptions {
-  expectedUnit: string;
-  valueError: string;
-  indexError: string;
-  prefix: string;
+  expectedUnit: string
+  valueError: string
+  indexError: string
+  prefix: string
 }
 
 function normalizeGetPath(args: NbtPathInput[]): NbtPath {
@@ -140,7 +140,11 @@ export class NbtList implements NbtValue {
     }
 
     const listIndex = Number(path[0]);
-    if(!Number.isInteger(listIndex) || listIndex < 0 || listIndex >= this.children.length) {
+    if(
+      !Number.isInteger(listIndex)
+      || listIndex < 0
+      || listIndex >= this.children.length
+    ) {
       throw new Error(`List index out of bounds: ${path[0]}`);
     }
 

@@ -87,28 +87,28 @@ export default function Saves() {
       description={$("saves.description")}
       category={$("sidebar.management")}
       icon={<Earth />}
-      className="relative z-0 h-full"
+      className="relative h-full z-0"
       onDragEnter={() => setUploadVisible(true)}>
       {/* Drag and Drop Area */}
       <div className={cn("absolute inset-0 z-10", uploadVisible ? "" : "hidden")}>
         <div
-          className="absolute inset-0 border-4 rounded-sm border-dashed"
+          className="absolute inset-0 border-4 border-dashed rounded-sm"
           onDrop={(e) => {
             e.preventDefault();
             handleUpload(e.dataTransfer.files[0]);
           }}
           onDragOver={(e) => e.preventDefault()}
           onDragLeave={() => setUploadVisible(false)}/>
-        <div className="sticky top-1/2 -translate-y-1/2 pointer-events-none flex flex-col items-center gap-4">
+        <div className="pointer-events-none sticky top-1/2 flex flex-col items-center gap-4 -translate-y-1/2">
           <Upload size={60} stroke="var(--color-muted-foreground)"/>
           <span className="text-muted-foreground">{$("saves.dnd.label")}</span>
         </div>
       </div>
 
       <div className="flex flex-col gap-4">
-        <div className="flex justify-between max-lg:flex-col max-lg:gap-4">
+        <div className="flex max-lg:flex-col justify-between max-lg:gap-4">
           <div className="flex flex-col gap-3">
-            <span className="text-sm text-muted-foreground max-md:hidden">{$("saves.hint.line1")}</span>
+            <span className="max-md:hidden text-sm text-muted-foreground">{$("saves.hint.line1")}</span>
             <span className="text-sm text-muted-foreground">{$("saves.hint.line2")}</span>
           </div>
           {uploadProgress && (
@@ -149,7 +149,7 @@ export default function Saves() {
             </AlertDialogContent>
           </AlertDialog>
         </div>
-        <div className="pt-2 grid grid-cols-3 max-xl:grid-cols-2 max-lg:flex flex-col gap-4">
+        <div className="pt-2 max-lg:flex grid flex-col grid-cols-3 max-xl:grid-cols-2 gap-4">
           {saves.map((save, i) => <SaveCard save={save} key={i}/>)}
         </div>
       </div>

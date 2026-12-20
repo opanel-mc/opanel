@@ -136,7 +136,10 @@ export function TaskForm({
 
     e.preventDefault();
     if(locked || e.repeat || e.isComposing) return;
-    if(e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"]')) return;
+    if(
+      e.target instanceof Element
+      && e.target.closest('[role="dialog"], [role="alertdialog"]')
+    ) return;
 
     handleSubmit();
   });
@@ -183,7 +186,7 @@ export function TaskForm({
                   <TabsTrigger value="advanced">{$("tasks.form.cron.advanced")}</TabsTrigger>
                 </TabsList>
                 <div
-                  className="*:data-[slot=tabs-content]:p-2 w-[calc(200%+16px)] flex gap-4 overflow-hidden"
+                  className="w-[calc(200%+16px)] flex gap-4 overflow-hidden *:data-[slot=tabs-content]:p-2"
                   style={{ transform: cronInputType === "simple" ? "translateX(0%)" : "translateX(calc(-50% - 8px))" }}>
                   <TabsContent value="simple" forceMount>
                     <div className="w-full grid grid-cols-3 max-sm:grid-cols-2 gap-4">

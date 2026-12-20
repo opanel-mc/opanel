@@ -84,10 +84,11 @@ export function DataTable<D, V>({
     const rawPage = searchParams.get(paginationQueryKey);
     const maxPageIndex = Math.max(Math.ceil(data.length / paginationState.pageSize) - 1, 0);
     const page = Number(rawPage);
-    const targetPageIndex =
+    const targetPageIndex = (
       rawPage && Number.isInteger(page) && page >= 1 && page - 1 <= maxPageIndex
       ? page - 1
-      : 0;
+      : 0
+    );
 
     setPaginationState((prev) => {
       if(prev.pageIndex === targetPageIndex) return prev;
@@ -108,9 +109,9 @@ export function DataTable<D, V>({
                       header.isPlaceholder
                       ? null
                       : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )
+                        header.column.columnDef.header,
+                        header.getContext()
+                      )
                     }
                   </TableHead>
                 ))}
@@ -143,8 +144,8 @@ export function DataTable<D, V>({
         </Table>
       </div>
       {pagination && (
-        <div className="flex gap-3 items-center max-md:flex-col">
-          <div className="flex gap-3 items-center [&_button]:cursor-pointer">
+        <div className="flex max-md:flex-col items-center gap-3">
+          <div className="flex items-center gap-3 [&_button]:cursor-pointer">
             <Button
               variant="outline"
               size="icon"

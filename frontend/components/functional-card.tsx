@@ -22,9 +22,9 @@ export function FunctionalCard({
   innerClassName?: string
 }>>) {
   return (
-    <Card className={cn(className, "!p-0 flex flex-col gap-3 rounded-sm shadow-none")}>
+    <Card className={cn(className, "!p-0 rounded-sm flex flex-col gap-3 shadow-none")}>
       <div className="p-4 pb-0 flex justify-between items-center">
-        <div className="flex items-center gap-3 pl-2">
+        <div className="pl-2 flex items-center gap-3">
           <props.icon size={20}/>
           <h2 className="text-lg font-semibold">{title}</h2>
         </div>

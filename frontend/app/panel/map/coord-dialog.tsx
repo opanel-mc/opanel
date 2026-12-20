@@ -54,7 +54,7 @@ export function CoordDialog({
               {$("map.coord-dialog.description")}
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="flex-row gap-4 my-4">
+          <FieldGroup className="my-4 flex-row gap-4">
             <Field>
               <FieldLabel>{$("map.coord-dialog.x-coordinate")}</FieldLabel>
               <Input

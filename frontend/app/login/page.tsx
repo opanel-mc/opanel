@@ -147,92 +147,102 @@ function LoginForm() {
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-col items-center gap-8 mb-8">
+      <div className="mb-8 flex flex-col items-center gap-8">
         <Brand className="[&_svg]:w-72"/>
         <p className="text-lg text-muted-foreground">{$("login.title")}</p>
       </div>
       <Card className="w-96">
         <CardHeader>
-          <CardTitle className="flex gap-2 items-center mb-1">
+          <CardTitle className="mb-1 flex items-center gap-2">
             <KeyRound />
             <span>{$("login.form.title")}</span>
           </CardTitle>
-          {isOidc ? (
-            <CardDescription>
-              {$("login.form.oidc-description", oidcConfig.displayName || "OIDC")}
-            </CardDescription>
-          ) : (
-            <CardDescription>
-              {$("login.form.description")}
-            </CardDescription>
-          )}
+          {
+            isOidc
+            ? (
+              <CardDescription>
+                {$("login.form.oidc-description", oidcConfig.displayName || "OIDC")}
+              </CardDescription>
+            )
+            : (
+              <CardDescription>
+                {$("login.form.description")}
+              </CardDescription>
+            )
+          }
         </CardHeader>
         <CardContent>
-          {oidcConfig === null ? (
-            <div className="flex justify-center py-4">
-              <Spinner />
-            </div>
-          ) : isOidc ? (
-            <div className="flex flex-col gap-3">
-              {oidcError && (
-                <p className="text-sm text-destructive text-center">
-                  {$("login.oidc.error")}
-                </p>
-              )}
-              <Button
-                className="w-full cursor-pointer"
-                variant="outline"
-                onClick={handleOidcLogin}>
-                {$("login.oidc.button", oidcConfig.displayName || "OIDC")}
-              </Button>
-            </div>
-          ) : (
-            <form onSubmit={(e) => e.preventDefault()} suppressHydrationWarning>
-              <Controller
-                control={form.control}
-                name="accessKey"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <div className="flex justify-between">
-                      <FieldLabel htmlFor={`${formId}-${field.name}`}>{$("login.form.input.label")}</FieldLabel>
-                      <Alert
-                        title={$("login.reset.title")}
-                        description={
-                          <>
-                            <Text id="login.reset.content.line1"/>
-                            <br /><br />
-                            <span>
-                              <Text id="login.reset.content.line2"/>
-                              <Link href="https://opanel.cn/docs/quick-start#%E4%BD%BF%E7%94%A8" target="_blank" rel="noopener noreferrer">https://opanel.cn/docs/quick-start#使用</Link>
-                            </span>
-                            <br />
-                            <span>
-                              <Text id="login.reset.content.line3"/>
-                              <Link href="https://opanel.cn/docs/configuration" target="_blank" rel="noopener noreferrer">https://opanel.cn/docs/configuration</Link>
-                            </span>
-                          </>
-                        }
-                        asChild
-                        cancellable={false}>
-                        <span className="text-right text-sm text-muted-foreground cursor-pointer">
-                          {$("login.form.input.forgot-access-key")}
-                        </span>
-                      </Alert>
-                    </div>
-                    <PasswordInput
-                      id={`${formId}-${field.name}`}
-                      aria-invalid={fieldState.invalid}
-                      aria-describedby={fieldState.invalid ? `${formId}-${field.name}-error` : undefined}
-                      placeholder={$("login.form.input.placeholder")}
-                      autoFocus
-                      {...field}/>
-                    {fieldState.invalid && (
-                      <FieldError id={`${formId}-${field.name}-error`} errors={[fieldState.error]}/>
-                    )}
-                  </Field>
-                )}/>
-            </form>
-          )}
+          {
+            oidcConfig === null
+            ? (
+              <div className="py-4 flex justify-center">
+                <Spinner />
+              </div>
+            )
+            : isOidc
+            ? (
+              <div className="flex flex-col gap-3">
+                {oidcError && (
+                  <p className="text-sm text-destructive text-center">
+                    {$("login.oidc.error")}
+                  </p>
+                )}
+                <Button
+                  className="w-full cursor-pointer"
+                  variant="outline"
+                  onClick={handleOidcLogin}>
+                  {$("login.oidc.button", oidcConfig.displayName || "OIDC")}
+                </Button>
+              </div>
+            )
+            : (
+              <form onSubmit={(e) => e.preventDefault()} suppressHydrationWarning>
+                <Controller
+                  control={form.control}
+                  name="accessKey"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <div className="flex justify-between">
+                        <FieldLabel htmlFor={`${formId}-${field.name}`}>{$("login.form.input.label")}</FieldLabel>
+                        <Alert
+                          title={$("login.reset.title")}
+                          description={
+                            <>
+                              <Text id="login.reset.content.line1"/>
+                              <br /><br />
+                              <span>
+                                <Text id="login.reset.content.line2"/>
+                                <Link href="https://opanel.cn/docs/quick-start#%E4%BD%BF%E7%94%A8" target="_blank" rel="noopener noreferrer">https://opanel.cn/docs/quick-start#使用</Link>
+                              </span>
+                              <br />
+                              <span>
+                                <Text id="login.reset.content.line3"/>
+                                <Link href="https://opanel.cn/docs/configuration" target="_blank" rel="noopener noreferrer">https://opanel.cn/docs/configuration</Link>
+                              </span>
+                            </>
+                          }
+                          asChild
+                          cancellable={false}>
+                          <span className="text-right text-sm text-muted-foreground cursor-pointer">
+                            {$("login.form.input.forgot-access-key")}
+                          </span>
+                        </Alert>
+                      </div>
+                      <PasswordInput
+                        id={`${formId}-${field.name}`}
+                        aria-invalid={fieldState.invalid}
+                        aria-describedby={fieldState.invalid ? `${formId}-${field.name}-error` : undefined}
+                        placeholder={$("login.form.input.placeholder")}
+                        autoFocus
+                        {...field}/>
+                      {fieldState.invalid && (
+                        <FieldError id={`${formId}-${field.name}-error`} errors={[fieldState.error]}/>
+                      )}
+                    </Field>
+                  )}/>
+              </form>
+            )
+          }
         </CardContent>
         {!isOidc && oidcConfig !== null && (
           <CardFooter>
@@ -246,7 +256,7 @@ function LoginForm() {
           </CardFooter>
         )}
       </Card>
-      <div className="flex justify-between items-center mt-2 px-2 text-sm">
+      <div className="mt-2 px-2 flex justify-between items-center text-sm">
         <span className="text-muted-foreground">{copyrightInfo}</span>
         <Button variant="link" size="sm" asChild>
           <Link href="/about">

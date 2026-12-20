@@ -40,7 +40,7 @@ vi.mock("@/components/config-item", () => ({
 }));
 
 vi.mock("@/components/i18n-text", () => ({
-  Text: () => <span/>
+  Text: () => <span />
 }));
 
 vi.mock("@/hooks/use-loading-done", () => ({

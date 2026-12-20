@@ -111,11 +111,13 @@ export const InventoryItem = memo(({
     Symbol("inventory-item-tooltip-owner")
   );
   const suppressContextMenuRef = useRef(false);
-  const source: InventoryInteractionSource = isContainerMode
+  const source: InventoryInteractionSource = (
+    isContainerMode
     ? "container"
     : itemStack.slot === -1
-      ? "explorer"
-      : "inventory";
+    ? "explorer"
+    : "inventory"
+  );
 
   const interact = (button: InventoryInteractionButton, dragging = false) => {
     if(held || nbtEditMode) return;
@@ -237,7 +239,7 @@ export const InventoryItem = memo(({
       )}
       {itemStack.count > 1 && (
         <span className={cn(
-          "absolute -bottom-1 right-0 text-2xl max-md:text-lg text-white select-none",
+          "absolute -bottom-1 right-0 text-2xl text-white max-md:text-lg select-none",
           "text-shadow-[-1px_-1px_0_#000,1px_-1px_0_#000,-1px_1px_0_#000,1px_1px_0_#000] dark:text-shadow-[3px_3px_0_#373737]",
           minecraftAE.className
         )}>

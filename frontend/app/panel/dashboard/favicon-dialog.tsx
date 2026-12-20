@@ -59,10 +59,10 @@ export function FaviconDialog({
   }, [previewDataUrl]);
 
   useEffect(() => {
-    if(!dialogOpen) {
-      setFile(null);
-      setPreviewDataUrl(null);
-    }
+    if(dialogOpen) return;
+
+    setFile(null);
+    setPreviewDataUrl(null);
   }, [dialogOpen]);
 
   return (

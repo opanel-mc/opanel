@@ -35,7 +35,7 @@ export default function Inventory() {
   const [nbtEditMode, setNbtEditMode] = useState(false);
   const currentlyHeldItemRef = useRef<ItemStack | null>(null);
   const heldItemElemRef = useRef<HTMLDivElement | null>(null);
-  const mousePositionRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const mousePositionRef = useRef<{ x: number, y: number }>({ x: 0, y: 0 });
   const client = useWebSocket(InventoryClient, uuid ?? "");
 
   useEffect(() => {
@@ -66,9 +66,11 @@ export default function Inventory() {
   const updateItem = useCallback((inventoryType: InventoryType, item: ItemStack) => {
     if(!client) return false;
 
-    setInventory(currentInventory => currentInventory
+    setInventory((currentInventory) => (
+      currentInventory
       ? replaceInventoryItem(currentInventory, inventoryType, item)
-      : currentInventory);
+      : currentInventory
+    ));
     client.send("update", { inventoryType, item });
     return true;
   }, [client]);
@@ -158,7 +160,7 @@ export default function Inventory() {
       category={$("sidebar.management")}
       icon={<Backpack />}
       pageClassName="min-h-0 min-xl:px-64!"
-      className="min-h-0 h-full flex gap-4 max-lg:flex-col max-lg:items-center">
+      className="h-full min-h-0 flex max-lg:flex-col max-lg:items-center gap-4">
       <InventoryTextureContext.Provider value={textures}>
         <InventoryTooltipProvider>
           {inventory && (

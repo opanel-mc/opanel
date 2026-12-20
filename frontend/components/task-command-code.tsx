@@ -27,7 +27,7 @@ export function TaskCommandCode({
   const visibleCommands = maxLines === undefined ? commands : commands.slice(0, maxLines);
 
   return visibleCommands.map((command, lineIndex) => (
-    <span className="block w-max min-w-full whitespace-nowrap" key={lineIndex}>
+    <span className="w-max min-w-full block whitespace-nowrap" key={lineIndex}>
       {tokenizeTaskCommandLine(command).map((token, tokenIndex) => (
         <span
           style={
