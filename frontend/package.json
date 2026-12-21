@@ -85,7 +85,7 @@
     "@vitejs/plugin-rsc": "^0.5.38",
     "jsdom": "^30.1.3",
     "oxlint": "^1.78.0",
-    "oxlint-plugin-nocpiun": "^0.2.1",
+    "oxlint-plugin-nocpiun": "^0.2.3",
     "tailwind-scrollbar": "^4.0.2",
     "tailwindcss": "^4",
     "tw-animate-css": "^1.3.4",
