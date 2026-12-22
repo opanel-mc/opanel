@@ -68,11 +68,7 @@ export function PlayersCard({
       icon={Users}
       title={`${$("dashboard.players.title")} (${onlinePlayers.length} / ${ctx?.maxPlayerCount ?? 0})`}
       moreLink="/panel/players"
-      className={cn(
-        "min-h-36 max-h-80 @min-[960px]:max-h-none @min-[960px]:[contain:size]",
-        onlinePlayers.length > 0 && "@min-[960px]:min-h-55",
-        className
-      )}
+      className={cn("min-h-36 max-h-80 @min-[960px]:max-h-none @min-[960px]:[contain:size]", className)}
       innerClassName="mr-1 mb-2 px-4 grow o-scrollbar">
       {
         onlinePlayers.length === 0

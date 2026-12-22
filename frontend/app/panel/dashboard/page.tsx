@@ -101,9 +101,9 @@ export default function Dashboard() {
                   ? <TerminalCard className="h-100 @min-[960px]:col-span-2 @min-[960px]:h-auto @min-[960px]:[contain:size]"/>
                   : <CardSkeleton className="h-100 @min-[960px]:col-span-2 @min-[960px]:h-auto"/>
                 }
-                <div className="grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[960px]:grid-cols-1 @min-[960px]:grid-rows-[1fr_auto] *:min-w-0">
-                  {info ? <PlayersCard /> : <CardSkeleton className="min-h-55 @min-[960px]:min-h-36"/>}
-                  {info ? <SystemCard /> : <CardSkeleton className="h-65"/>}
+                <div className="grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[960px]:grid-cols-1 @min-[960px]:grid-rows-[minmax(14rem,1fr)_auto] *:min-w-0">
+                  {info ? <PlayersCard /> : <CardSkeleton className="min-h-55"/>}
+                  {info ? <SystemCard className="self-start"/> : <CardSkeleton className="h-32"/>}
                 </div>
               </div>
             </MonitorContext.Provider>
