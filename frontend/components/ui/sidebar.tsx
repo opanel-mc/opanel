@@ -373,8 +373,9 @@ function SidebarContent({
   className,
   children,
   animatedHighlight = false,
+  pathname,
   ...props
-}: React.ComponentProps<"div"> & { animatedHighlight?: boolean }) {
+}: React.ComponentProps<"div"> & { animatedHighlight?: boolean; pathname?: string }) {
   const { isMobile } = useSidebar()
   const showAnimatedHighlight = animatedHighlight && !isMobile
 
@@ -391,6 +392,7 @@ function SidebarContent({
       {showAnimatedHighlight ? (
         <div
           data-slot="sidebar-content-items"
+          data-pathname={pathname}
           className="relative isolate flex shrink-0 flex-col gap-2"
         >
           <SidebarMenuHighlight />
@@ -504,16 +506,20 @@ function SidebarMenuHighlight() {
       }
     }
 
-    const getActive = () => content.querySelector<HTMLElement>(`${buttonSelector}[data-active="true"]`)
-    let active = getActive()
-    const showActive = () => moveTo(active)
+    let pressedPathname: string | undefined
+    const showActive = () => {
+      pressedPathname = undefined
+      moveTo(content.querySelector<HTMLElement>(`${buttonSelector}[data-active="true"]`))
+    }
     const isModifiedClick = (event: MouseEvent) =>
       event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
     const handlePointerDown = (event: PointerEvent) => {
       if (event.button !== 0 || isModifiedClick(event)) return
       if (!(event.target instanceof Element)) return
       const button = event.target.closest<HTMLElement>(buttonSelector)
-      if (button) moveTo(button)
+      if (!button) return
+      pressedPathname = content.dataset.pathname
+      moveTo(button)
     }
     const handleClick = (event: MouseEvent) => {
       // A modifier pressed after pointerdown can open the link in another tab.
@@ -536,13 +542,14 @@ function SidebarMenuHighlight() {
     }
     const mutationObserver = new MutationObserver((records) => {
       if (records.some(record => record.type === "childList")) observeLayout()
-      const nextActive = getActive()
-      // Keep following the pressed row while other menu items load before the route commits.
-      if (nextActive === active && target && content.contains(target) && target.matches(buttonSelector)) {
+      // The current route's row can mount after the press without a navigation.
+      if (
+        pressedPathname !== undefined && pressedPathname === content.dataset.pathname &&
+        target && content.contains(target) && target.matches(buttonSelector)
+      ) {
         moveTo(target)
         return
       }
-      active = nextActive
       showActive()
     })
 
@@ -552,7 +559,7 @@ function SidebarMenuHighlight() {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["data-active", "disabled", "aria-disabled"],
+      attributeFilter: ["data-pathname", "data-active", "disabled", "aria-disabled"],
     })
     content.addEventListener("pointerdown", handlePointerDown)
     content.addEventListener("click", handleClick)

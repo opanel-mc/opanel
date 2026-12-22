@@ -27,9 +27,9 @@ afterEach(() => {
 function sidebar({ extra = false, monitor = "enabled", active = "dashboard" } = {}) {
   return (
     <SidebarProvider>
-      <SidebarContent animatedHighlight>
+      <SidebarContent animatedHighlight pathname={`/panel/${active}`}>
         <SidebarMenuButton isActive={active === "dashboard"}>Dashboard</SidebarMenuButton>
-        {extra && <SidebarMenuButton data-top="36">Map</SidebarMenuButton>}
+        {extra && <SidebarMenuButton data-top="36" isActive={active === "map"}>Map</SidebarMenuButton>}
         {monitor !== "removed" && (
           <SidebarMenuButton data-top={extra ? 72 : 36} disabled={monitor === "disabled"}>
             <span>Monitor</span>
@@ -65,6 +65,38 @@ describe("sidebar highlight", () => {
 
     rerender(sidebar({ extra: true, active: "players" }));
     await waitFor(() => expect(highlight).toHaveStyle({ transform: "translateY(108px)" }));
+  });
+
+  it("keeps the pressed row highlighted when the current route's row mounts late", async () => {
+    const { container, rerender } = render(sidebar({ active: "map" }));
+    const highlight = container.querySelector('[data-slot="sidebar-menu-highlight"]');
+    const dashboard = screen.getByText("Dashboard");
+    expect(highlight).not.toBeVisible();
+
+    fireEvent.pointerDown(dashboard, { button: 0 });
+    rerender(sidebar({ active: "map", extra: true }));
+    await Promise.resolve();
+    expect(highlight).toHaveStyle({ transform: "translateY(0px)" });
+
+    fireEvent.click(dashboard, { ctrlKey: true });
+    expect(highlight).toHaveStyle({ transform: "translateY(36px)" });
+  });
+
+  it("highlights the current route when its row mounts without a pending press", async () => {
+    const { container, rerender } = render(sidebar({ active: "map" }));
+    const highlight = container.querySelector('[data-slot="sidebar-menu-highlight"]');
+    rerender(sidebar({ active: "map", extra: true }));
+    await waitFor(() => expect(highlight).toHaveStyle({ transform: "translateY(36px)" }));
+  });
+
+  it("clears a pending press when the pathname changes between routes with no mounted row", async () => {
+    const { container, rerender } = render(sidebar({ active: "map" }));
+    const highlight = container.querySelector('[data-slot="sidebar-menu-highlight"]');
+    fireEvent.pointerDown(screen.getByText("Dashboard"), { button: 0 });
+    expect(highlight).toBeVisible();
+
+    rerender(sidebar({ active: "settings" }));
+    await waitFor(() => expect(highlight).not.toBeVisible());
   });
 
   it.each(["disabled", "removed"])("returns to the active row when the pressed row is %s", async (monitor) => {
