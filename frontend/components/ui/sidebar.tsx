@@ -504,12 +504,20 @@ function SidebarMenuHighlight() {
       }
     }
 
-    const showActive = () => moveTo(content.querySelector<HTMLElement>(`${buttonSelector}[data-active="true"]`))
+    const getActive = () => content.querySelector<HTMLElement>(`${buttonSelector}[data-active="true"]`)
+    let active = getActive()
+    const showActive = () => moveTo(active)
+    const isModifiedClick = (event: MouseEvent) =>
+      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
     const handlePointerDown = (event: PointerEvent) => {
-      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      if (event.button !== 0 || isModifiedClick(event)) return
       if (!(event.target instanceof Element)) return
       const button = event.target.closest<HTMLElement>(buttonSelector)
       if (button) moveTo(button)
+    }
+    const handleClick = (event: MouseEvent) => {
+      // A modifier pressed after pointerdown can open the link in another tab.
+      if (isModifiedClick(event) && event.target instanceof Node && target?.contains(event.target)) showActive()
     }
     const handlePointerLeave = (event: PointerEvent) => {
       if (event.target === target && (event.buttons & 1)) showActive()
@@ -528,6 +536,13 @@ function SidebarMenuHighlight() {
     }
     const mutationObserver = new MutationObserver((records) => {
       if (records.some(record => record.type === "childList")) observeLayout()
+      const nextActive = getActive()
+      // Keep following the pressed row while other menu items load before the route commits.
+      if (nextActive === active && target && content.contains(target) && target.matches(buttonSelector)) {
+        moveTo(target)
+        return
+      }
+      active = nextActive
       showActive()
     })
 
@@ -540,6 +555,7 @@ function SidebarMenuHighlight() {
       attributeFilter: ["data-active", "disabled", "aria-disabled"],
     })
     content.addEventListener("pointerdown", handlePointerDown)
+    content.addEventListener("click", handleClick)
     content.addEventListener("pointercancel", showActive)
     content.addEventListener("pointerleave", handlePointerLeave, true)
     reducedMotion.addEventListener("change", showActive)
@@ -549,6 +565,7 @@ function SidebarMenuHighlight() {
       resizeObserver.disconnect()
       mutationObserver.disconnect()
       content.removeEventListener("pointerdown", handlePointerDown)
+      content.removeEventListener("click", handleClick)
       content.removeEventListener("pointercancel", showActive)
       content.removeEventListener("pointerleave", handlePointerLeave, true)
       reducedMotion.removeEventListener("change", showActive)
