@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { PaginationLink } from "@/components/ui/pagination";
@@ -56,13 +56,28 @@ function mockColumnWidths(table: HTMLTableElement, widths: number[], contentWidt
 }
 
 describe("test data table", () => {
+  let resizeContainer: (width: number) => void;
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockQuery = "";
     mockUseIsMobile();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: ResizeObserverCallback) {
+        resizeContainer = (width) => act(() => {
+          callback([{ contentRect: { width } } as ResizeObserverEntry], this as ResizeObserver);
+        });
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it("should jump to query page after data loaded", async () => {
     mockQuery = "page=3";
@@ -257,18 +272,43 @@ describe("test data table", () => {
     expect(table.style.width).toBe("");
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 310 });
     expect(widths()).toEqual(["310px", "120px", "90px"]);
-    expect(table).toHaveStyle({ width: "520px" });
+    expect(table).toHaveClass("w-full", "table-fixed");
+    expect(table.style.width).toBe("");
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 510 });
     expect(widths()).toEqual(["346px", "84px", "90px"]);
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 40 });
     expect(widths()).toEqual(["110px", "320px", "90px"]);
-    expect(table).toHaveStyle({ width: "520px" });
+    expect(table.style.width).toBe("");
     fireEvent.lostPointerCapture(handle, { pointerId: 1 });
     fireEvent.doubleClick(handle);
     expect(table).toHaveClass("table-auto");
     expect(table.style.width).toBe("");
     expect(widths()).toEqual(["", "", ""]);
     expect(elem.getAllByRole("columnheader")[0]).not.toHaveAttribute("aria-sort");
+  });
+
+  it("fits manual column widths to the container and restores them after a narrow layout", () => {
+    const elem = render(<DataTable columns={columnsWithStatus} data={createRows(2)}/>);
+    const table = elem.getByRole("table") as HTMLTableElement;
+    mockColumnWidths(table, [240, 160], [92, 92]);
+    const widths = () => Array.from(table.querySelectorAll("col"), (column) => column.style.width);
+    const handle = elem.getByRole("separator");
+
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    expect(widths()).toEqual(["250px", "150px"]);
+    resizeContainer(600);
+    expect(widths()).toEqual(["400px", "200px"]);
+    resizeContainer(280);
+    expect(widths()).toEqual(["160px", "120px"]);
+    resizeContainer(180);
+    expect(table).toHaveClass("table-auto");
+    expect(widths()).toEqual(["", ""]);
+    resizeContainer(400);
+    expect(widths()).toEqual(["250px", "150px"]);
+
+    resizeContainer(600);
+    fireEvent.keyDown(handle, { key: "ArrowLeft" });
+    expect(widths()).toEqual(["390px", "210px"]);
   });
 
   it("keeps automatic layout when neither column has space to give up", () => {

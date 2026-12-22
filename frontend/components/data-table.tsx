@@ -55,6 +55,21 @@ function measureColumns(table: HTMLTableElement): ColumnSize[] {
   return sizes;
 }
 
+function fitColumns(sizes: ColumnSize[], containerWidth: number) {
+  const totalWidth = sizes.reduce((sum, column) => sum + column.width, 0);
+  if(!containerWidth || containerWidth === totalWidth) return sizes;
+
+  // Scale only the space above each column's content minimum, using the last manual layout.
+  const minWidth = sizes.reduce((sum, column) => sum + column.minWidth, 0);
+  if(containerWidth <= minWidth || totalWidth <= minWidth) return undefined;
+
+  const scale = (containerWidth - minWidth) / (totalWidth - minWidth);
+  return sizes.map((column) => ({
+    ...column,
+    width: column.minWidth + (column.width - column.minWidth) * scale
+  }));
+}
+
 function ColumnDivider({
   index,
   labelId,
@@ -209,7 +224,11 @@ export function DataTable<D, V>({
   const pathname = usePathname();
   const { replace } = useRouter();
   const isMobile = useIsMobile();
-  const [columnSizes, setColumnSizes] = useState<ColumnSize[]>();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [manualSizes, setManualSizes] = useState<ColumnSize[]>();
+  const hasManualSizes = !!manualSizes;
+  const columnSizes = manualSizes && fitColumns(manualSizes, containerWidth);
   const [paginationState, setPaginationState] = useState({ pageIndex: 0, pageSize: 20 });
   const table = useReactTable({
     columns,
@@ -239,8 +258,19 @@ export function DataTable<D, V>({
   }, [columnVisibility, sortedColumnId, table]);
 
   useEffect(() => {
-    setColumnSizes(undefined);
+    setManualSizes(undefined);
   }, [visibleColumns]);
+
+  useEffect(() => {
+    if(!hasManualSizes) {
+      setContainerWidth(0);
+      return;
+    }
+
+    const observer = new ResizeObserver(([entry]) => setContainerWidth(entry.contentRect.width));
+    observer.observe(containerRef.current!);
+    return () => observer.disconnect();
+  }, [hasManualSizes]);
 
   const updateQueryPage = (pageIndex: number) => {
     if(!pagination || !paginationQueryKey) return;
@@ -307,10 +337,8 @@ export function DataTable<D, V>({
 
   return (
     <div className="min-w-0 flex flex-col gap-5">
-      <div className={cn("rounded-md border bg-background dark:bg-transparent", className)}>
-        <Table
-          className={cn("relative border-separate border-spacing-0", columnSizes ? "table-fixed" : "table-auto")}
-          style={{ width: columnSizes?.reduce((sum, column) => sum + column.width, 0) }}>
+      <div ref={containerRef} className={cn("rounded-md border bg-background dark:bg-transparent", className)}>
+        <Table className={cn("relative border-separate border-spacing-0", columnSizes ? "table-fixed" : "table-auto")}>
           <colgroup>
             {visibleColumns.map((column, index) => (
               <col key={column.id} style={{ width: columnSizes?.[index]?.width }}/>
@@ -324,7 +352,7 @@ export function DataTable<D, V>({
                     key={header.id}
                     header={header}
                     sizes={columnSizes}
-                    onResize={setColumnSizes}
+                    onResize={setManualSizes}
                     onSort={() => setPageWithQuery(0)}/>
                 ))}
               </TableRow>
