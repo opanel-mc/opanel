@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useContext, useId } from "react";
+import { useContext, useEffect, useId, useRef } from "react";
 import { Area, AreaChart, YAxis } from "recharts";
 import { ArrowUpRight, Cpu, MemoryStick, Server } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -8,6 +8,9 @@ import { MonitorContext } from "@/contexts/api-context";
 import { $ } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { googleSansCode } from "@/lib/fonts";
+
+// Keep the outgoing point and one more for overlapping updates off the left edge.
+export const MONITOR_BUFFER_SIZE = 2;
 
 const chartConfig = {
   cpu: {
@@ -36,6 +39,40 @@ export function MonitorCard({
   const value = data.at(-1)?.[metric];
   const { label, icon: Icon, color } = chartConfig[metric];
   const gradientId = useId();
+  const chartRef = useRef<HTMLDivElement>(null);
+  const previousDataRef = useRef(data);
+  const remainingStepsRef = useRef(0);
+  const intervals = data.length - 1;
+  const visibleIntervals = intervals - MONITOR_BUFFER_SIZE;
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    // Live updates retain sample objects, while a fresh history replaces them all.
+    const steps = previousDataRef.current.indexOf(data[0]);
+    previousDataRef.current = data;
+
+    if(
+      !chart
+      || visibleIntervals <= 0
+      || steps <= 0
+      || window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      remainingStepsRef.current = 0;
+      return;
+    }
+
+    const distance = Math.min(steps + remainingStepsRef.current, MONITOR_BUFFER_SIZE);
+    const animation = chart.animate([
+      { transform: `translateX(${100 * distance / intervals}%)` },
+      { transform: "translateX(0)" }
+    ], { duration: 400, easing: "ease-out" });
+
+    return () => {
+      const progress = animation.effect?.getComputedTiming().progress ?? 1;
+      remainingStepsRef.current = distance * (1 - progress);
+      animation.cancel();
+    };
+  }, [data, intervals, visibleIntervals]);
 
   return (
     <Card className="@container/metric p-0 rounded-sm gap-2 overflow-hidden">
@@ -55,7 +92,11 @@ export function MonitorCard({
           : `${value}%`
         }
       </div>
-      <ChartContainer config={chartConfig} className="flex-1 w-full min-h-0 aspect-auto">
+      <ChartContainer
+        ref={chartRef}
+        config={chartConfig}
+        className="flex-1 min-h-0 self-end aspect-auto"
+        style={{ width: visibleIntervals > 0 ? `${100 * intervals / visibleIntervals}%` : "100%" }}>
         <AreaChart
           accessibilityLayer
           data={data}

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { InfoCard } from "./info-card";
 import { TimeCard } from "./time-card";
 import { PlayersCard } from "./players-card";
-import { MonitorCard } from "./monitor-card";
+import { MONITOR_BUFFER_SIZE, MonitorCard } from "./monitor-card";
 import { TerminalCard } from "./terminal-card";
 import { SubPage } from "../sub-page";
 import { emitter } from "@/lib/emitter";
@@ -36,7 +36,7 @@ function CardSkeleton({ className }: { className?: string }) {
 
 export default function Dashboard() {
   const versionCtx = useContext(VersionContext);
-  const monitorDataList = useMonitor(50);
+  const monitorDataList = useMonitor(50 + MONITOR_BUFFER_SIZE);
   const [info, setInfo] = useState<APIResponse<InfoResponse>>();
   const [isError, setError] = useState(false);
   const doneRef = useRef(false);
