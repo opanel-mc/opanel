@@ -5,6 +5,7 @@ import { Backpack, Ban, BrushCleaning, Check, ShieldHalf, ShieldOff, UserMinus, 
 import { base64ToString, gameModeToString } from "@/lib/utils";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/alert";
 import { Prompt } from "@/components/prompt";
 import { OnlineBadge } from "@/components/online-badge";
 import {
@@ -236,8 +237,26 @@ export const bannedColumns: ColumnDef<Player>[] = [
     accessorFn: ({ banReason }) => banReason ? base64ToString(banReason) : undefined,
     header: $("players.banned-list.columns.ban-reason"),
     cell: ({ getValue }) => {
-      const text = getValue<string>();
-      return <span className="block truncate [.table-auto_&]:max-w-96" title={text}>{text}</span>;
+      const reason = getValue<string | undefined>();
+      if(!reason) return null;
+
+      return (
+        <Alert
+          title={$("players.banned-list.columns.ban-reason")}
+          description={(
+            <span className="max-h-[50dvh] block overflow-y-auto text-left whitespace-pre-wrap wrap-anywhere o-scrollbar">
+              {reason}
+            </span>
+          )}
+          cancellable={false}
+          asChild>
+          <button
+            type="button"
+            className="max-w-full block text-left truncate cursor-pointer in-[.table-auto]:max-w-96">
+            {reason}
+          </button>
+        </Alert>
+      );
     }
   },
   {
