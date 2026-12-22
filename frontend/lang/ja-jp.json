@@ -119,8 +119,6 @@
   "online-badge.offline": "オフライン",
 
   "table.empty": "データなし",
-  "table.to-first": "最初のページにジャンプ",
-  "table.to-last": "最後のページにジャンプする",
   "table.previous": "前のページ",
   "table.next": "次のページ",
   "table.status": "第 {0} ページ / 全 {1} ページ",

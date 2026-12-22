@@ -43,6 +43,7 @@ function PlayerHoverInfo({
 export const playerColumns: ColumnDef<Player>[] = [
   {
     accessorKey: "name",
+    enableSorting: true,
     header: $("players.player-list.columns.name"),
     cell: ({ row }) => {
       const { name } = row.original;
@@ -60,7 +61,7 @@ export const playerColumns: ColumnDef<Player>[] = [
                     <PlayerHoverInfo {...row.original}/>
                   </HoverCardContent>
                 </HoverCard>
-                <span className="font-semibold">{name}</span>
+                <span className="font-semibold truncate">{name}</span>
               </div>
             )
             : (
@@ -75,7 +76,8 @@ export const playerColumns: ColumnDef<Player>[] = [
   },
   {
     accessorKey: "isOnline",
-    header: () => <div className="text-center">{$("players.player-list.columns.is-online")}</div>,
+    enableSorting: true,
+    header: () => <span className="block text-center">{$("players.player-list.columns.is-online")}</span>,
     cell: ({ row }) => {
       const { isOnline } = row.original;
       return (
@@ -86,22 +88,16 @@ export const playerColumns: ColumnDef<Player>[] = [
     }
   },
   {
-    accessorKey: "uuid",
-    header: "",
-    cell: ""
-  },
-  {
-    accessorKey: "gamemode",
-    header: () => <div className="text-center">{$("players.player-list.columns.gamemode")}</div>,
-    cell: ({ row }) => {
-      const { gamemode } = row.original;
-      if(!gamemode) return <></>;
-      return <div className="text-center">{gameModeToString(gamemode)}</div>;
-    }
+    id: "gamemode",
+    accessorFn: ({ gamemode }) => gamemode ? gameModeToString(gamemode) : undefined,
+    enableSorting: true,
+    header: () => <span className="block text-center">{$("players.player-list.columns.gamemode")}</span>,
+    cell: ({ getValue }) => <div className="text-center truncate">{getValue<string>()}</div>
   },
   {
     accessorKey: "isWhitelisted",
-    header: () => <div className="text-center">{$("players.player-list.columns.is-whitelisted")}</div>,
+    enableSorting: true,
+    header: () => <span className="block text-center">{$("players.player-list.columns.is-whitelisted")}</span>,
     cell: ({ row }) => (
       <div className="flex justify-center">
         {
@@ -114,7 +110,8 @@ export const playerColumns: ColumnDef<Player>[] = [
   },
   {
     accessorKey: "isOp",
-    header: () => <div className="text-center">OP</div>,
+    enableSorting: true,
+    header: () => <span className="block text-center">OP</span>,
     cell: ({ row }) => (
       <div className="flex justify-center">
         {
@@ -126,7 +123,9 @@ export const playerColumns: ColumnDef<Player>[] = [
     )
   },
   {
-    header: " ",
+    id: "actions",
+    header: "",
+    enableResizing: false,
     cell: ({ row }) => {
       const { uuid, isOnline, isOp } = row.original;
       return (
@@ -211,6 +210,7 @@ export const playerColumns: ColumnDef<Player>[] = [
 export const bannedColumns: ColumnDef<Player>[] = [
   {
     accessorKey: "name",
+    enableSorting: true,
     header: $("players.banned-list.columns.name"),
     cell: ({ row }) => {
       const { name } = row.original;
@@ -225,28 +225,25 @@ export const bannedColumns: ColumnDef<Player>[] = [
                 <PlayerHoverInfo {...row.original}/>
               </HoverCardContent>
             </HoverCard>
-            <span className="font-semibold">{name}</span>
+            <span className="font-semibold truncate">{name}</span>
           </div>
         </PlayerSheet>
       );
     }
   },
   {
-    accessorKey: "banReason",
+    id: "banReason",
+    accessorFn: ({ banReason }) => banReason ? base64ToString(banReason) : undefined,
     header: $("players.banned-list.columns.ban-reason"),
-    cell: ({ row }) => {
-      const { banReason } = row.original;
-      return banReason && <span>{base64ToString(banReason)}</span>;
+    cell: ({ getValue }) => {
+      const text = getValue<string>();
+      return <span className="block truncate [.table-auto_&]:max-w-96" title={text}>{text}</span>;
     }
   },
   {
-    accessorKey: "uuid",
-    header: "",
-    cell: ""
-  },
-  {
     accessorKey: "isOp",
-    header: () => <div className="text-center">OP</div>,
+    enableSorting: true,
+    header: () => <span className="block text-center">OP</span>,
     cell: ({ row }) => (
       <div className="flex justify-center">
         {
@@ -258,7 +255,9 @@ export const bannedColumns: ColumnDef<Player>[] = [
     )
   },
   {
-    header: " ",
+    id: "actions",
+    header: "",
+    enableResizing: false,
     cell: ({ row }) => (
       <Button
         variant="ghost"

@@ -119,8 +119,6 @@
   "online-badge.offline": "offline",
 
   "table.empty": "No results",
-  "table.to-first": "Go to the first page",
-  "table.to-last": "Go to the last page",
   "table.previous": "Previous",
   "table.next": "Next",
   "table.status": "Page {0} of {1}",
