@@ -9,9 +9,8 @@ import { cn } from "@/lib/utils";
 import { InfoCard } from "./info-card";
 import { TimeCard } from "./time-card";
 import { PlayersCard } from "./players-card";
-import { MonitorCard } from "./monitor-card";
+import { MONITOR_BUFFER_SIZE, MonitorCard } from "./monitor-card";
 import { TerminalCard } from "./terminal-card";
-import { TPSCard } from "./tps-card";
 import { SubPage } from "../sub-page";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
@@ -37,7 +36,7 @@ function CardSkeleton({ className }: { className?: string }) {
 
 export default function Dashboard() {
   const versionCtx = useContext(VersionContext);
-  const monitorDataList = useMonitor(50);
+  const monitorDataList = useMonitor(50 + MONITOR_BUFFER_SIZE);
   const [info, setInfo] = useState<APIResponse<InfoResponse>>();
   const [isError, setError] = useState(false);
   const doneRef = useRef(false);
@@ -74,63 +73,38 @@ export default function Dashboard() {
       title={$("dashboard.title")}
       category={$("sidebar.server")}
       icon={<Gauge />}
-      pageClassName="min-h-0 min-2xl:px-[5%] max-xl:flex-none max-xl-h:flex-none"
-      className="flex-1 min-xl:h-full min-xl:max-xl-h:h-[600px] max-xl:flex-none min-h-0 max-xl-h:min-h-[600px] min-xl:max-xl-h:flex-none flex max-xl:flex-col gap-2">
+      pageClassName="@container mx-auto w-full max-w-[calc(1600px+4rem)]"
+      className="flex flex-col gap-3 @min-[960px]:grow">
       {
         !isError
         ? (
           <InfoContext.Provider value={info}>
             <MonitorContext.Provider value={monitorDataList}>
-              {/* Left side */}
-              <div className="flex-2 max-xl:flex-none flex flex-col gap-2">
-                {/* Upper */}
+              <div className="grid grid-cols-1 gap-3 @min-[960px]:grid-cols-3 *:min-w-0">
                 {
                   info && versionCtx
-                  ? <InfoCard className="row-start-1 col-span-2"/>
-                  : <CardSkeleton className="row-start-1 col-span-2 min-h-52 min-lg:min-h-36 min-lg:max-h-36"/>
+                  ? <InfoCard className="@min-[960px]:col-span-2"/>
+                  : <CardSkeleton className="h-36 max-lg:h-52 @min-[960px]:col-span-2"/>
                 }
-
-                {/* Center */}
-                <div className="flex-1 min-h-0 max-xl:flex-none flex max-lg:flex-col gap-2 *:flex-1 max-lg:*:flex-none">
-                  {
-                    info
-                    ? <PlayersCard className="row-span-3"/>
-                    : <CardSkeleton className="row-span-3 max-lg:min-h-36"/>
-                  }
-                  {
-                    info
-                    ? <MonitorCard className="row-span-3"/>
-                    : <CardSkeleton className="row-span-3 max-lg:min-h-36"/>
-                  }
-                </div>
-
-                {/* Lower */}
-                <div className="min-lg:h-36 flex max-lg:flex-col gap-2 *:flex-1">
-                  {
-                    info
-                    ? <TimeCard />
-                    : <CardSkeleton className="max-lg:min-h-36"/>
-                  }
-                  {
-                    info
-                    ? <TPSCard />
-                    : <CardSkeleton className="max-lg:min-h-36"/>
-                  }
-                </div>
+                {info ? <TimeCard /> : <CardSkeleton className="h-36"/>}
               </div>
 
-              {/* Right side */}
-              <div className="flex-1 min-w-0 min-h-0 max-xl:flex-none flex flex-col gap-2 min-xl:overflow-hidden">
+              <div className="grid grid-cols-1 gap-3 @min-[640px]:grid-cols-3 *:h-32 *:min-w-0 @min-[640px]:*:h-40">
+                {(["cpu", "memory", "tps"] as const).map((metric) => (
+                  info ? <MonitorCard key={metric} metric={metric}/> : <CardSkeleton key={metric}/>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 @min-[960px]:grow @min-[960px]:grid-cols-3 *:min-w-0">
                 {
                   info
-                  ? <SystemCard />
-                  : <CardSkeleton className="min-h-72"/>
+                  ? <TerminalCard className="h-100 @min-[960px]:col-span-2 @min-[960px]:h-auto @min-[960px]:[contain:size]"/>
+                  : <CardSkeleton className="h-100 @min-[960px]:col-span-2 @min-[960px]:h-auto"/>
                 }
-                {
-                  info
-                  ? <TerminalCard className="flex-1 max-xl:h-128 min-h-0 max-xl:flex-none"/>
-                  : <CardSkeleton className="flex-1 max-xl:h-128 min-h-0 max-xl:flex-none"/>
-                }
+                <div className="grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[960px]:grid-cols-1 @min-[960px]:grid-rows-[minmax(14rem,1fr)_auto] *:min-w-0">
+                  {info ? <PlayersCard /> : <CardSkeleton className="min-h-55"/>}
+                  {info ? <SystemCard className="self-start"/> : <CardSkeleton className="h-32"/>}
+                </div>
               </div>
             </MonitorContext.Provider>
           </InfoContext.Provider>

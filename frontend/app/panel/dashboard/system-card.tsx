@@ -1,5 +1,5 @@
 import { type ExoticComponent, type PropsWithChildren, useContext } from "react";
-import { type LucideIcon, Computer, Cpu,  Gpu,  MemoryStick,  Server } from "lucide-react";
+import { type LucideIcon, Computer, Cpu, Gpu, MemoryStick, Server } from "lucide-react";
 import { FunctionalCard } from "@/components/functional-card";
 import { InfoContext } from "@/contexts/api-context";
 import { cn, formatDataSize } from "@/lib/utils";
@@ -28,14 +28,16 @@ function SystemInfoItem({
   className?: string
 }) {
   return (
-    <div className={cn("min-w-fit h-fit flex items-center gap-4", className)}>
-      <div className="min-w-20 flex items-center self-start gap-2">
+    <div className={cn("min-w-0 flex items-center gap-4", className)}>
+      <div className="min-w-20 shrink-0 flex items-center self-start gap-2">
         <props.icon size={18}/>
         <span>{name}:</span>
       </div>
-      <span className={cn("space-y-1 text-sm text-muted-foreground", googleSansCode.className)}>
+      <div
+        className={cn("min-w-0 space-y-1 text-sm text-muted-foreground", googleSansCode.className)}
+        title={typeof children === "string" ? children : undefined}>
         {children}
-      </span>
+      </div>
     </div>
   );
 }
@@ -108,7 +110,9 @@ export function SystemCard({
 }: Readonly<{
   className?: string
 }>) {
-  const ctx = useContext(InfoContext);
+  const system = useContext(InfoContext)?.system;
+
+  if(!system) return null;
 
   return (
     <FunctionalCard
@@ -116,52 +120,28 @@ export function SystemCard({
       title={$("dashboard.system.title")}
       moreDialog={SystemDialog as ExoticComponent}
       className={className}
-      innerClassName="h-full mt-2 pb-4 px-6 grid grid-rows-subgrid grid-cols-2 *:col-span-2 *:whitespace-nowrap gap-4 overflow-x-auto o-scrollbar">
-      <SystemInfoItem
-        icon={Server}
-        name="OS">
-        {ctx?.system.os ?? "-"}
-      </SystemInfoItem>
-      <SystemInfoItem
-        icon={Computer}
-        name={$("dashboard.system.item.arch")}>
-        {ctx?.system.arch ?? "-"}
-      </SystemInfoItem>
-      <SystemInfoItem
-        icon={Cpu}
-        name="CPU">
-        {ctx?.system.cpuName ?? "-"}
-      </SystemInfoItem>
-      <SystemInfoItem
-        icon={Gpu}
-        name="GPU">
-        {
-          (!ctx || ctx?.system.gpus.length === 0)
-          ? "-"
-          : (
-            ctx.system.gpus.length === 1
-            ? ctx.system.gpus[0]
-            : (
-              <>
-                <span>{ctx.system.gpus[0]}&nbsp;</span>
-                <span>...({ctx.system.gpus.length - 1})</span>
-              </>
-            )
-          )
-        }
-      </SystemInfoItem>
-      <SystemInfoItem
-        icon={Cpu}
-        name={$("dashboard.system.item.core")}
-        className="col-span-1! *:text-foreground">
-        {ctx?.system.cpuCore ?? "-"}
-      </SystemInfoItem>
-      <SystemInfoItem
-        icon={MemoryStick}
-        name={$("dashboard.system.item.memory")}
-        className="ml-10 col-start-2 col-span-1! *:text-foreground">
-        {formatDataSize(ctx?.system.memory ?? 0)}
-      </SystemInfoItem>
+      innerClassName="flex flex-col gap-2 px-6 pb-4 text-sm">
+      <div className="flex items-center gap-2">
+        <Server size={16} className="shrink-0 text-muted-foreground"/>
+        <span className="truncate" title={system.os}>{system.os ?? "-"}</span>
+        <span className={cn("shrink-0 text-muted-foreground", googleSansCode.className)}>{system.arch ?? "-"}</span>
+      </div>
+      <dl className="flex flex-wrap gap-6 *:flex *:items-center *:gap-2">
+        <div>
+          <dt className="flex items-center gap-2 text-muted-foreground">
+            <Cpu size={16}/>
+            {$("dashboard.system.item.core")}
+          </dt>
+          <dd className={googleSansCode.className}>{system.cpuCore ?? "-"}</dd>
+        </div>
+        <div>
+          <dt className="flex items-center gap-2 text-muted-foreground">
+            <MemoryStick size={16}/>
+            {$("dashboard.system.item.memory")}
+          </dt>
+          <dd className={googleSansCode.className}>{formatDataSize(system.memory)}</dd>
+        </div>
+      </dl>
     </FunctionalCard>
   );
 }

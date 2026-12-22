@@ -152,14 +152,15 @@ export function InfoCard({
   const monitorCtx = useContext(MonitorContext);
   const [showingJavaVersion, setShowingJavaVersion] = useState(false);
   const faviconRef = useRef<HTMLImageElement>(null);
-  const warningState = monitorCtx[monitorCtx.length - 1].cpu >= 80 || monitorCtx[monitorCtx.length - 1].tps <= 16;
+  const latest = monitorCtx.at(-1);
+  const warningState = latest && (latest.cpu >= 80 || latest.tps <= 16);
 
   return (
-    <Card className={cn(className, "min-lg:min-h-36 min-lg:max-h-36 p-0 max-lg:p-4 rounded-sm flex flex-col max-lg:gap-3 min-xl:overflow-hidden shadow-none")}>
-      <div className="min-lg:flex-1 max-lg:pb-3 max-lg:border-b flex max-md:flex-col gap-6">
-        <div className="aspect-square max-md:aspect-auto relative group/favicon">
+    <Card className={cn(className, "lg:h-36 p-0 max-lg:p-4 rounded-sm gap-3 overflow-hidden shadow-none")}>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-[auto_minmax(0,1fr)_auto] gap-x-4 gap-y-3 2xl:gap-x-6">
+        <div className="relative size-20 row-span-2 lg:size-[142px] group/favicon">
           <img
-            className="aspect-square max-md:w-32 h-full max-md:h-32 rounded-xs min-xl:rounded-none image-pixelated"
+            className="size-full rounded-xs lg:rounded-none image-pixelated"
             src={(ctx && ctx.favicon) ? (apiUrl + ctx.favicon) : PackIcon.src}
             alt="favicon"
             ref={faviconRef}/>
@@ -173,8 +174,8 @@ export function InfoCard({
           </FaviconDialog>
         </div>
         
-        <div className="flex-1 min-w-0 p-4 pl-0 flex flex-col gap-2">
-          <div className="flex max-lg:flex-col gap-4 max-lg:gap-1 [&>*]:space-x-2 [&>*]:whitespace-nowrap">
+        <div className="min-w-0 lg:row-span-2 lg:py-4 flex flex-col gap-2">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 [&>*]:space-x-2">
             <div>
               <span className="text-nowrap font-semibold">{$("dashboard.info.version")}</span>
               <span
@@ -203,36 +204,33 @@ export function InfoCard({
             )}
           </div>
         </div>
-        <div className="p-4 max-lg:p-1 shrink-0 flex flex-col justify-between">
-          <div className="flex justify-end gap-2">
-            {versionCtx?.mcdr && (
-              <Badge
-                variant="outline"
-                className="cursor-default">
-                <Box stroke="var(--color-foreground)"/>
-                MCDR
-              </Badge>
-            )}
+        <div className="lg:pt-4 lg:pr-4 flex flex-wrap lg:justify-end items-start gap-2">
+          {versionCtx?.mcdr && (
             <Badge
               variant="outline"
-              title={warningState ? $("dashboard.info.status.warning.title") : ""}
-              className="cursor-help">
-              <div className={cn("w-2 h-2 rounded-full", ctx ? (warningState ? "bg-yellow-600" : "bg-green-600") : "bg-red-700")}/>
-              {
-                ctx
-                ? (
-                  warningState
-                  ? $("dashboard.info.status.warning")
-                  : $("dashboard.info.status.running")
-                )
-                : $("dashboard.info.status.stopped")
-              }
+              className="cursor-default">
+              <Box stroke="var(--color-foreground)"/>
+              MCDR
             </Badge>
-          </div>
-          <ControlButtonGroup className="self-end max-lg:hidden"/>
+          )}
+          <Badge
+            variant="outline"
+            title={warningState ? $("dashboard.info.status.warning.title") : ""}
+            className="cursor-help">
+            <div className={cn("w-2 h-2 rounded-full", ctx ? (warningState ? "bg-yellow-600" : "bg-green-600") : "bg-red-700")}/>
+            {
+              ctx
+              ? (
+                warningState
+                ? $("dashboard.info.status.warning")
+                : $("dashboard.info.status.running")
+              )
+              : $("dashboard.info.status.stopped")
+            }
+          </Badge>
         </div>
+        <ControlButtonGroup className="max-lg:col-span-full max-lg:pt-3 lg:pb-4 lg:pr-4 max-lg:border-t max-lg:flex-row-reverse lg:self-end max-lg:justify-end lg:justify-self-end"/>
       </div>
-      <ControlButtonGroup className="max-lg:flex hidden self-start flex-row-reverse"/>
     </Card>
   );
 }
