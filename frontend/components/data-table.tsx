@@ -256,9 +256,7 @@ export function DataTable<D, V>({
   };
 
   const setPageWithQuery = (pageIndex: number) => {
-    if(pageIndex === table.getState().pagination.pageIndex) return;
-
-    table.setPageIndex(pageIndex);
+    if(pageIndex !== table.getState().pagination.pageIndex) table.setPageIndex(pageIndex);
     updateQueryPage(pageIndex);
   };
 

@@ -184,6 +184,27 @@ describe("test data table", () => {
     expect(elem.getAllByRole("cell")[1]).toHaveTextContent(/^1$/);
   });
 
+  it("resets the URL page when sorting after filtering has already returned to page one", async () => {
+    mockQuery = "page=3";
+    const user = userEvent.setup();
+    const rows = createRows(45);
+    const table = (data: Row[]) => (
+      <DataTable columns={columns} data={data} pagination paginationQueryKey="page"/>
+    );
+    const elem = render(table(rows));
+    expect(elem.getByRole("button", { current: "page" })).toHaveTextContent("3");
+
+    elem.rerender(table(rows.slice(0, 5)));
+    expect(elem.getByRole("button", { current: "page" })).toHaveTextContent("1");
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    await user.click(elem.getByRole("button", { name: "id" }));
+    expect(mockQuery).toBe("page=1");
+
+    elem.rerender(table(rows));
+    expect(elem.getByRole("button", { current: "page" })).toHaveTextContent("1");
+  });
+
   it("restores the original order when the sorted column is hidden", async () => {
     const user = userEvent.setup();
     const data = [{ id: 2 }, { id: 1 }];
