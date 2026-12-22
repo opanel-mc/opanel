@@ -373,8 +373,9 @@ function SidebarContent({
   className,
   children,
   animatedHighlight = false,
+  pathname,
   ...props
-}: React.ComponentProps<"div"> & { animatedHighlight?: boolean }) {
+}: React.ComponentProps<"div"> & { animatedHighlight?: boolean; pathname?: string }) {
   const { isMobile } = useSidebar()
   const showAnimatedHighlight = animatedHighlight && !isMobile
 
@@ -382,9 +383,8 @@ function SidebarContent({
     <div
       data-slot="sidebar-content"
       data-sidebar="content"
-      data-animated-highlight={showAnimatedHighlight}
       className={cn(
-        "group/sidebar-content flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
+        "flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
         className
       )}
       {...props}
@@ -392,6 +392,7 @@ function SidebarContent({
       {showAnimatedHighlight ? (
         <div
           data-slot="sidebar-content-items"
+          data-pathname={pathname}
           className="relative isolate flex shrink-0 flex-col gap-2"
         >
           <SidebarMenuHighlight />
@@ -410,57 +411,128 @@ function SidebarMenuHighlight() {
     const content = highlight?.parentElement
     if (!highlight || !content) return
 
+    /**
+     * Drew inspiration from Magpie's sidebar animation
+     * @see https://github.com/yetone/magpie/blob/d6f224b544d2d48613c9e9dcd8c6a7697589e0ce/internal/gui/assets/app.js#L23035-L23118
+     */
+    /***/
+
+    const frequency = 2 * Math.PI / 0.42
+    const stiffness = frequency ** 2
+    const damping = 2 * 0.84 * frequency
+    const frameDuration = 1000 / 120
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
     const buttonSelector = '[data-sidebar="menu-button"]:not(:disabled):not([aria-disabled="true"])'
-    let hoveredButton: HTMLElement | null = null
-    let positioned = false
+    let target: HTMLElement | null = null
+    let targetY = 0
+    let targetHeight = 0
+    let animation: Animation | undefined
+    let velocities: { y: number; height: number }[] = []
 
-    const updateHighlight = () => {
-      if (hoveredButton && (!content.contains(hoveredButton) || !hoveredButton.matches(buttonSelector))) {
-        hoveredButton = null
+    const stopAnimation = () => {
+      animation?.cancel()
+      animation = undefined
+      velocities = []
+    }
+
+    const animateFrom = (y: number, height: number) => {
+      // Redirect a running spring from its current position and velocity.
+      const index = Math.round(Number(animation?.currentTime ?? 0) / frameDuration)
+      let velocityY = velocities[index]?.y ?? 0
+      let velocityHeight = velocities[index]?.height ?? 0
+      stopAnimation()
+
+      // Precompute transform keyframes so the compositor can keep moving during page renders.
+      const keyframes: Keyframe[] = []
+      const dt = frameDuration / 1000 / 2
+      while (
+        Math.abs(targetY - y) >= 0.25 || Math.abs(velocityY) >= 4 ||
+        Math.abs(targetHeight - height) >= 0.25 || Math.abs(velocityHeight) >= 4
+      ) {
+        keyframes.push({ transform: `translateY(${y}px) scaleY(${height / targetHeight})` })
+        velocities.push({ y: velocityY, height: velocityHeight })
+
+        for (let i = 0; i < 2; i++) {
+          velocityY += (stiffness * (targetY - y) - damping * velocityY) * dt
+          velocityHeight += (stiffness * (targetHeight - height) - damping * velocityHeight) * dt
+          y += velocityY * dt
+          height += velocityHeight * dt
+        }
       }
-      const button = hoveredButton ?? content.querySelector<HTMLElement>(`${buttonSelector}[data-active="true"]`)
-      if (!button) {
-        highlight.style.opacity = "0"
+      keyframes.push({ transform: `translateY(${targetY}px) scaleY(1)` })
+      animation = highlight.animate(keyframes, (keyframes.length - 1) * frameDuration)
+    }
+
+    const moveTo = (button: HTMLElement | null) => {
+      const rect = button?.getBoundingClientRect()
+      if (!rect?.width || !rect.height) {
+        stopAnimation()
+        target = null
+        highlight.hidden = true
         return
       }
 
-      const contentRect = content.getBoundingClientRect()
-      const buttonRect = button.getBoundingClientRect()
-      if (!buttonRect.width || !buttonRect.height) {
-        highlight.style.opacity = "0"
+      const bounds = content.getBoundingClientRect()
+      const nextY = rect.top - bounds.top
+      const sameButton = target === button
+      const unchanged = sameButton && nextY === targetY && rect.height === targetHeight
+      const animate = !reducedMotion.matches && !unchanged
+      const from = animate && target && (!sameButton || animation?.playState === "running")
+        ? highlight.getBoundingClientRect()
+        : null
+      const fadeIn = animate && !target && targetHeight > 0
+
+      highlight.style.left = `${rect.left - bounds.left}px`
+      highlight.style.width = `${rect.width}px`
+      // The route commit confirms the press without restarting its animation.
+      if (unchanged && !reducedMotion.matches) return
+
+      target = button
+      targetY = nextY
+      targetHeight = rect.height
+      highlight.style.transform = `translateY(${targetY}px)`
+      highlight.style.height = `${targetHeight}px`
+      highlight.hidden = false
+
+      if (from) {
+        animateFrom(from.top - bounds.top, from.height)
         return
       }
-
-      // Use scroll-content coordinates so the background scrolls with its item.
-      const x = buttonRect.left - contentRect.left + content.scrollLeft - content.clientLeft
-      const y = buttonRect.top - contentRect.top + content.scrollTop - content.clientTop
-      highlight.style.transform = `translate(${x}px, ${y}px)`
-      highlight.style.width = `${buttonRect.width}px`
-      highlight.style.height = `${buttonRect.height}px`
-      highlight.style.opacity = "1"
-
-      if (!positioned) {
-        // Place the initial highlight without animating from the container's origin.
-        highlight.getBoundingClientRect()
-        highlight.style.removeProperty("transition")
-        positioned = true
+      stopAnimation()
+      if (fadeIn) {
+        animation = highlight.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 240, easing: "cubic-bezier(.32, .72, 0, 1)",
+        })
       }
     }
 
-    const handlePointerOver = (event: PointerEvent) => {
-      if (event.pointerType === "touch" || !(event.target instanceof Element)) return
+    let pressedPathname: string | undefined
+    const showActive = () => {
+      pressedPathname = undefined
+      moveTo(content.querySelector<HTMLElement>(`${buttonSelector}[data-active="true"]`))
+    }
+    const isModifiedClick = (event: MouseEvent) =>
+      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.button !== 0 || isModifiedClick(event)) return
+      if (!(event.target instanceof Element)) return
       const button = event.target.closest<HTMLElement>(buttonSelector)
-      if (button && content.contains(button) && button !== hoveredButton) {
-        hoveredButton = button
-        updateHighlight()
-      }
+      if (!button) return
+      pressedPathname = content.dataset.pathname
+      moveTo(button)
     }
-    const handlePointerLeave = () => {
-      hoveredButton = null
-      updateHighlight()
+    const handleClick = (event: MouseEvent) => {
+      // A modifier pressed after pointerdown can open the link in another tab.
+      if (isModifiedClick(event) && event.target instanceof Node && target?.contains(event.target)) showActive()
+    }
+    const handlePointerLeave = (event: PointerEvent) => {
+      if (event.target === target && (event.buttons & 1)) showActive()
     }
 
-    const resizeObserver = new ResizeObserver(updateHighlight)
+    const resizeObserver = new ResizeObserver(() => {
+      if (target) moveTo(target)
+      else showActive()
+    })
     const observeLayout = () => {
       resizeObserver.disconnect()
       resizeObserver.observe(content)
@@ -468,30 +540,42 @@ function SidebarMenuHighlight() {
         resizeObserver.observe(element)
       })
     }
-    const mutationObserver = new MutationObserver(() => {
-      observeLayout()
-      updateHighlight()
+    const mutationObserver = new MutationObserver((records) => {
+      if (records.some(record => record.type === "childList")) observeLayout()
+      // The current route's row can mount after the press without a navigation.
+      if (
+        pressedPathname !== undefined && pressedPathname === content.dataset.pathname &&
+        target && content.contains(target) && target.matches(buttonSelector)
+      ) {
+        moveTo(target)
+        return
+      }
+      showActive()
     })
 
-    highlight.style.transition = "none"
-    updateHighlight()
+    showActive()
     observeLayout()
     mutationObserver.observe(content, {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["data-active", "disabled", "aria-disabled"],
+      attributeFilter: ["data-pathname", "data-active", "disabled", "aria-disabled"],
     })
-    content.addEventListener("pointerover", handlePointerOver)
-    content.addEventListener("pointerleave", handlePointerLeave)
-    content.addEventListener("pointercancel", handlePointerLeave)
+    content.addEventListener("pointerdown", handlePointerDown)
+    content.addEventListener("click", handleClick)
+    content.addEventListener("pointercancel", showActive)
+    content.addEventListener("pointerleave", handlePointerLeave, true)
+    reducedMotion.addEventListener("change", showActive)
 
     return () => {
+      animation?.cancel()
       resizeObserver.disconnect()
       mutationObserver.disconnect()
-      content.removeEventListener("pointerover", handlePointerOver)
-      content.removeEventListener("pointerleave", handlePointerLeave)
-      content.removeEventListener("pointercancel", handlePointerLeave)
+      content.removeEventListener("pointerdown", handlePointerDown)
+      content.removeEventListener("click", handleClick)
+      content.removeEventListener("pointercancel", showActive)
+      content.removeEventListener("pointerleave", handlePointerLeave, true)
+      reducedMotion.removeEventListener("change", showActive)
     }
   }, [])
 
@@ -500,7 +584,8 @@ function SidebarMenuHighlight() {
       ref={ref}
       data-slot="sidebar-menu-highlight"
       aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-0 -z-10 rounded-md bg-muted opacity-0 transition-[transform,width,height,opacity] duration-150 ease-out motion-reduce:transition-none"
+      hidden
+      className="pointer-events-none absolute top-0 -z-10 origin-top rounded-md bg-muted will-change-transform"
     />
   )
 }
@@ -597,13 +682,13 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden ring-sidebar-ring transition-[width,height,padding] hover:bg-muted hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-data-[sidebar=menu-action]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-muted data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-muted data-[state=open]:hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+  "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm text-sidebar-foreground outline-hidden ring-sidebar-ring transition-[width,height,padding] hover:text-foreground focus-visible:ring-2 active:text-foreground disabled:pointer-events-none disabled:opacity-50 group-has-data-[sidebar=menu-action]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:font-medium data-[active=true]:text-foreground group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "hover:bg-muted hover:text-sidebar-accent-foreground",
+        default: "bg-transparent",
         outline:
-          "bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:bg-muted hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
+          "bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
       },
       size: {
         default: "h-8 text-sm",
@@ -640,11 +725,7 @@ function SidebarMenuButton({
       data-sidebar="menu-button"
       data-size={size}
       data-active={isActive}
-      className={cn(
-        sidebarMenuButtonVariants({ variant, size }),
-        "group-data-[animated-highlight=true]/sidebar-content:bg-transparent!",
-        className
-      )}
+      className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
       {...props}
     />
   )
