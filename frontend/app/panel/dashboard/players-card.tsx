@@ -3,6 +3,7 @@ import { useContext, useEffect, useState } from "react";
 import { Users } from "lucide-react";
 import { InfoContext } from "@/contexts/api-context";
 import { FunctionalCard } from "@/components/functional-card";
+import { PlayerAvatar } from "@/components/player-avatar";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
@@ -98,7 +99,10 @@ export function PlayersCard({
                 <TableRow key={uuid}>
                   <TableCell className="font-semibold">
                     <Tooltip>
-                      <TooltipTrigger>{name}</TooltipTrigger>
+                      <TooltipTrigger className="flex items-center gap-2" aria-label={name}>
+                        {name && <PlayerAvatar name={name} className="shrink-0"/>}
+                        {name}
+                      </TooltipTrigger>
                       <TooltipContent>{uuid}</TooltipContent>
                     </Tooltip>
                   </TableCell>
