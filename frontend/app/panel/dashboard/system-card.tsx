@@ -28,14 +28,16 @@ function SystemInfoItem({
   className?: string
 }) {
   return (
-    <div className={cn("min-w-fit h-fit flex items-center gap-4", className)}>
-      <div className="min-w-20 flex items-center self-start gap-2">
+    <div className={cn("min-w-0 flex items-center gap-4", className)}>
+      <div className="min-w-20 shrink-0 flex items-center self-start gap-2">
         <props.icon size={18}/>
         <span>{name}:</span>
       </div>
-      <span className={cn("space-y-1 text-sm text-muted-foreground", googleSansCode.className)}>
+      <div
+        className={cn("min-w-0 space-y-1 text-sm text-muted-foreground", googleSansCode.className)}
+        title={typeof children === "string" ? children : undefined}>
         {children}
-      </span>
+      </div>
     </div>
   );
 }
@@ -116,7 +118,7 @@ export function SystemCard({
       title={$("dashboard.system.title")}
       moreDialog={SystemDialog as ExoticComponent}
       className={className}
-      innerClassName="h-full mt-2 pb-4 px-6 grid grid-rows-subgrid grid-cols-2 *:col-span-2 *:whitespace-nowrap gap-4 overflow-x-auto o-scrollbar">
+      innerClassName="flex flex-col gap-3.5 pt-1 pb-5 px-6 [&>div>div:last-child]:truncate">
       <SystemInfoItem
         icon={Server}
         name="OS">
@@ -150,18 +152,20 @@ export function SystemCard({
           )
         }
       </SystemInfoItem>
-      <SystemInfoItem
-        icon={Cpu}
-        name={$("dashboard.system.item.core")}
-        className="col-span-1! *:text-foreground">
-        {ctx?.system.cpuCore ?? "-"}
-      </SystemInfoItem>
-      <SystemInfoItem
-        icon={MemoryStick}
-        name={$("dashboard.system.item.memory")}
-        className="ml-10 col-start-2 col-span-1! *:text-foreground">
-        {formatDataSize(ctx?.system.memory ?? 0)}
-      </SystemInfoItem>
+      <div className="flex flex-wrap justify-between gap-3.5">
+        <SystemInfoItem
+          icon={Cpu}
+          name={$("dashboard.system.item.core")}
+          className="*:text-foreground">
+          {ctx?.system.cpuCore ?? "-"}
+        </SystemInfoItem>
+        <SystemInfoItem
+          icon={MemoryStick}
+          name={$("dashboard.system.item.memory")}
+          className="*:text-foreground">
+          {formatDataSize(ctx?.system.memory ?? 0)}
+        </SystemInfoItem>
+      </div>
     </FunctionalCard>
   );
 }

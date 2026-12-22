@@ -68,33 +68,47 @@ export function PlayersCard({
       icon={Users}
       title={`${$("dashboard.players.title")} (${onlinePlayers.length} / ${ctx?.maxPlayerCount ?? 0})`}
       moreLink="/panel/players"
-      className={cn(className, "max-xl:max-h-96")}
-      innerClassName="mr-1 mb-2 px-4 o-scrollbar">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{$("dashboard.players.table.player")}</TableHead>
-            <TableHead className="text-center">{$("dashboard.players.table.gamemode")}</TableHead>
-            <TableHead className="text-right">{$("dashboard.players.table.ping")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {onlinePlayers.map(({ name, uuid, gamemode, ping }, i) => (
-            <TableRow key={i}>
-              <TableCell className="font-semibold">
-                <Tooltip>
-                  <TooltipTrigger>{name}</TooltipTrigger>
-                  <TooltipContent>{uuid}</TooltipContent>
-                </Tooltip>
-              </TableCell>
-              <TableCell className="text-center">{gameModeToString(gamemode)}</TableCell>
-              <TableCell className={cn("text-right", googleSansCode.className, pingValueToColorClassName(ping!))}>
-                {ping! +"ms"}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      className={cn(
+        "min-h-36 max-h-80 @min-[960px]:max-h-none @min-[960px]:[contain:size]",
+        onlinePlayers.length > 0 && "@min-[960px]:min-h-55",
+        className
+      )}
+      innerClassName="mr-1 mb-2 px-4 grow o-scrollbar">
+      {
+        onlinePlayers.length === 0
+        ? (
+          <div className="h-full grid place-items-center text-sm text-muted-foreground">
+            {$("dashboard.players.empty")}
+          </div>
+        )
+        : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{$("dashboard.players.table.player")}</TableHead>
+                <TableHead className="text-center">{$("dashboard.players.table.gamemode")}</TableHead>
+                <TableHead className="text-right">{$("dashboard.players.table.ping")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {onlinePlayers.map(({ name, uuid, gamemode, ping }) => (
+                <TableRow key={uuid}>
+                  <TableCell className="font-semibold">
+                    <Tooltip>
+                      <TooltipTrigger>{name}</TooltipTrigger>
+                      <TooltipContent>{uuid}</TooltipContent>
+                    </Tooltip>
+                  </TableCell>
+                  <TableCell className="text-center">{gameModeToString(gamemode)}</TableCell>
+                  <TableCell className={cn("text-right", googleSansCode.className, pingValueToColorClassName(ping!))}>
+                    {ping! +"ms"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )
+      }
     </FunctionalCard>
   );
 }

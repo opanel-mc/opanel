@@ -47,7 +47,7 @@ export function TimeCard({
       icon={Clock}
       title={$("dashboard.time.title")}
       className={className}
-      innerClassName="h-full p-4 pt-0 flex max-sm:flex-col max-sm:gap-4 [&>*]:flex-1">
+      innerClassName="flex-1 flex p-4 pt-0 tabular-nums *:flex-1 max-xs:flex-col max-xs:gap-4">
       {
         ctx && (
           <>
