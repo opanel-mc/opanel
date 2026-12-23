@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   type ColumnDef,
   type Header,
+  type TableOptions,
   type VisibilityState,
   flexRender,
   getCoreRowModel,
@@ -206,6 +207,7 @@ function DataTableHead<D>({
 export function DataTable<D, V>({
   columns,
   data,
+  getRowId,
   pagination = false,
   paginationQueryKey,
   columnVisibility = defaultVisibility,
@@ -214,6 +216,7 @@ export function DataTable<D, V>({
 }: {
   columns: ColumnDef<D, V>[]
   data: D[]
+  getRowId?: TableOptions<D>["getRowId"]
   pagination?: boolean
   paginationQueryKey?: string
   columnVisibility?: VisibilityState
@@ -233,6 +236,7 @@ export function DataTable<D, V>({
   const table = useReactTable({
     columns,
     data,
+    getRowId,
     defaultColumn: { enableSorting: false, sortUndefined: "last" },
     enableColumnResizing: data.length > 0,
     enableMultiSort: false,

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { PaginationLink } from "@/components/ui/pagination";
 import { mockUseIsMobile } from "@/test/test-helper";
+import { Alert } from "../alert";
 import { DataTable } from "../data-table";
 
 afterEach(() => cleanup());
@@ -157,6 +158,33 @@ describe("test data table", () => {
     expect(elem.getByText("visible status")).toBeInTheDocument();
     expect(elem.getByRole("separator")).toBeInTheDocument();
     expect(elem.getByRole("table")).toHaveClass("table-auto");
+  });
+
+  it("keeps an open alert with its row when earlier rows disappear", async () => {
+    const user = userEvent.setup();
+    const rows = createRows(3);
+    const alertColumns: ColumnDef<Row>[] = [
+      {
+        accessorKey: "id",
+        cell: ({ row }) => (
+          <Alert title="Details" description={`Row ${row.original.id}`}>
+            {row.original.id}
+          </Alert>
+        )
+      }
+    ];
+    const table = (data: Row[]) => (
+      <DataTable columns={alertColumns} data={data} getRowId={(row) => String(row.id)}/>
+    );
+    const elem = render(table(rows));
+    await user.click(elem.getByRole("button", { name: "2" }));
+    expect(elem.getByRole("alertdialog")).toHaveAccessibleDescription("Row 2");
+
+    elem.rerender(table(rows.slice(1)));
+    expect(elem.getByRole("alertdialog")).toHaveAccessibleDescription("Row 2");
+
+    elem.rerender(table(rows.slice(2)));
+    expect(elem.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("only makes columns with explicit sorting enabled clickable", async () => {

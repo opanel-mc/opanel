@@ -332,6 +332,7 @@ export default function Players() {
           <DataTable
             columns={bannedColumns}
             data={bannedPlayers.filter(({ name }) => name.toLowerCase().includes(searchString.toLowerCase()))}
+            getRowId={(player) => player.uuid}
             pagination
             paginationQueryKey="banned-page"
             fallbackMessage={$("players.empty")}/>
