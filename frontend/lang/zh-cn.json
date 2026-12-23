@@ -119,8 +119,6 @@
   "online-badge.offline": "离线",
 
   "table.empty": "暂无数据",
-  "table.to-first": "跳转至第一页",
-  "table.to-last": "跳转至最后一页",
   "table.previous": "上一页",
   "table.next": "下一页",
   "table.status": "第 {0} 页 / 共 {1} 页",

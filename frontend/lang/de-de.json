@@ -119,8 +119,6 @@
   "online-badge.offline": "Offline",
 
   "table.empty": "Keine Daten verfügbar",
-  "table.to-first": "Zur ersten Seite",
-  "table.to-last": "Zur letzten Seite",
   "table.previous": "Vorherige Seite",
   "table.next": "Nächste Seite",
   "table.status": "Seite {0} / {1}",

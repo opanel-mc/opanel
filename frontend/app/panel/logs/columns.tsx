@@ -14,6 +14,8 @@ export interface Log {
 export const columns: ColumnDef<Log>[] = [
   {
     accessorKey: "name",
+    enableSorting: true,
+    sortingFn: "alphanumeric",
     header: () => (
       <span className="pl-3">{$("logs.columns.name")}</span>
     ),
@@ -23,9 +25,11 @@ export const columns: ColumnDef<Log>[] = [
         <Button
           variant="link"
           size="sm"
-          className="h-4 text-foreground font-semibold"
+          className="max-w-full h-4 text-foreground font-semibold"
           asChild>
-          <Link href={`/panel/logs/view?log=${name}`}>{name}</Link>
+          <Link href={`/panel/logs/view?log=${name}`} title={name}>
+            <span className="truncate">{name}</span>
+          </Link>
         </Button>
       );
     }
@@ -38,7 +42,9 @@ export const columns: ColumnDef<Log>[] = [
     )
   },
   {
-    header: " ",
+    id: "actions",
+    header: "",
+    enableResizing: false,
     cell: ({ row }) => {
       const name = row.getValue<string>("name") ?? "";
       return (

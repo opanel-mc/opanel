@@ -12,12 +12,13 @@ import { PluginDialog } from "./plugin-dialog";
 export const enabledPluginColumns: ColumnDef<Plugin>[] = [
   {
     accessorKey: "name",
+    enableSorting: true,
     header: $("plugins.columns.name"),
     cell: ({ row }) => {
       const { fileName, name, loaded } = row.original;
       return (
         <Tooltip>
-          <TooltipTrigger>
+          <TooltipTrigger className="max-w-full truncate">
             {
               loaded
               ? (
@@ -39,19 +40,17 @@ export const enabledPluginColumns: ColumnDef<Plugin>[] = [
     cell: ({ row }) => row.original.version ?? ""
   },
   {
-    accessorKey: "description",
+    id: "description",
+    accessorFn: ({ description }) => description ? base64ToString(description) : undefined,
     header: $("plugins.columns.description"),
-    cell: ({ row }) => {
-      const { description } = row.original;
-      return (
-        <span className="max-w-96 block overflow-hidden text-ellipsis">
-          {description ? base64ToString(description) : ""}
-        </span>
-      );
+    cell: ({ getValue }) => {
+      const text = getValue<string>();
+      return <span className="block truncate [.table-auto_&]:max-w-96" title={text}>{text}</span>;
     }
   },
   {
     accessorKey: "size",
+    enableSorting: true,
     header: $("plugins.columns.size"),
     cell: ({ row }) => (
       <span className={cn("text-xs", googleSansCode.className)}>
@@ -61,7 +60,8 @@ export const enabledPluginColumns: ColumnDef<Plugin>[] = [
   },
   {
     accessorKey: "loaded",
-    header: () => <div className="text-center">{$("plugins.columns.loaded")}</div>,
+    enableSorting: true,
+    header: () => <span className="block text-center">{$("plugins.columns.loaded")}</span>,
     cell: ({ row }) => (
       <div className="flex justify-center">
         {
@@ -73,7 +73,9 @@ export const enabledPluginColumns: ColumnDef<Plugin>[] = [
     )
   },
   {
-    header: " ",
+    id: "actions",
+    header: "",
+    enableResizing: false,
     cell: ({ row }) => {
       const { fileName: rawFileName } = row.original;
       const fileName = base64ToString(rawFileName);
@@ -109,10 +111,11 @@ export const enabledPluginColumns: ColumnDef<Plugin>[] = [
 export const disabledPluginColumns: ColumnDef<Plugin>[] = [
   {
     accessorKey: "name",
+    enableSorting: true,
     header: $("plugins.columns.name"),
     cell: ({ row }) => (
       <Tooltip>
-        <TooltipTrigger>
+        <TooltipTrigger className="max-w-full truncate">
           <span className="font-semibold">{row.original.name}</span>
         </TooltipTrigger>
         <TooltipContent>{base64ToString(row.original.fileName)}</TooltipContent>
@@ -121,6 +124,7 @@ export const disabledPluginColumns: ColumnDef<Plugin>[] = [
   },
   {
     accessorKey: "size",
+    enableSorting: true,
     header: $("plugins.columns.size"),
     cell: ({ row }) => (
       <span className={cn("text-xs", googleSansCode.className)}>
@@ -129,7 +133,9 @@ export const disabledPluginColumns: ColumnDef<Plugin>[] = [
     )
   },
   {
-    header: " ",
+    id: "actions",
+    header: "",
+    enableResizing: false,
     cell: ({ row }) => {
       const { fileName: rawFileName } = row.original;
       const fileName = base64ToString(rawFileName);

@@ -119,8 +119,6 @@
   "online-badge.offline": "오프라인",
 
   "table.empty": "데이터가 없습니다",
-  "table.to-first": "첫 페이지로",
-  "table.to-last": "마지막 페이지로",
   "table.previous": "이전 페이지",
   "table.next": "다음 페이지",
   "table.status": "{0} / {1} 페이지",
