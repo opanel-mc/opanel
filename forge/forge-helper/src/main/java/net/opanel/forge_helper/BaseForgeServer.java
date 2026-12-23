@@ -1,8 +1,6 @@
 package net.opanel.forge_helper;
 
 import com.cozooo.dlc_fileops_helper.api.FileOpsHelperApi;
-import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
@@ -90,9 +88,7 @@ public abstract class BaseForgeServer implements OPanelServer {
 
     @Override
     public void sendServerCommand(String command) {
-        Commands manager = server.getCommands();
-        CommandSourceStack source = server.createCommandSourceStack();
-        manager.performPrefixedCommand(source, command);
+        server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
     }
 
     @Override
