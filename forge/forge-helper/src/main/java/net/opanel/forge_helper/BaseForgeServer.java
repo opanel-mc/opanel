@@ -25,6 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 
 public abstract class BaseForgeServer implements OPanelServer {
+    private static final int COMMAND_QUEUE_TIMEOUT_SECONDS = 30;
+
     protected final MinecraftServer server;
 
     public BaseForgeServer(MinecraftServer server) {
@@ -101,26 +103,28 @@ public abstract class BaseForgeServer implements OPanelServer {
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
         });
 
-        for(int seconds = 1; ; seconds++) {
-            try {
-                if(queued.get()) task.get(1, TimeUnit.SECONDS);
-                else task.get();
-                return;
-            } catch(TimeoutException e) {
-                boolean stopping = !server.isRunning();
-                if(seconds < 30 && !stopping) continue;
-                if(!queued.getAndSet(false)) continue;
-                if(stopping) throw new ServerStoppingException();
-                throw new IllegalStateException("Server command did not start.", e);
-            } catch(InterruptedException e) {
-                queued.set(false);
-                Thread.currentThread().interrupt();
-                if(!server.isRunning()) throw new ServerStoppingException();
-                throw new IllegalStateException("Interrupted while waiting for server command.", e);
-            } catch(ExecutionException e) {
-                if(e.getCause() instanceof ServerStoppingException stopping) throw stopping;
-                throw new IllegalStateException("Failed to execute server command.", e.getCause());
+        try {
+            for(int seconds = 1; queued.get(); seconds++) {
+                try {
+                    task.get(1, TimeUnit.SECONDS);
+                    return;
+                } catch (TimeoutException e) {
+                    boolean stopping = !server.isRunning();
+                    if(seconds < COMMAND_QUEUE_TIMEOUT_SECONDS && !stopping) continue;
+                    if(!queued.getAndSet(false)) break;
+                    if(stopping) throw new ServerStoppingException();
+                    throw new IllegalStateException("Server command did not start.", e);
+                }
             }
+            task.get();
+        } catch (InterruptedException e) {
+            queued.set(false);
+            Thread.currentThread().interrupt();
+            if(!server.isRunning()) throw new ServerStoppingException();
+            throw new IllegalStateException("Interrupted while waiting for server command.", e);
+        } catch (ExecutionException e) {
+            if(e.getCause() instanceof ServerStoppingException stopping) throw stopping;
+            throw new IllegalStateException("Failed to execute server command.", e.getCause());
         }
     }
 
