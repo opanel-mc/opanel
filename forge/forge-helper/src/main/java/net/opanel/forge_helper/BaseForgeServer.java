@@ -16,6 +16,11 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 
 public abstract class BaseForgeServer implements OPanelServer {
@@ -88,7 +93,29 @@ public abstract class BaseForgeServer implements OPanelServer {
 
     @Override
     public void sendServerCommand(String command) {
-        server.executeBlocking(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
+        AtomicBoolean queued = new AtomicBoolean(true);
+        CompletableFuture<Void> task = server.submit(() -> {
+            if(!queued.getAndSet(false)) return;
+            if(!server.isRunning()) throw new IllegalStateException("Server is stopping.");
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
+        });
+
+        for(int seconds = 1; ; seconds++) {
+            try {
+                if(queued.get()) task.get(1, TimeUnit.SECONDS);
+                else task.get();
+                return;
+            } catch(TimeoutException e) {
+                if(seconds < 30 && server.isRunning()) continue;
+                if(queued.getAndSet(false)) throw new IllegalStateException("Server command did not start.", e);
+            } catch(InterruptedException e) {
+                queued.set(false);
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while waiting for server command.", e);
+            } catch(ExecutionException e) {
+                throw new IllegalStateException("Failed to execute server command.", e.getCause());
+            }
+        }
     }
 
     @Override
