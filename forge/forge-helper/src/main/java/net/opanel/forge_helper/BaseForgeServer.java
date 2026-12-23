@@ -88,7 +88,7 @@ public abstract class BaseForgeServer implements OPanelServer {
 
     @Override
     public void sendServerCommand(String command) {
-        server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
+        server.executeBlocking(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
     }
 
     @Override
