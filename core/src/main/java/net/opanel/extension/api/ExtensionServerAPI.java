@@ -1,5 +1,6 @@
 package net.opanel.extension.api;
 
+import cn.opanel.api.exception.ServerUnavailableException;
 import cn.opanel.api.player.PlayerAPI;
 import cn.opanel.api.server.Dimension;
 import cn.opanel.api.server.ServerAPI;
@@ -7,6 +8,7 @@ import cn.opanel.api.server.ServerType;
 import net.opanel.common.OPanelDimension;
 import net.opanel.common.OPanelPlayer;
 import net.opanel.common.OPanelServer;
+import net.opanel.exception.ServerStoppingException;
 import net.opanel.extension.ExtensionContext;
 
 import java.util.*;
@@ -143,7 +145,13 @@ public final class ExtensionServerAPI implements ServerAPI {
     public void sendServerCommand(String command) {
         Objects.requireNonNull(command, "command");
         if(command.isBlank()) throw new IllegalArgumentException("command must not be blank");
-        ctx.run("dispatch server command", () -> ctx.getServer().sendServerCommand(command));
+        ctx.run("dispatch server command", () -> {
+            try {
+                ctx.getServer().sendServerCommand(command);
+            } catch (ServerStoppingException e) {
+                throw new ServerUnavailableException(e.getMessage());
+            }
+        });
     }
 
     private List<PlayerAPI> getPlayerSnapshot(String operation, PlayerListSupplier supplier) {

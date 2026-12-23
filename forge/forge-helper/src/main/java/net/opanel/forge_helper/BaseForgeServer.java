@@ -9,6 +9,7 @@ import net.opanel.common.OPanelPlugin;
 import net.opanel.common.OPanelServer;
 import net.opanel.common.ServerType;
 import net.opanel.exception.ActLaterException;
+import net.opanel.exception.ServerStoppingException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -96,7 +97,7 @@ public abstract class BaseForgeServer implements OPanelServer {
         AtomicBoolean queued = new AtomicBoolean(true);
         CompletableFuture<Void> task = server.submit(() -> {
             if(!queued.getAndSet(false)) return;
-            if(!server.isRunning()) throw new IllegalStateException("Server is stopping.");
+            if(!server.isRunning()) throw new ServerStoppingException();
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
         });
 
@@ -106,13 +107,18 @@ public abstract class BaseForgeServer implements OPanelServer {
                 else task.get();
                 return;
             } catch(TimeoutException e) {
-                if(seconds < 30 && server.isRunning()) continue;
-                if(queued.getAndSet(false)) throw new IllegalStateException("Server command did not start.", e);
+                boolean stopping = !server.isRunning();
+                if(seconds < 30 && !stopping) continue;
+                if(!queued.getAndSet(false)) continue;
+                if(stopping) throw new ServerStoppingException();
+                throw new IllegalStateException("Server command did not start.", e);
             } catch(InterruptedException e) {
                 queued.set(false);
                 Thread.currentThread().interrupt();
+                if(!server.isRunning()) throw new ServerStoppingException();
                 throw new IllegalStateException("Interrupted while waiting for server command.", e);
             } catch(ExecutionException e) {
+                if(e.getCause() instanceof ServerStoppingException stopping) throw stopping;
                 throw new IllegalStateException("Failed to execute server command.", e.getCause());
             }
         }
