@@ -237,12 +237,25 @@ jobs:
           && (needs.frontend-check.result == 'success' || needs.frontend-check.result == 'skipped') }}
     runs-on: ubuntu-latest
 
+    outputs:
+      macos_arm64_runner: ${{ steps.macos_arm64.outputs.runner }}
+
     env:
       OPANEL_FRONTEND_PREPARED: "1"
       # rustc needs a larger stack when compiling pumpkin-data on Linux.
       RUST_MIN_STACK: "33554432"
 
     steps:
+    - name: Select self-hosted macOS ARM64 runner
+      id: macos_arm64
+      if: >-
+        vars.NOCPIUN_MACOS_ARM64_SELF_HOSTED == 'true'
+        && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && !github.event.deleted))
+      run: |
+        if [[ "$GITHUB_REF" =~ ^refs/heads/(main|hotfix/[^/]+)$ ]]; then
+          echo "runner=nocpiun-macos-arm64" >> "$GITHUB_OUTPUT"
+        fi
+
     - uses: actions/checkout@v6
     - name: Use Node.js 22.x
       uses: actions/setup-node@v6
@@ -304,7 +317,7 @@ jobs:
           - runner: macos-15-intel
             target: x86_64-apple-darwin
             library: libopanel_pumpkin.dylib
-          - runner: macos-latest
+          - runner: ${{ needs.pumpkin-check.outputs.macos_arm64_runner || 'macos-latest' }}
             target: aarch64-apple-darwin
             library: libopanel_pumpkin.dylib
 

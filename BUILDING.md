@@ -183,8 +183,8 @@ node --test .github/scripts/build-matrix.test.mjs
 ## CI and generated files
 
 The `CI` workflow (`.github/workflows/ci.yml`) starts a lightweight `changes` job
-on every push to `main` and pull request. It
-compares commits and writes the selected targets and skip reasons to the run
+on pushes to `main` and `hotfix/*`, pull requests and manual runs. It compares
+commits for automatic runs and writes the selected targets and skip reasons to the run
 summary. Path rules live in `.github/scripts/detect-builds.mjs`, rather than
 duplicating them in workflow-level `paths-ignore` filters.
 
