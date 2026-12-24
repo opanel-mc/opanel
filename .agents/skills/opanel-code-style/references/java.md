@@ -77,17 +77,29 @@ reqBody = ctx.bodyValidator(TileListRequestType.class)
 
 ## 接口、公共层与版本实现
 
-先确定哪一层知道这条规则。改变能力时，从接口查到基类、具体实现和调用方。只改动确实受影响的层。
+### 对照同一功能的实现
+
+从 `common/OPanel*` 接口和调用方找到各平台的实现。先看相邻版本，再按 [platform-modules.json](../../../../platform-modules.json) 查每个平台的基类和各版本的覆盖方法。方法名不同就顺着调用链找，比较相同输入下的执行线程、读写结果和失败处理。改完公共层后，确认哪些版本已经继承改动，哪些还要单独改。
+
+- Fabric 1.21.11 及以下看 `fabric-helper`，26.1 及以上看 `fabric-helper-unmapped`，通用 JSON 配置读写另见 `fabric-config` 的 `JsonConfiguration`。Forge 和 NeoForge 分别核对。Paper 与 Folia 共用 `paper-helper`，要看各自的调度方式。Leaves 使用 Paper 产物，涉及运行时差异时检查 `serverType`。
+- 例如 [#710](https://github.com/opanel-mc/opanel/pull/710) 修复 Forge 命令执行问题时，也同步调整了 NeoForge 和 Fabric 的命令执行与存档保存。核对 `sendServerCommand()` 和 `saveAll()` 时，既要看游戏操作在哪个线程执行，也要看调用方何时返回。Paper 和 Folia 通过 `runner.runTask()` 调度，要检查各自的 `TaskRunner` 实现，无需照搬 `server.submit()`。
+
+### 判断哪些代码适合放进 helper
+
+先对照同类的 `Base*` 和版本类，看看哪些逻辑已经共用，哪些仍由各版本直接实现。提取前确认 helper 能用所覆盖版本都支持的 API 表达完整流程，且提取后仍能看清版本差异。不要仅凭代码相似或重复次数决定提取。
 
 | 变化 | 放置方式 |
 | --- | --- |
 | 平台无关的游戏操作 | 在 `common/OPanel*.java` 定义契约。能用已有能力实现统一行为时考虑 `default`，如 `OPanelInventory.getItem`。跨层传递[位置等有明确语义的值对象](https://github.com/opanel-mc/opanel/pull/599/commits/35bebfea27e86ca8da3fa5d13ca1eb78a5bda8aa)，在输出时再调用 `OPanelPlayerPosition.serialize()`。 |
 | 只有部分实现支持的能力 | 先看 `common/features/`。例如 `ControlController` 用 `server instanceof CodeOfConductFeature codeOfConductFeature` 取得能力，不支持时按现有接口返回错误。 |
-| 同平台多版本一致的流程 | 放到已有 `BaseFabric*`、`BaseForge*`、`BaseNeo*`、`BasePaper*`。只有子类需要提供的差异点才声明为 `protected abstract`，如 `keyOfCount()`、`keyOfNBT()`。 |
-| 游戏 API、映射、标签类型或线程模型不同 | 留在具体版本类。允许在不同版本重复少量直接调用，避免为消除表面重复而引入通用读值器、反射层或在 `core` 堆版本判断。 |
+| 同平台多个版本能直接复用的流程 | 优先放进已有的 `BaseFabric*`、`BaseForge*`、`BaseNeo*`、`BasePaper*`。只有子类需要提供的差异点才声明为 `protected abstract`，如 `keyOfCount()`、`keyOfNBT()`。 |
+| 游戏 API、映射、标签类型或线程模型不同 | 把差异留在对应平台或版本。如果合并后要引入一串回调、参数开关、反射或版本判断才能还原各自的流程，宁可保留几处直接调用。 |
 
-- **先对比相邻版本。** Fabric 1.21.11 及以下看 `fabric-helper`，26.1 及以上看 `fabric-helper-unmapped`，通用 JSON 配置读写另见 `fabric-config` 的 `JsonConfiguration`。Forge 与 NeoForge 分开核对。Paper 与 Folia 共用 `paper-helper`，调用游戏 API 前还要对照各自的调度方式。
-- **差异留在版本内。** 对照 `fabric-26.1`、`fabric-26.4` 的 `FabricServer`。前者能直接取 dispatcher，后者把访问差异收在自己的 `getCommandRoot()`。只在确有需要的版本处理特殊访问方式。
+- **只提取稳定的部分。** [BaseFabricInventory](../../../../fabric/fabric-helper/src/main/java/net/opanel/fabric_helper/BaseFabricInventory.java) 和 [BaseForgeInventory](../../../../forge/forge-helper/src/main/java/net/opanel/forge_helper/BaseForgeInventory.java) 分别实现了“整组物品全部解码成功后再写入”的规则，供各自的版本复用。具体的 `toItemStack()` 留给版本类，例如 Fabric 1.19 用 `ItemStack.fromNbt`，1.21.9 用 `ItemStack.CODEC`。两个平台的流程相似，也无需为此在 `core` 里再包装一套物品类型。
+- **允许版本类保留相似的代码。** Fabric 1.21.9 和 1.21.11 共用 `runTask()`，各自的 `sendServerCommand()` 分别调用 `executeWithPrefix` 和 `parseAndExecute`。同样，`fabric-26.1` 的 `FabricServer` 能直接取 dispatcher，只有 `fabric-26.4` 需要自己的 `getCommandRoot()`。
+
+### 背包读写
+
 - **对齐读写语义。** 背包改动要区分在线与离线、整组与单槽、普通槽与装备槽。通用槽位转换复用 `OPanelInventoryType`。旧版 `Count`、`tag` 与新版 `count`、`components` 由版本实现选择。能直接用当前版本的 `getByte` 读取槽位时就地读取，让查询和更新使用相同的缺省值，无需再包一层通用 `readInt`。在线 codec 需要整数数量时传完整的 `int`，旧格式按其原有类型读写。
 - **区分空输入和解码失败。** 只有明确的空物品才清槽。批量更新先完成解码，再写入背包。离线单槽更新同一物品时保留未编辑的自定义根字段，换物品时替换旧条目。重复槽位读取和更新都以最后一项为准。参考 `BaseFabricInventory` 和 `BasePaperOfflineInventory`。
 
