@@ -3,7 +3,9 @@ import { randomUUID } from "node:crypto";
 
 function createDeploymentId() {
   let id = randomUUID();
-  while(/ad/i.test(id)) id = randomUUID();
+  while(/ad/i.test(id)) {
+    id = randomUUID();
+  }
   return id;
 }
 

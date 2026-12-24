@@ -196,7 +196,7 @@ function DataTableHead<D>({
           )
           : <span id={labelId} className="w-full px-2">{label}</span>
         }
-        {column.getCanResize() && nextColumn?.getCanResize() && (
+        {(column.getCanResize() && nextColumn?.getCanResize()) && (
           <ColumnDivider index={header.index} labelId={labelId} sizes={sizes} onResize={onResize}/>
         )}
       </div>

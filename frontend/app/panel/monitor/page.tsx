@@ -26,6 +26,7 @@ import { serverType } from "@/lib/global";
 
 function RealtimeMonitorProvider({ children }: PropsWithChildren) {
   const monitorDataList = useMonitor(200);
+
   return <MonitorContext.Provider value={monitorDataList}>{children}</MonitorContext.Provider>;
 }
 

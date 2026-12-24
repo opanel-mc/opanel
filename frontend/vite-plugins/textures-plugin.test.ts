@@ -75,7 +75,9 @@ describe("platform texture selections", () => {
       fs.readFileSync(path.join(repositoryDir, "platform-modules.json"), "utf8"),
     );
     for(const [platform, targets] of Object.entries(registry)) {
-      for(const target of Object.keys(targets)) javaTextures(platform, target);
+      for(const target of Object.keys(targets)) {
+        javaTextures(platform, target);
+      }
       for(const helper of new Set(Object.values(targets).flat())) {
         const file = path.join(repositoryDir, platform, helper, "gradle.properties");
         if(fs.existsSync(file)) expect(fs.readFileSync(file, "utf8")).not.toMatch(/^frontend_env_texture_versions=/m);

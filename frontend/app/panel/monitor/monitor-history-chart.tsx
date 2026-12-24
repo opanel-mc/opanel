@@ -245,7 +245,7 @@ export function MonitorHistoryChart({
           ? children(detailData, true, selectedRange)
           : <LiveMonitorChart>{children}</LiveMonitorChart>
         }
-        {isHistoryMode && detailStatus !== "ready" && (
+        {(isHistoryMode && detailStatus !== "ready") && (
           <div className="absolute inset-0 flex justify-center items-center bg-background/80 backdrop-blur-[1px]">
             <StatusMessage status={detailStatus} retry={retryDetail}/>
           </div>

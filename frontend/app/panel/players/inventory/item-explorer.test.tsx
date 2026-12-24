@@ -14,6 +14,7 @@ vi.mock("./inventory-item", () => ({
   AIR: "minecraft:air",
   InventoryItem: ({ itemStack }: { itemStack: { id: string } }) => {
     inventoryItemRender(itemStack.id);
+
     return <div>{itemStack.id}</div>;
   }
 }));

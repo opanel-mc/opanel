@@ -66,6 +66,7 @@ export default function MonacoEditor({
   };
 
   loader.config({ monaco });
+
   return (
     <Editor
       options={{

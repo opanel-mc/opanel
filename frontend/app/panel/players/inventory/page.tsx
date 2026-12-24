@@ -147,6 +147,7 @@ export default function Inventory() {
 
   if(!uuid) {
     push("/panel/players");
+
     return <></>;
   }
 
