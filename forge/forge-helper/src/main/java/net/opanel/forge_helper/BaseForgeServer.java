@@ -1,6 +1,8 @@
 package net.opanel.forge_helper;
 
 import com.cozooo.dlc_fileops_helper.api.FileOpsHelperApi;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
@@ -19,8 +21,6 @@ import java.nio.file.Paths;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 
 public abstract class BaseForgeServer implements OPanelServer {
@@ -66,7 +66,7 @@ public abstract class BaseForgeServer implements OPanelServer {
 
     @Override
     public void saveAll() {
-        server.saveEverything(true, true, true);
+        runTask(() -> server.saveEverything(true, true, true));
     }
 
     @Override
@@ -93,32 +93,11 @@ public abstract class BaseForgeServer implements OPanelServer {
 
     @Override
     public void sendServerCommand(String command) {
-        Runnable execute = () -> {
-            if(!server.isRunning()) throw new ServerStoppingException();
-            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
-        };
-        if(server.isSameThread()) {
-            execute.run();
-            return;
-        }
-
-        CompletableFuture<Void> task = server.submit(execute);
-        while(true) {
-            try {
-                task.get(1, TimeUnit.SECONDS);
-                return;
-            } catch (TimeoutException e) {
-                if(!server.isRunning() && task.cancel(false)) throw new ServerStoppingException();
-            } catch (InterruptedException e) {
-                task.cancel(false);
-                Thread.currentThread().interrupt();
-                if(!server.isRunning()) throw new ServerStoppingException();
-                throw new IllegalStateException("Interrupted while waiting for server command.", e);
-            } catch (ExecutionException e) {
-                if(e.getCause() instanceof ServerStoppingException stopping) throw stopping;
-                throw new IllegalStateException("Failed to execute server command.", e.getCause());
-            }
-        }
+        runTask(() -> {
+            Commands manager = server.getCommands();
+            CommandSourceStack source = server.createCommandSourceStack();
+            manager.performPrefixedCommand(source, command);
+        });
     }
 
     @Override
@@ -200,6 +179,26 @@ public abstract class BaseForgeServer implements OPanelServer {
         } catch (Exception e) {
             FileOpsHelperApi.scheduleDelete(List.of(filePath.toString()));
             throw new ActLaterException();
+        }
+    }
+
+    protected void runTask(Runnable task) {
+        CompletableFuture<Void> future = server.submit(() -> {
+            if(!server.isRunning()) throw new ServerStoppingException();
+            task.run();
+        });
+
+        try {
+            future.get();
+        } catch (InterruptedException e) {
+            future.cancel(false);
+            Thread.currentThread().interrupt();
+            if(!server.isRunning()) throw new ServerStoppingException();
+
+            throw new IllegalStateException("Interrupted while waiting for server task.", e);
+        } catch (ExecutionException e) {
+            if(e.getCause() instanceof ServerStoppingException stopping) throw stopping;
+            throw new IllegalStateException("Failed to execute server task.", e.getCause());
         }
     }
 }

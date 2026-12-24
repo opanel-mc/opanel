@@ -17,6 +17,7 @@ import net.opanel.common.OPanelPlugin;
 import net.opanel.common.OPanelServer;
 import net.opanel.common.ServerType;
 import net.opanel.exception.ActLaterException;
+import net.opanel.exception.ServerStoppingException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -26,6 +27,8 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
@@ -307,19 +310,22 @@ public abstract class BaseFabricServer implements OPanelServer {
     }
 
     protected void runTask(Runnable task) {
-        Object lock = new Object();
-        synchronized(lock) {
-            server.execute(() -> {
-                task.run();
-                synchronized(lock) {
-                    lock.notify();
-                }
-            });
-            try {
-                lock.wait();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+        CompletableFuture<Void> future = server.submit(() -> {
+            if(!server.isRunning()) throw new ServerStoppingException();
+            task.run();
+        });
+
+        try {
+            future.get();
+        } catch (InterruptedException e) {
+            future.cancel(false);
+            Thread.currentThread().interrupt();
+            if(!server.isRunning()) throw new ServerStoppingException();
+
+            throw new IllegalStateException("Interrupted while waiting for server task.", e);
+        } catch (ExecutionException e) {
+            if(e.getCause() instanceof ServerStoppingException stopping) throw stopping;
+            throw new IllegalStateException("Failed to execute server task.", e.getCause());
         }
     }
 }
