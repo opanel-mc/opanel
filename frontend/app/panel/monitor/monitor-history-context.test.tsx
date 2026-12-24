@@ -60,6 +60,7 @@ function response(values: number[]): APIResponse<MonitorHistoryResponse> {
 
 function Harness({ children }: { children?: ReactNode }) {
   const history = useMonitorHistory();
+
   return (
     <div>
       <span data-testid="mode">{history.mode}</span>

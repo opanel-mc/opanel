@@ -244,7 +244,7 @@ function LoginForm() {
             )
           }
         </CardContent>
-        {!isOidc && oidcConfig !== null && (
+        {(!isOidc && oidcConfig !== null) && (
           <CardFooter>
             <Button
               className="w-full cursor-pointer"
