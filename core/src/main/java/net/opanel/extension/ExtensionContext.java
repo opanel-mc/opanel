@@ -4,6 +4,7 @@ import cn.opanel.api.exception.*;
 import net.opanel.OPanel;
 import net.opanel.common.OPanelPlayer;
 import net.opanel.common.OPanelServer;
+import net.opanel.exception.ServerStoppingException;
 import net.opanel.extension.api.ExtensionAPI;
 
 import java.util.Objects;
@@ -68,6 +69,8 @@ public final class ExtensionContext {
             return supplier.get();
         } catch (ActLaterException | OPanelAPIException e) {
             throw e;
+        } catch (ServerStoppingException e) {
+            throw new ServerUnavailableException(e.getMessage());
         } catch (Exception e) {
             throw new OperationFailedException(operation, e);
         }

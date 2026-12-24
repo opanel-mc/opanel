@@ -184,9 +184,11 @@ public class FabricServer extends BaseFabricServer implements OPanelServer, Code
     @Rewrite
     @Override
     public void sendServerCommand(String command) {
-        CommandManager manager = server.getCommandManager();
-        ServerCommandSource source = server.getCommandSource();
-        runTask(() -> manager.parseAndExecute(source, command));
+        runTask(() -> {
+            CommandManager manager = server.getCommandManager();
+            ServerCommandSource source = server.getCommandSource();
+            manager.parseAndExecute(source, command);
+        });
     }
 
     @Override

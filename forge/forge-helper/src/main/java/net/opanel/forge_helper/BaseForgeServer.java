@@ -11,6 +11,7 @@ import net.opanel.common.OPanelPlugin;
 import net.opanel.common.OPanelServer;
 import net.opanel.common.ServerType;
 import net.opanel.exception.ActLaterException;
+import net.opanel.exception.ServerStoppingException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,6 +19,8 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.regex.Matcher;
 
 public abstract class BaseForgeServer implements OPanelServer {
@@ -63,7 +66,7 @@ public abstract class BaseForgeServer implements OPanelServer {
 
     @Override
     public void saveAll() {
-        server.saveEverything(true, true, true);
+        runTask(() -> server.saveEverything(true, true, true));
     }
 
     @Override
@@ -90,9 +93,11 @@ public abstract class BaseForgeServer implements OPanelServer {
 
     @Override
     public void sendServerCommand(String command) {
-        Commands manager = server.getCommands();
-        CommandSourceStack source = server.createCommandSourceStack();
-        manager.performPrefixedCommand(source, command);
+        runTask(() -> {
+            Commands manager = server.getCommands();
+            CommandSourceStack source = server.createCommandSourceStack();
+            manager.performPrefixedCommand(source, command);
+        });
     }
 
     @Override
@@ -174,6 +179,26 @@ public abstract class BaseForgeServer implements OPanelServer {
         } catch (Exception e) {
             FileOpsHelperApi.scheduleDelete(List.of(filePath.toString()));
             throw new ActLaterException();
+        }
+    }
+
+    protected void runTask(Runnable task) {
+        CompletableFuture<Void> future = server.submit(() -> {
+            if(!server.isRunning()) throw new ServerStoppingException();
+            task.run();
+        });
+
+        try {
+            future.get();
+        } catch (InterruptedException e) {
+            future.cancel(false);
+            Thread.currentThread().interrupt();
+            if(!server.isRunning()) throw new ServerStoppingException();
+
+            throw new IllegalStateException("Interrupted while waiting for server task.", e);
+        } catch (ExecutionException e) {
+            if(e.getCause() instanceof ServerStoppingException stopping) throw stopping;
+            throw new IllegalStateException("Failed to execute server task.", e.getCause());
         }
     }
 }
