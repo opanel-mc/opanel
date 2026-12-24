@@ -21,12 +21,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 
 public abstract class BaseForgeServer implements OPanelServer {
-    private static final int COMMAND_QUEUE_TIMEOUT_SECONDS = 30;
-
     protected final MinecraftServer server;
 
     public BaseForgeServer(MinecraftServer server) {
@@ -96,35 +93,31 @@ public abstract class BaseForgeServer implements OPanelServer {
 
     @Override
     public void sendServerCommand(String command) {
-        AtomicBoolean queued = new AtomicBoolean(true);
-        CompletableFuture<Void> task = server.submit(() -> {
-            if(!queued.getAndSet(false)) return;
+        Runnable execute = () -> {
             if(!server.isRunning()) throw new ServerStoppingException();
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
-        });
+        };
+        if(server.isSameThread()) {
+            execute.run();
+            return;
+        }
 
-        try {
-            for(int seconds = 1; queued.get(); seconds++) {
-                try {
-                    task.get(1, TimeUnit.SECONDS);
-                    return;
-                } catch (TimeoutException e) {
-                    boolean stopping = !server.isRunning();
-                    if(seconds < COMMAND_QUEUE_TIMEOUT_SECONDS && !stopping) continue;
-                    if(!queued.getAndSet(false)) break;
-                    if(stopping) throw new ServerStoppingException();
-                    throw new IllegalStateException("Server command did not start.", e);
-                }
+        CompletableFuture<Void> task = server.submit(execute);
+        while(true) {
+            try {
+                task.get(1, TimeUnit.SECONDS);
+                return;
+            } catch (TimeoutException e) {
+                if(!server.isRunning() && task.cancel(false)) throw new ServerStoppingException();
+            } catch (InterruptedException e) {
+                task.cancel(false);
+                Thread.currentThread().interrupt();
+                if(!server.isRunning()) throw new ServerStoppingException();
+                throw new IllegalStateException("Interrupted while waiting for server command.", e);
+            } catch (ExecutionException e) {
+                if(e.getCause() instanceof ServerStoppingException stopping) throw stopping;
+                throw new IllegalStateException("Failed to execute server command.", e.getCause());
             }
-            task.get();
-        } catch (InterruptedException e) {
-            queued.set(false);
-            Thread.currentThread().interrupt();
-            if(!server.isRunning()) throw new ServerStoppingException();
-            throw new IllegalStateException("Interrupted while waiting for server command.", e);
-        } catch (ExecutionException e) {
-            if(e.getCause() instanceof ServerStoppingException stopping) throw stopping;
-            throw new IllegalStateException("Failed to execute server command.", e.getCause());
         }
     }
 
