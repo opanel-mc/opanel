@@ -420,6 +420,18 @@ jobs:
       contents: write
 
     steps:
+    - name: Validate release tag
+      run: |
+        number='(0|[1-9][0-9]*)'
+        identifier="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+        prerelease="(-$identifier(\.$identifier)*)?"
+        metadata='(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?'
+        tag_pattern="^$number\.$number\.$number$prerelease$metadata$"
+        if [[ ! "$GITHUB_REF_NAME" =~ $tag_pattern ]]; then
+          echo "::error::Invalid release tag. Use a SemVer version without a v prefix, such as 2.3.0 or 2.3.0-pre4."
+          exit 1
+        fi
+
     - name: Download release assets
       uses: actions/download-artifact@v8
       with:
@@ -437,8 +449,13 @@ jobs:
           exit 1
         fi
 
+        flags=(--verify-tag --draft)
+        # Ignore hyphens in build metadata.
+        if [[ "${GITHUB_REF_NAME%%+*}" == *-* ]]; then
+          flags+=(--prerelease)
+        fi
+
         gh release create "$GITHUB_REF_NAME" release-assets/* \
-          --verify-tag \
-          --draft \
+          "${flags[@]}" \
           --title "$GITHUB_REF_NAME" \
           --notes ""
