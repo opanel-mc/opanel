@@ -17,6 +17,8 @@ on:
     branches:
       - main
       - 'hotfix/*'
+    tags:
+      - '**'
   pull_request:
 
 concurrency:
@@ -27,7 +29,9 @@ jobs:
   commitlint:
 
     name: Lint commit messages
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && !github.event.deleted)
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && !github.event.deleted && (github.ref_type == 'branch' || github.event.created))
     runs-on: ubuntu-latest
 
     steps:
@@ -48,7 +52,7 @@ jobs:
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
         if [[ "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then
-          # A newly pushed branch has no previous tip. Exclude existing mainline commits.
+          # New branches and tags have no previous tip. Exclude existing mainline commits.
           BASE_SHA="origin/$DEFAULT_BRANCH"
         elif ! git cat-file -e "$BASE_SHA^{commit}"; then
           # A force-push can make the previous tip unreachable from current branches.
@@ -58,6 +62,7 @@ jobs:
 
   changes:
 
+    if: github.event_name != 'push' || !startsWith(github.event.ref, 'refs/tags/') || github.event.created
     runs-on: ubuntu-latest
 
     outputs:
@@ -239,6 +244,7 @@ jobs:
 
     outputs:
       macos_arm64_runner: ${{ steps.macos_arm64.outputs.runner }}
+      release_version: ${{ steps.release_version.outputs.version }}
 
     env:
       OPANEL_FRONTEND_PREPARED: "1"
@@ -280,6 +286,14 @@ jobs:
       uses: Swatinem/rust-cache@v2
       with:
         shared-key: pumpkin-check
+
+    - name: Read Pumpkin release version
+      if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+      id: release_version
+      shell: bash
+      run: |
+        version=$(cargo metadata --locked --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "opanel-pumpkin") | .version')
+        echo "version=$version" >> "$GITHUB_OUTPUT"
 
     - name: Check formatting
       run: cargo fmt --all -- --check
@@ -348,12 +362,28 @@ jobs:
         shared-key: pumpkin-${{ matrix.target }}
 
     - name: Build Pumpkin plugin
-      run: cargo build --locked --target ${{ matrix.target }}
+      id: build
+      env:
+        BUILD_TARGET: ${{ matrix.target }}
+        LIBRARY_NAME: ${{ matrix.library }}
+        RELEASE_VERSION: ${{ needs.pumpkin-check.outputs.release_version }}
+      shell: bash
+      run: |
+        if [[ -n "$RELEASE_VERSION" ]]; then
+          cargo build --release --locked --target "$BUILD_TARGET"
+          asset="opanel-pumpkin-${BUILD_TARGET}-build-${RELEASE_VERSION}.${LIBRARY_NAME##*.}"
+          cp "target/$BUILD_TARGET/release/$LIBRARY_NAME" "$asset"
+          echo "path=$asset" >> "$GITHUB_OUTPUT"
+        else
+          cargo build --locked --target "$BUILD_TARGET"
+          echo "path=target/$BUILD_TARGET/debug/$LIBRARY_NAME" >> "$GITHUB_OUTPUT"
+        fi
+
     - name: Upload Pumpkin plugin
       uses: actions/upload-artifact@v7
       with:
         name: opanel-pumpkin-${{ matrix.target }}
-        path: target/${{ matrix.target }}/debug/${{ matrix.library }}
+        path: ${{ steps.build.outputs.path }}
         if-no-files-found: error
 
   ci:
@@ -379,3 +409,36 @@ jobs:
     - name: Some checks failed
       if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
       run: exit 1
+
+  release:
+
+    name: Release
+    needs: [commitlint, jar, pumpkin]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - name: Download release assets
+      uses: actions/download-artifact@v8
+      with:
+        pattern: opanel-*
+        path: release-assets
+        merge-multiple: true
+
+    - name: Create draft release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        if gh release view "$GITHUB_REF_NAME" --json url 2>/dev/null; then
+          echo "::error::A release already exists for this tag. Leaving it unchanged."
+          exit 1
+        fi
+
+        gh release create "$GITHUB_REF_NAME" release-assets/* \
+          --verify-tag \
+          --draft \
+          --title "$GITHUB_REF_NAME" \
+          --notes ""
