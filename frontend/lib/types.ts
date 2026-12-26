@@ -98,6 +98,39 @@ export interface UnnamedPlayer extends Player {
   name: never
 }
 
+export interface LuckPermsPlayer {
+  uuid: string
+  name?: string
+  isOnline: boolean
+  groups: string[]
+}
+
+export interface LuckPermsGroup {
+  name: string
+  displayName?: string
+  weight?: number
+}
+
+export interface LuckPermsNode {
+  type: string
+  key: string
+  value: boolean
+  contexts: Record<string, string[]>
+  expiry?: number // Unix timestamp in seconds
+  source?: string
+  group?: string
+  priority?: number
+  text?: string
+  weight?: number
+}
+
+export interface LuckPermsHolder {
+  nodes: LuckPermsNode[]
+  inheritedNodes: LuckPermsNode[]
+  inheritedGroups: string[]
+  contexts: Record<string, string[]>
+}
+
 export interface ItemStack {
   /**
    * - `slot !== -1`: Normal item stack
@@ -211,6 +244,7 @@ export interface VersionResponse {
   version: string
   map: boolean
   mcdr: boolean
+  luckPerms: boolean
   monitorHistoryEnabled: boolean
   codeOfConduct: boolean
 }
@@ -285,6 +319,30 @@ export interface DownloadSaveResponse {
 export interface PlayersResponse {
   maxPlayerCount: number
   whitelist: boolean
+}
+
+/** `/api/luckperms/users` */
+export interface LuckPermsUsersResponse {
+  users: LuckPermsPlayer[]
+}
+
+/** `/api/luckperms/users/{uuid}` */
+export interface LuckPermsUserResponse {
+  user: LuckPermsHolder & {
+    uuid: string
+    name?: string
+    primaryGroup: string
+  }
+}
+
+/** `/api/luckperms/groups` */
+export interface LuckPermsGroupsResponse {
+  groups: LuckPermsGroup[]
+}
+
+/** `/api/luckperms/groups/{name}` */
+export interface LuckPermsGroupResponse {
+  group: LuckPermsGroup & LuckPermsHolder
 }
 
 /** `/api/whitelist` */

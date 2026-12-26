@@ -13,6 +13,7 @@ pub(super) struct VersionInfo {
     version: String,
     map: bool,
     mcdr: bool,
+    luck_perms: bool,
     monitor_history_enabled: bool,
     code_of_conduct: bool,
 }
@@ -25,6 +26,7 @@ pub(super) async fn get_version_info(
         version: CURRENT_MC_VERSION.to_string(),
         map: false,
         mcdr: false,
+        luck_perms: false,
         monitor_history_enabled: false,
         code_of_conduct: false,
     })

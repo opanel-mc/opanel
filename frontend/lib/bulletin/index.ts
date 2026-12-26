@@ -1,4 +1,5 @@
 import axios from "axios";
+import { toDate } from "date-format-parse";
 import { coerce, satisfies, valid } from "semver";
 import { defaultBulletinBaseUrl, version as opanelVersion } from "../global";
 import { getSettings } from "../settings";
@@ -80,12 +81,12 @@ export function isBulletinActive(
   const now = options?.now ?? Date.now();
 
   if(bulletin.startAt !== undefined) {
-    const startMs = Date.parse(bulletin.startAt);
+    const startMs = toDate(bulletin.startAt).getTime();
     if(Number.isNaN(startMs) || now < startMs) return false;
   }
 
   if(bulletin.endAt !== undefined) {
-    const endMs = Date.parse(bulletin.endAt);
+    const endMs = toDate(bulletin.endAt).getTime();
     if(Number.isNaN(endMs) || now > endMs) return false;
   }
 

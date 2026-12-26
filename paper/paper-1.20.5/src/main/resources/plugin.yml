@@ -4,6 +4,7 @@ main: net.opanel.paper_1_20_5.Main
 description: A Minecraft server management panel
 author: NriotHrreion
 website: https://opanel.cn
+softdepend: [LuckPerms]
 api-version: '${api_version}'
 
 commands:

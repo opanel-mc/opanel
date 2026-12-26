@@ -1,9 +1,10 @@
+import { fileURLToPath } from "node:url";
 import nocpiun from "oxlint-plugin-nocpiun/config";
 
 export default nocpiun({
   nextjs: true,
   tailwind: true,
-  tailwindEntrypoint: "style/globals.css",
+  tailwindEntrypoint: fileURLToPath(new URL("./style/globals.css", import.meta.url)),
   settings: {
     react: {
       version: "19.3.1"

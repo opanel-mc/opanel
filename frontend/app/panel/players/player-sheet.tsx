@@ -3,7 +3,7 @@ import { useId, useEffect, useRef, useState, type PropsWithChildren } from "reac
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Backpack, Ban, BrushCleaning, Copy, ShieldOff, Trash } from "lucide-react";
+import { Backpack, Ban, BrushCleaning, Copy, Pencil, ShieldOff, Trash } from "lucide-react";
 import {
   Sheet,
   SheetClose,
@@ -15,6 +15,7 @@ import {
   SheetTrigger
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Field, FieldContent, FieldLabel, FieldError, FieldTitle } from "@/components/ui/field";
 import { GameMode, type Player } from "@/lib/types";
 import { SkinViewer } from "@/components/skin-viewer";
@@ -23,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Prompt } from "@/components/prompt";
+import { EditPermissionGroupsDialog } from "./edit-permission-groups-dialog";
 import {
   addToWhitelist,
   ban,
@@ -50,10 +52,12 @@ const formSchema = z.object({
 
 export function PlayerSheet({
   player,
+  permissionGroups,
   children,
   asChild
 }: PropsWithChildren & {
   player: Player
+  permissionGroups?: string[]
   asChild?: boolean
 }) {
   const [onlineTime, setOnlineTime] = useState<number | null>(
@@ -218,6 +222,24 @@ export function PlayerSheet({
                 </span>
               </Field>
             </div>
+            {permissionGroups && (
+              <Field className="gap-2">
+                <FieldTitle>{$("players.player-list.columns.permission-groups")}</FieldTitle>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {permissionGroups.map((group) => (
+                    <Badge variant="secondary" className="whitespace-normal break-all" key={group}>{group}</Badge>
+                  ))}
+                  <EditPermissionGroupsDialog player={player} asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className="cursor-pointer">
+                      <Pencil className="size-3.5"/>
+                    </Button>
+                  </EditPermissionGroupsDialog>
+                </div>
+              </Field>
+            )}
             <Controller
               control={form.control}
               name="gamemode"

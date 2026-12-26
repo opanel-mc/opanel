@@ -1,4 +1,5 @@
 import type { MonitorData, MonitorHistoryPoint, MonitorHistoryResponse } from "@/lib/types";
+import { format } from "date-format-parse";
 
 export type MonitorMetric = keyof MonitorData;
 
@@ -100,15 +101,9 @@ export function getMonitorHistoryRange(
   return { from: start.timestamp, to };
 }
 
-export function formatMonitorHistoryRange(range: MonitorHistoryRange): string {
-  const formatter = new Intl.DateTimeFormat(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit"
-  });
-  return `${formatter.format(range.from)} – ${formatter.format(range.to)}`;
+export function formatMonitorHistoryRange(range: MonitorHistoryRange, showSeconds = false): string {
+  const pattern = showSeconds ? "YYYY-MM-DD HH:mm:ss" : "YYYY-MM-DD HH:mm";
+  return `${format(new Date(range.from), pattern)} – ${format(new Date(range.to), pattern)}`;
 }
 
 export function formatMonitorHistoryResolution(resolutionMs: number): string {
@@ -120,14 +115,14 @@ export function formatMonitorHistoryResolution(resolutionMs: number): string {
 }
 
 export function formatMonitorHistoryAxisTick(timestamp: number, span: number): string {
-  const options: Intl.DateTimeFormatOptions = (
+  const pattern = (
     span <= 24 * 60 * 60 * 1000
-    ? { hour: "2-digit", minute: "2-digit" }
+    ? "HH:mm"
     : span <= 180 * 24 * 60 * 60 * 1000
-    ? { month: "short", day: "numeric" }
-    : { year: "numeric", month: "short" }
+    ? "MM-DD"
+    : "YYYY-MM"
   );
-  return new Intl.DateTimeFormat(undefined, options).format(timestamp);
+  return format(new Date(timestamp), pattern);
 }
 
 export function formatMonitorHistoryTooltip(
@@ -139,13 +134,8 @@ export function formatMonitorHistoryTooltip(
     || typeof value.durationMs !== "number"
   ) return "";
 
-  const formatter = new Intl.DateTimeFormat(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: value.durationMs < 60_000 ? "2-digit" : undefined
-  });
-  return `${formatter.format(value.timestamp)} – ${formatter.format(value.timestamp + value.durationMs)}`;
+  return formatMonitorHistoryRange({
+    from: value.timestamp,
+    to: value.timestamp + value.durationMs
+  }, value.durationMs < 60_000);
 }

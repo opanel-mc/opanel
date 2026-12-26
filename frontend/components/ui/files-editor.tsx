@@ -22,7 +22,7 @@ export function FilesEditorSidebarList({ className, ...props }: React.ComponentP
   return (
     <div
       data-slot="files-editor-sidebar-list"
-      className={cn("flex-1 flex flex-col overflow-y-auto", className)}
+      className={cn("flex-1 flex flex-col gap-1 overflow-y-auto", className)}
       {...props}/>
   );
 }
@@ -37,7 +37,7 @@ export function FilesEditorSidebarListItem({
   return (
     <div
       data-slot="files-editor-sidebar-list-item"
-      className={cn("h-10 rounded-sm px-3 py-1 flex items-center gap-2 text-sm cursor-pointer [&_svg]:size-4", isActive && "bg-muted", className)}
+      className={cn("h-10 rounded-sm px-3 py-1 flex items-center gap-2 text-sm cursor-pointer [&_svg]:size-4 hover:bg-muted", isActive && "bg-muted", className)}
       {...props}/>
   );
 }
