@@ -110,6 +110,7 @@ reqBody = ctx.bodyValidator(TileListRequestType.class)
 3. 路径和查询参数用 `ctx.pathParam`、`ctx.queryParam`。原始文本沿用 `ctx.body()`。结构化请求体在类内声明 `private record XxxRequestBodyType(...) {}`，用 `ctx.bodyValidator(...).check(...).get()`。按字段契约解码 Base64，校验非空白可用 `isBlank()`，保留用户输入时避免顺手 `strip()`。
 4. **校验与业务各用一段 try。** 在 Handler 内捕获 `ValidationException`，调用 `sendBodyValidationError(ctx, e)` 后立即返回。业务段按异常语义分别处理，不把请求体校验移到全局异常处理器。
 5. 创建与编辑的校验完全相同时，参考 [TasksController](../../../../core/src/main/java/net/opanel/controller/api/TasksController.java) 的 `getTaskRequestBody`。更新和删除只共享名称规则时，参考 [TerminalController](../../../../core/src/main/java/net/opanel/controller/api/TerminalController.java)，分别写各自的 validator，只提取 `isValidShortcutName`。删除时无需校验命令内容。
+6. **禁止在后端分页。** 列表接口一次返回完整列表，分页由前端处理。Controller 和 Manager 不接收页码或每页条数，也不按页截取数据。
 
 | 返回情形 | 现有封装与用法 |
 | --- | --- |

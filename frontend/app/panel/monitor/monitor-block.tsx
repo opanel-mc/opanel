@@ -7,6 +7,7 @@ import {
   useEffect,
   memo
 } from "react";
+import { format } from "date-format-parse";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ArrowUpDown, MoveDown, MoveUp } from "lucide-react";
 import {
@@ -20,7 +21,7 @@ import { $ } from "@/lib/i18n";
 import { InfoContext, MonitorContext } from "@/contexts/api-context";
 import { googleSansCode } from "@/lib/fonts";
 import { sendGetRequest, toastError } from "@/lib/api";
-import { fillActivityData } from "./activity-data";
+import { fillActivityData, parseActivityDate } from "./activity-data";
 import {
   formatMonitorHistoryAxisTick,
   formatMonitorHistoryTooltip,
@@ -136,15 +137,6 @@ type ActivityChartData = {
   playerCount: number
 };
 
-function formatActivityDate(dateText: string | null, options: Intl.DateTimeFormatOptions): string {
-  if(!dateText) return "";
-  
-  const date = new Date(dateText);
-  if(isNaN(date.getTime())) return "";
-
-  return new Intl.DateTimeFormat(undefined, options).format(date);
-}
-
 export const ActivityMonitorBlock = memo(({ className }: {
   className?: string
 }) => {
@@ -167,12 +159,14 @@ export const ActivityMonitorBlock = memo(({ className }: {
     fetchActivity();
   }, []);
 
-  const activityChartData: ActivityChartData[] = fillActivityData(activities)
-    .map((activity) => ({
-      dateLabel: formatActivityDate(activity.date, { month: "short", day: "numeric" }),
-      fullDateLabel: formatActivityDate(activity.date, { year: "numeric", month: "short", day: "numeric" }),
+  const activityChartData: ActivityChartData[] = fillActivityData(activities).map((activity) => {
+    const date = parseActivityDate(activity.date);
+    return {
+      dateLabel: date ? format(date, "MM-DD") : "",
+      fullDateLabel: date ? format(date, "YYYY-MM-DD") : "",
       playerCount: activity.players.length
-    }));
+    };
+  });
 
   return (
     <MonitorBlock

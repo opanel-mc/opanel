@@ -25,3 +25,9 @@ A Minecraft server management panel
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+[[dependencies.opanel]]
+    modId="luckperms"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="SERVER"

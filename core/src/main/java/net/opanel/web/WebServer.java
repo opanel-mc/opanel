@@ -80,6 +80,7 @@ public class WebServer {
         IconController iconController = new IconController(plugin);
         InfoController infoController = new InfoController(plugin);
         LogsController logsController = new LogsController(plugin);
+        LuckPermsController luckPermsController = new LuckPermsController(plugin);
         MapController mapController = new MapController(plugin);
         MonitorController monitorController = new MonitorController(plugin);
         PlayersController playersController = new PlayersController(plugin);
@@ -171,6 +172,23 @@ public class WebServer {
                 delete("/", logsController.clearLogs);
                 delete("{fileName}", logsController.deleteLog);
                 post("{fileName}/upload-mclogs", logsController.uploadLogToMclogs);
+            });
+            path("luckperms", Set.of(PANEL_SESSION), () -> {
+                beforeMatched("/*", luckPermsController.before);
+                get("users", luckPermsController.getUsers);
+                get("users/{uuid}", luckPermsController.getUser);
+                get("groups", luckPermsController.getGroups);
+                get("groups/{name}", luckPermsController.getGroup);
+                post("groups", luckPermsController.createGroup);
+                delete("groups/{name}", luckPermsController.deleteGroup);
+                get("groups/{name}/members", luckPermsController.getGroupMembers);
+                post("permissions", luckPermsController.addPermission);
+                patch("permissions", luckPermsController.editPermission);
+                delete("permissions", luckPermsController.removePermission);
+                post("inheritance", luckPermsController.addParent);
+                delete("inheritance", luckPermsController.removeParent);
+                patch("meta", luckPermsController.editMeta);
+                post("check", luckPermsController.checkPermission);
             });
             path("map", Set.of(PANEL_OR_MCP), () -> {
                 get("/", mapController.getMapEnabled);

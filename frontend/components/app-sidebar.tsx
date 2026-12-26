@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useContext } from "react";
 import { compare } from "semver";
-import { type LucideIcon, Activity, Blocks, Box, ClockFading, Earth, Gauge, HeartHandshake, MapIcon, MessagesSquare, PaintBucket, PencilRuler, ScrollText, Settings, SquareTerminal, Unplug, Users } from "lucide-react";
+import { type LucideIcon, Activity, Blocks, Box, ClockFading, Earth, Gauge, HeartHandshake, MapIcon, MessagesSquare, PaintBucket, PencilRuler, ScrollText, Settings, ShieldCheck, SquareTerminal, Unplug, Users } from "lucide-react";
 import { SiModelcontextprotocol } from "@icons-pack/react-simple-icons";
 import {
   Sidebar,
@@ -78,6 +78,12 @@ const managementGroupItems: SidebarItemDef[] = [
     name: $("sidebar.management.players"),
     url: "/panel/players",
     icon: Users
+  },
+  {
+    name: $("sidebar.management.permissions"),
+    url: "/panel/permissions",
+    icon: ShieldCheck,
+    condition: ({ luckPerms }) => luckPerms
   },
   {
     name: $("sidebar.management.gamerules"),

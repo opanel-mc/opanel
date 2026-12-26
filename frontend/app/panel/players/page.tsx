@@ -1,12 +1,13 @@
 "use client";
 
-import type { Player, PlayersResponse, UnnamedPlayer } from "@/lib/types";
-import { useEffect, useMemo, useState } from "react";
+import type { LuckPermsUsersResponse, Player, PlayersResponse, UnnamedPlayer } from "@/lib/types";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { Ban, Contact, Download, Ellipsis, RotateCw, Search, UserPen, Users } from "lucide-react";
 import download from "downloadjs";
 import { base64ToString } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable } from "@/components/data-table";
+import { VersionContext } from "@/contexts/api-context";
 import { sendGetRequest, toastError } from "@/lib/api";
 import { bannedColumns, playerColumns } from "./columns";
 import { SubPage } from "../sub-page";
@@ -35,16 +36,24 @@ type ExportPlayer = Omit<Player, "isOnline" | "ping" | "ip" | "joinTime">;
 export default function Players() {
   type TabValueType = SettingsStorageType["state.players.tab"];
 
+  const versionCtx = useContext(VersionContext);
   const [players, setPlayers] = useState<Player[]>([]);
   const [unnamedPlayers, setUnnamedPlayers] = useState<UnnamedPlayer[]>([]);
+  const [permissionGroups, setPermissionGroups] = useState<Record<string, string[]>>({});
   const [maxPlayerCount, setMaxPlayerCount] = useState<number>(0);
   const [isWhitelistEnabled, setWhitelistEnabledState] = useState(false);
   const [currentTab, setCurrentTab] = useState<TabValueType>(getSettings("state.players.tab"));
   const [searchString, setSearchString] = useState<string>("");
+  const playerCount = players.length + unnamedPlayers.length;
   const sortedPlayers = useMemo(() => players.sort((a, b) => a.name.localeCompare(b.name)), [players]);
   const nonBannedPlayers = useMemo(() => sortedPlayers.filter(({ isBanned }) => !isBanned), [sortedPlayers]);
   const bannedPlayers = useMemo(() => sortedPlayers.filter(({ isBanned }) => isBanned), [sortedPlayers]);
   const client = useWebSocket(PlayersClient);
+
+  const withPermissionGroups = (player: Player) => ({
+    ...player,
+    permissionGroups: versionCtx?.luckPerms ? permissionGroups[player.uuid] ?? [] : undefined
+  });
 
   const fetchPlayerList = async () => {
     try {
@@ -55,6 +64,20 @@ export default function Players() {
       toastError(e, $("players.error"), [
         [400, $("common.error.400")],
         [401, $("common.error.401")]
+      ]);
+    }
+  };
+
+  const fetchPermissionGroups = async () => {
+    try {
+      const res = await sendGetRequest<LuckPermsUsersResponse>("/api/luckperms/users");
+      setPermissionGroups(Object.fromEntries(res.users.map(({ uuid, groups }) => [uuid, groups])));
+    } catch (e: any) {
+      toastError(e, $("permissions.fetch.error"), [
+        [400, $("common.error.400")],
+        [401, $("common.error.401")],
+        [503, $("permissions.error.503")],
+        [500, $("common.error.500")]
       ]);
     }
   };
@@ -93,11 +116,21 @@ export default function Players() {
   useEffect(() => {
     fetchPlayerList();
 
-    emitter.on("refresh-data", () => fetchPlayerList());
+    emitter.on("refresh-data", fetchPlayerList);
     return () => {
-      emitter.removeAllListeners("refresh-data");
+      emitter.off("refresh-data", fetchPlayerList);
     };
   }, []);
+
+  useEffect(() => {
+    if(!versionCtx?.luckPerms || !playerCount) return;
+
+    fetchPermissionGroups();
+    emitter.on("refresh-data", fetchPermissionGroups);
+    return () => {
+      emitter.off("refresh-data", fetchPermissionGroups);
+    };
+  }, [versionCtx?.luckPerms, playerCount]);
 
   useEffect(() => {
     if(!client) return;
@@ -154,11 +187,12 @@ export default function Players() {
       )));
     });
 
-    emitter.on("refresh-data", () => client.send("fetch", null));
+    const refresh = () => client.send("fetch", null);
+    emitter.on("refresh-data", refresh);
 
     return () => {
       clearInterval(pingTimer);
-      emitter.removeAllListeners("refresh-data");
+      emitter.off("refresh-data", refresh);
     };
   }, [client]);
 
@@ -172,7 +206,6 @@ export default function Players() {
       description={$("players.description")}
       category={$("sidebar.management")}
       icon={<Users />}
-      pageClassName="min-xl:px-64!"
       className="flex flex-col gap-3">
       <span className="text-sm text-muted-foreground">{$("players.hint")}</span>
       <Tabs
@@ -317,13 +350,16 @@ export default function Players() {
         <TabsContent value="player-list">
           <DataTable
             columns={playerColumns}
-            columnVisibility={{ isWhitelisted: isWhitelistEnabled }}
-            data={[
-              ...nonBannedPlayers.filter(({ name, isOnline }) => name.toLowerCase().includes(searchString.toLowerCase()) && isOnline),
-              ...nonBannedPlayers.filter(({ name, isOnline, isOp }) => name.toLowerCase().includes(searchString.toLowerCase()) && !isOnline && isOp),
-              ...nonBannedPlayers.filter(({ name, isOnline, isOp }) => name.toLowerCase().includes(searchString.toLowerCase()) && !isOnline && !isOp),
-              ...unnamedPlayers,
-            ]}
+            columnVisibility={{ isWhitelisted: isWhitelistEnabled, permissionGroups: !!versionCtx?.luckPerms }}
+            data={
+              [
+                ...nonBannedPlayers.filter(({ name, isOnline }) => name.toLowerCase().includes(searchString.toLowerCase()) && isOnline),
+                ...nonBannedPlayers.filter(({ name, isOnline, isOp }) => name.toLowerCase().includes(searchString.toLowerCase()) && !isOnline && isOp),
+                ...nonBannedPlayers.filter(({ name, isOnline, isOp }) => name.toLowerCase().includes(searchString.toLowerCase()) && !isOnline && !isOp),
+                ...unnamedPlayers,
+              ].map(withPermissionGroups)
+            }
+            getRowId={(player) => player.uuid}
             pagination
             paginationQueryKey="page"
             fallbackMessage={$("players.empty")}/>
@@ -331,7 +367,7 @@ export default function Players() {
         <TabsContent value="banned-list">
           <DataTable
             columns={bannedColumns}
-            data={bannedPlayers.filter(({ name }) => name.toLowerCase().includes(searchString.toLowerCase()))}
+            data={bannedPlayers.filter(({ name }) => name.toLowerCase().includes(searchString.toLowerCase())).map(withPermissionGroups)}
             getRowId={(player) => player.uuid}
             pagination
             paginationQueryKey="banned-page"
