@@ -8,12 +8,16 @@ import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("./prepare-cos-matrix.mjs", import.meta.url));
 
-function prepareMatrix(t, {
-  version = "2.3.0",
-  tag = "v2.3.0",
-  packageName = "opanel-pumpkin",
-  assets = ["opanel-paper-26.1-build-2.3.0.jar", "opanel-fabric-26.1-build-2.3.0.jar"],
-} = {}) {
+const jars = ["opanel-paper-26.1-build-2.3.0.jar", "opanel-fabric-26.1-build-2.3.0.jar"];
+const libraries = [
+  "opanel-pumpkin-x86_64-unknown-linux-gnu-build-2.3.0.so",
+  "opanel-pumpkin-aarch64-unknown-linux-gnu-build-2.3.0.so",
+  "opanel-pumpkin-x86_64-pc-windows-msvc-build-2.3.0.dll",
+  "opanel-pumpkin-x86_64-apple-darwin-build-2.3.0.dylib",
+  "opanel-pumpkin-aarch64-apple-darwin-build-2.3.0.dylib",
+];
+
+function prepareMatrix(t, assets, tag = "v2.3.0") {
   const tempRoot = path.resolve(tmpdir());
   const directory = fs.mkdtempSync(path.join(tempRoot, "opanel-cos-matrix-"));
   t.after(() => {
@@ -21,23 +25,14 @@ function prepareMatrix(t, {
     assert(path.basename(directory).startsWith("opanel-cos-matrix-"));
     fs.rmSync(directory, { recursive: true, force: true });
   });
-  const assetsDir = path.join(directory, "assets");
-  const metadataFile = path.join(directory, "cargo-metadata.json");
   const outputFile = path.join(directory, "output");
-  fs.mkdirSync(assetsDir);
-  for(const asset of assets) fs.writeFileSync(path.join(assetsDir, asset), "fixture");
-  fs.writeFileSync(metadataFile, JSON.stringify({ packages: [
-    { name: "opanel-pumpkin-assets", version: "0.1.0" },
-    { name: packageName, version },
-  ] }));
   const result = spawnSync(process.execPath, [script], {
     encoding: "utf8",
     env: {
       ...process.env,
-      RELEASE_ASSETS_DIR: assetsDir,
+      RELEASE_ASSETS: JSON.stringify(assets),
       RELEASE_REPOSITORY: "opanel-mc/opanel",
       RELEASE_TAG: tag,
-      RELEASE_CARGO_METADATA: metadataFile,
       GITHUB_OUTPUT: outputFile,
     },
   });
@@ -50,68 +45,52 @@ function prepareMatrix(t, {
   return { ...result, outputs };
 }
 
-test("combines release JARs with five correctly named Pumpkin build artifacts", (t) => {
-  const result = prepareMatrix(t);
+test("builds release download URLs for JARs and Pumpkin libraries and ignores unrelated files", (t) => {
+  const assets = [...jars, ...libraries];
+  const result = prepareMatrix(t, [...assets, "checksums.txt", "sources.zip"]);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.outputs.opanel_version, "2.3.0");
-  const builds = JSON.parse(result.outputs.pumpkin_matrix).include;
-  const uploads = JSON.parse(result.outputs.matrix).include;
-  const expected = [
-    ["ubuntu-24.04", "x86_64-unknown-linux-gnu", "libopanel_pumpkin.so", "so"],
-    ["ubuntu-24.04-arm", "aarch64-unknown-linux-gnu", "libopanel_pumpkin.so", "so"],
-    ["windows-latest", "x86_64-pc-windows-msvc", "opanel_pumpkin.dll", "dll"],
-    ["macos-15-intel", "x86_64-apple-darwin", "libopanel_pumpkin.dylib", "dylib"],
-    ["macos-latest", "aarch64-apple-darwin", "libopanel_pumpkin.dylib", "dylib"],
-  ];
-  assert.equal(builds.length, expected.length);
-  assert.equal(uploads.length, 7);
-  assert.equal(new Set(uploads.map(({ asset }) => asset)).size, 7);
-  for(const [runner, target, library, extension] of expected) {
-    const build = builds.find((entry) => entry.target === target);
-    assert.equal(build.runner, runner);
-    assert.equal(build.library, library);
-    assert.equal(build.asset, `opanel-pumpkin-${target}-build-2.3.0.${extension}`);
-    assert.deepEqual(uploads.find(({ asset }) => asset === build.asset), {
-      asset: build.asset, source: "artifact", artifact: build.artifact,
-    });
-  }
-  const jars = uploads.filter(({ source }) => source === "release");
-  assert.equal(jars.length, 2);
-  for(const jar of jars) {
-    assert.equal(jar.downloadUrl, `https://github.com/opanel-mc/opanel/releases/download/v2.3.0/${jar.asset}`);
-  }
+  assert.deepEqual(JSON.parse(result.outputs.matrix).include, assets.sort().map((asset) => ({
+    asset,
+    downloadUrl: `https://github.com/opanel-mc/opanel/releases/download/v2.3.0/${asset}`,
+  })));
+});
+
+test("does not add missing Pumpkin files to older JAR-only releases", (t) => {
+  const result = prepareMatrix(t, jars);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.outputs.matrix).include.map(({ asset }) => asset), [...jars].sort());
 });
 
 test("preserves prerelease and build metadata versions with or without a v tag prefix", (t) => {
   const version = "2.3.0-rc.1+build.7";
   for(const tag of [version, `v${version}`]) {
-    const result = prepareMatrix(t, { version, tag, assets: [`opanel-paper-26.1-build-${version}.jar`] });
+    const assets = [`opanel-paper-26.1-build-${version}.jar`, `opanel-pumpkin-x86_64-pc-windows-msvc-build-${version}.dll`];
+    const result = prepareMatrix(t, assets, tag);
     assert.equal(result.status, 0, result.stderr);
     const uploads = JSON.parse(result.outputs.matrix).include;
-    assert(uploads.some(({ asset }) => asset === `opanel-pumpkin-x86_64-pc-windows-msvc-build-${version}.dll`));
-    assert.equal(uploads[0].downloadUrl, `https://github.com/opanel-mc/opanel/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(uploads[0].asset)}`);
+    assert.deepEqual(uploads, assets.map((asset) => ({
+      asset,
+      downloadUrl: `https://github.com/opanel-mc/opanel/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(asset)}`,
+    })));
   }
 });
 
-test("rejects missing, unsafe, or release-mismatched Pumpkin versions", (t) => {
-  for(const options of [
-    { packageName: "another-package" },
-    { version: "" },
-    { version: "../../bad-version" },
-    { version: "2.2.4" },
+test("requires JAR assets and rejects invalid release filenames or mismatched Pumpkin versions", (t) => {
+  for(const assets of [
+    [], libraries, ["other.jar"], ["opanel bad.jar"],
+    [...jars, "../opanel-pumpkin-x86_64-unknown-linux-gnu-build-2.3.0.so"],
+    [...jars, "opanel-pumpkin-x86_64-unknown-linux-gnu-build-2.2.4.so"],
   ]) {
-    const result = prepareMatrix(t, options);
-    assert.notEqual(result.status, 0);
-    assert.deepEqual(result.outputs, {});
-    assert.match(result.stderr, /valid opanel-pumpkin version|does not match release tag/);
-  }
-});
-
-test("requires JAR assets and rejects invalid release filenames", (t) => {
-  for(const assets of [[], ["other.jar"], ["opanel bad.jar"]]) {
-    const result = prepareMatrix(t, { assets });
+    const result = prepareMatrix(t, assets);
     assert.notEqual(result.status, 0);
     assert.deepEqual(result.outputs, {});
     assert.match(result.stderr, /does not contain any jar assets|Invalid release asset names/);
   }
+});
+
+test("rejects invalid release tags", (t) => {
+  const result = prepareMatrix(t, jars, "../../bad-version");
+  assert.notEqual(result.status, 0);
+  assert.deepEqual(result.outputs, {});
+  assert.match(result.stderr, /Invalid release tag/);
 });
