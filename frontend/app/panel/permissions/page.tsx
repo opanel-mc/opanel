@@ -102,7 +102,9 @@ export default function PermissionGroups() {
   };
 
   const handleDeleteGroup = async (name: string) => {
-    if(await deleteGroup(name)) setSelection(undefined);
+    if(await deleteGroup(name)) {
+      setSelection((current) => current === name ? undefined : current);
+    }
   };
 
   useEffect(() => {
