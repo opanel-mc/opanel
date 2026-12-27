@@ -412,7 +412,7 @@
   "permissions.write.error": "無法儲存權限變更",
   "permissions.action.refresh": "重新整理",
   "permissions.groups.search.placeholder": "搜尋權限群組...",
-  "permissions.groups.empty": "目前沒有權限群組",
+  "permissions.groups.empty": "找不到權限群組",
   "permissions.groups.name": "權限群組名稱",
   "permissions.groups.create": "新增權限群組",
   "permissions.groups.created": "已建立權限群組 {0}",

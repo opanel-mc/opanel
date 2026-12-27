@@ -191,7 +191,7 @@ export default function PermissionGroups() {
               className="min-w-0 max-lg:min-h-0 max-lg:flex-col justify-start min-lg:[&>div]:min-h-0 min-lg:[&>div]:flex-1">
               {
                 !currentGroup
-                ? <p className="p-4 text-sm text-muted-foreground">{$("permissions.groups.empty")}</p>
+                ? <p className="m-auto p-4 text-center text-sm text-muted-foreground">{$("permissions.groups.empty")}</p>
                 : details === undefined
                 ? <Spinner className="m-auto"/>
                 : !details

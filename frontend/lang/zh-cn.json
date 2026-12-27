@@ -412,7 +412,7 @@
   "permissions.write.error": "无法保存权限更改",
   "permissions.action.refresh": "刷新",
   "permissions.groups.search.placeholder": "搜索权限组...",
-  "permissions.groups.empty": "暂无权限组",
+  "permissions.groups.empty": "未找到权限组",
   "permissions.groups.name": "权限组名称",
   "permissions.groups.create": "新建权限组",
   "permissions.groups.created": "已创建权限组 {0}",

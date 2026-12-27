@@ -412,7 +412,7 @@
   "permissions.write.error": "権限の変更を保存できませんでした",
   "permissions.action.refresh": "刷新",
   "permissions.groups.search.placeholder": "権限グループを検索...",
-  "permissions.groups.empty": "権限グループがありません",
+  "permissions.groups.empty": "権限グループが見つかりません",
   "permissions.groups.name": "グループ名",
   "permissions.groups.create": "グループを作成",
   "permissions.groups.created": "グループ {0} を作成しました",
