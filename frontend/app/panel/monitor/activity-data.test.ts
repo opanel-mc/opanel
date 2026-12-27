@@ -1,5 +1,11 @@
 import type { ActivityData } from "@/lib/types";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { fillActivityData } from "./activity-data";
 
 function activity(date: string, playerName?: string): ActivityData {

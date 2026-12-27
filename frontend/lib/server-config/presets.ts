@@ -1,5 +1,40 @@
 import type { PropertyPreset } from ".";
-import { AppWindow, ArrowLeftRight, Bug, CirclePause, Contact, Earth, EthernetPort, FileArchive, FileKey, FilePen, HeartHandshake, KeyRound, Link, Link2, ListX, Lock, Megaphone, Package, PackageCheck, PackageOpen, PackageSearch, Plane, Radius, Server, Settings, ShieldCheck, Sprout, Square, SquareAsterisk, Swords, TentTree, Timer, Users, Waypoints } from "lucide-react";
+import {
+  AppWindow, 
+  ArrowLeftRight, 
+  Bug, 
+  CirclePause, 
+  Contact, 
+  Earth, 
+  EthernetPort, 
+  FileArchive, 
+  FileKey, 
+  FilePen, 
+  HeartHandshake, 
+  KeyRound, 
+  Link, 
+  Link2, 
+  ListX, 
+  Lock, 
+  Megaphone, 
+  Package, 
+  PackageCheck, 
+  PackageOpen, 
+  PackageSearch, 
+  Plane, 
+  Radius, 
+  Server, 
+  Settings, 
+  ShieldCheck, 
+  Sprout, 
+  Square, 
+  SquareAsterisk, 
+  Swords, 
+  TentTree, 
+  Timer, 
+  Users, 
+  Waypoints 
+} from "lucide-react";
 
 /** @see https://zh.minecraft.wiki/w/服务端配置文件格式 */
 const serverPropertiesPresets: PropertyPreset[] = [

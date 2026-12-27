@@ -1,8 +1,22 @@
 import type { ReactNode } from "react";
 import type { ItemStack, PlayerInventory } from "@/lib/types";
 import type { InventoryInteractionRequest } from "./inventory-interaction";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act, 
+  cleanup, 
+  fireEvent, 
+  render, 
+  screen, 
+  waitFor 
+} from "@testing-library/react";
+import {
+  afterEach, 
+  beforeEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { toast } from "sonner";
 import { InventoryType } from "@/lib/types";
 import { VersionContext } from "@/contexts/api-context";

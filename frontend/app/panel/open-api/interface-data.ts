@@ -1,5 +1,12 @@
 import type { TranslationKey } from "@/lang";
-import { type LucideIcon, Blocks, Gauge, Info, ScrollText, Users } from "lucide-react";
+import {
+  type LucideIcon, 
+  Blocks, 
+  Gauge, 
+  Info, 
+  ScrollText, 
+  Users 
+} from "lucide-react";
 import { $ } from "@/lib/i18n";
 
 export type OpenAPIInterfaceName = "info" | "monitor" | "plugins" | "players" | "logs";
@@ -182,7 +189,13 @@ export function generateOpenAPIPrompt(
   const sections = OPEN_API_INTERFACES
     .filter(({ name }) => enabledInterfaces[name] === true)
     .map(({ name, endpoints }) => {
-      const endpointSections = endpoints.map(({ method, route, description, request, response }) => {
+      const endpointSections = endpoints.map(({
+        method, 
+        route, 
+        description, 
+        request, 
+        response 
+      }) => {
         const parts = [
           `### \`${method} ${route}\``,
           $(description),

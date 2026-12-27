@@ -17,7 +17,13 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
 import { $ } from "@/lib/i18n";
 import {
   addParent,
@@ -48,7 +54,8 @@ const formSchema = z.object({
     value: z.string().trim().nonempty($("permissions.form.required"))
   }))
 }).refine(({ type, content }) => type === "weight" || !!content.trim(), {
-  path: ["content"], message: $("permissions.form.required")
+  path: ["content"], 
+  message: $("permissions.form.required")
 }).refine(({ type, number }) => (
   type === "permission" || type === "inheritance"
   || (/^-?\d+$/.test(number) && Number(number) >= -2147483648 && Number(number) <= 2147483647)

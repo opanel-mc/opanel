@@ -8,5 +8,12 @@ export function mapProjection({ camera, zoom, viewportPx }: Pick<Viewport, "came
   const tilePx = zoom * TILE_BLOCKS;
   const originX = Math.round(width / 2 - camera.x * tilePx);
   const originY = Math.round(height / 2 - camera.z * tilePx);
-  return { width, height, zoom, tilePx, originX, originY };
+  return {
+    width, 
+    height, 
+    zoom, 
+    tilePx, 
+    originX, 
+    originY 
+  };
 }

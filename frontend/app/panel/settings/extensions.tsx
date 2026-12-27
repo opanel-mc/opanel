@@ -2,8 +2,26 @@
 
 import type { Extension, ExtensionsResponse } from "@/lib/types";
 import Link from "next/link";
-import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Ban, Check, Download, PackagePlus, Puzzle, RotateCw, Search, SquareArrowOutUpRight, Trash2, Upload, X } from "lucide-react";
+import {
+  type DragEvent, 
+  useCallback, 
+  useEffect, 
+  useRef, 
+  useState 
+} from "react";
+import {
+  Ban, 
+  Check, 
+  Download, 
+  PackagePlus, 
+  Puzzle, 
+  RotateCw, 
+  Search, 
+  SquareArrowOutUpRight, 
+  Trash2, 
+  Upload, 
+  X 
+} from "lucide-react";
 import { toast } from "sonner";
 import { sendGetRequest, toastError, uploadFile } from "@/lib/api";
 import { $ } from "@/lib/i18n";

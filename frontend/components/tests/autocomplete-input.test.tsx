@@ -1,7 +1,13 @@
 import { createRef } from "react";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { AutocompleteInput } from "../autocomplete-input";
 
 describe("test autocomplete input", () => {

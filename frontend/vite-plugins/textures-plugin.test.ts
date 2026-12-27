@@ -6,7 +6,13 @@ import { fileURLToPath } from "node:url";
 import { versions } from "minecraft-textures";
 import { coerce, compare } from "semver";
 import { build, normalizePath } from "vite";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { frontendDir } from "../scripts/build-config.js";
 import { texturesPlugin } from "./textures-plugin.js";
 import { resolveTexturePath, resolveTextureVersions } from "../scripts/texture-config.js";
@@ -34,7 +40,8 @@ describe("texture configuration", () => {
   });
 
   it.each(["1.20.2", "1.21.id", "all,26.3", "26.3,", ",26.3", "26.3,,26.1", ">=1.21", "../26.3", "unknown"])(
-    "rejects invalid configuration %s in both modes", (value) => {
+    "rejects invalid configuration %s in both modes", 
+    (value) => {
       for(const production of [true, false]) {
         expect(() => resolveTextureVersions({ TEXTURE_VERSIONS: value }, production)).toThrow(/Invalid TEXTURE_VERSIONS/);
       }

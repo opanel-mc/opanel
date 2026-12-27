@@ -1,7 +1,19 @@
 import type { ScheduledTask } from "@/lib/types";
 import userEvent from "@testing-library/user-event";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup, 
+  fireEvent, 
+  render, 
+  screen, 
+  waitFor 
+} from "@testing-library/react";
+import {
+  afterEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { TaskForm } from "./task-form";
 
 afterEach(() => cleanup());
@@ -59,7 +71,9 @@ describe("task form save shortcut", () => {
     expect(fireEvent.keyDown(editor, shortcut)).toBe(false);
 
     await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({
-      name: "My task", cron: "0 0 * * *", commands: ["say updated"]
+      name: "My task", 
+      cron: "0 0 * * *", 
+      commands: ["say updated"]
     }));
   });
 });

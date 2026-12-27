@@ -5,7 +5,15 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, Cog, FilePen, Puzzle, Server, SettingsIcon, SquareTerminal } from "lucide-react";
+import {
+  ChevronDown, 
+  Cog, 
+  FilePen, 
+  Puzzle, 
+  Server, 
+  SettingsIcon, 
+  SquareTerminal 
+} from "lucide-react";
 import { changeSettings, getSettings, resetSettings, type SettingsStorageType } from "@/lib/settings";
 import { SubPage } from "../sub-page";
 import {
@@ -16,7 +24,13 @@ import {
   SelectValue
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { controlWidth, SettingsFontSizeSlider, SettingsNumberInput, SettingsSlider, SettingsSwitch } from "./settings-control";
+import {
+  controlWidth, 
+  SettingsFontSizeSlider, 
+  SettingsNumberInput, 
+  SettingsSlider, 
+  SettingsSwitch 
+} from "./settings-control";
 import { Button } from "@/components/ui/button";
 import { LoginBannerDialog } from "./login-banner-dialog";
 import { LaunchCommandDialog } from "./launch-command-dialog";
@@ -254,7 +268,7 @@ export default function Settings() {
               id="players.avatar-provider"
               name={$("settings.players.avatar-provider")}
               description={$("settings.players.avatar-provider.description")}
-              control={
+              control={(
                 <Select
                   defaultValue={getSettings("players.avatar-provider")}
                   onValueChange={(value) => {
@@ -269,12 +283,12 @@ export default function Settings() {
                     <SelectItem value={AvatarProvider.MCHEADS} title={AvatarProvider.MCHEADS}>MC Heads</SelectItem>
                   </SelectContent>
                 </Select>
-              }/>
+              )}/>
             <SettingsItem
               id="players.skin-provider"
               name={$("settings.players.skin-provider")}
               description={$("settings.players.skin-provider.description")}
-              control={
+              control={(
                 <Select
                   defaultValue={getSettings("players.skin-provider")}
                   onValueChange={(value) => {
@@ -289,7 +303,7 @@ export default function Settings() {
                     <SelectItem value={SkinProvider.MCHEADS} title={SkinProvider.MCHEADS}>MC Heads</SelectItem>
                   </SelectContent>
                 </Select>
-              }/>
+              )}/>
             {/* <SettingsItem
               id="players.cape-provider"
               name={$("settings.players.cape-provider")}
@@ -322,14 +336,14 @@ export default function Settings() {
             <Section>
               <SettingsItem
                 id="system.language"
-                name={
+                name={(
                   <span className="flex items-center gap-1">
                     {LANGUAGE_FLAGS.map((src) => (
                       <img key={src} src={src} alt="" className="aspect-3/2 h-3 shrink-0 sm:h-3.5 rounded-xs"/>
                     ))}
                   </span>
-                }
-                control={
+                )}
+                control={(
                   <Select
                     defaultValue={getSettings("system.language")}
                     onValueChange={(value) => {
@@ -345,58 +359,58 @@ export default function Settings() {
                       ))}
                     </SelectContent>
                   </Select>
-                }/>
+                )}/>
               <SettingsItem
                 id="system.login-banner"
                 name={$("settings.login-banner.title")}
                 description={$("settings.login-banner.description")}
-                control={
+                control={(
                   <LoginBannerDialog asChild>
                     <Button className="cursor-pointer" size="sm">{$("settings.system.login-banner.modify")}</Button>
                   </LoginBannerDialog>
-                }/>
+                )}/>
               <SettingsItem
                 id="system.mcp"
                 name={$("settings.system.mcp")}
                 description={$("settings.system.mcp.description")}
-                control={
+                control={(
                   <Button
                     className="cursor-pointer"
                     size="sm"
                     asChild>
                     <Link href="/panel/mcp">{$("settings.system.mcp.configure")}</Link>
                   </Button>
-                }/>
+                )}/>
               {!isPumpkin(serverType) && (
                 <SettingsItem
                   id="system.oidc"
                   name="OIDC"
                   description={$("oidc.description")}
-                  control={
+                  control={(
                     <Button
                       className="cursor-pointer"
                       size="sm"
                       asChild>
                       <Link href="/panel/oidc">{$("settings.system.oidc.configure")}</Link>
                     </Button>
-                  }/>
+                  )}/>
               )}
               <SettingsItem
                 id="system.access-key"
                 name={$("settings.system.access-key")}
-                control={
+                control={(
                   <SecurityDialog asChild>
                     <Button className="cursor-pointer" size="sm">{$("settings.system.access-key.modify")}</Button>
                   </SecurityDialog>
-                }/>
+                )}/>
               <SettingsItem
                 id="system.check-update"
                 name={$("settings.system.check-update")}
-                control={
+                control={(
                   <UpdateDialog asChild>
                     <Button className="cursor-pointer" size="sm">{$("settings.system.check-update.check")}</Button>
                   </UpdateDialog>
-                }/>
+                )}/>
             </Section>
           </SectionGroup>
         </TabsContent>
@@ -406,24 +420,24 @@ export default function Settings() {
               id="server.launch-command"
               name={$("settings.server.launch-command")}
               description={$("settings.server.launch-command.description")}
-              control={
+              control={(
                 <LaunchCommandDialog
                   asChild
                   open={openLaunchCommand}
                   onOpenChange={setOpenLaunchCommand}>
                   <Button className="cursor-pointer" size="sm">{$("settings.server.launch-command.modify")}</Button>
                 </LaunchCommandDialog>
-              }/>
+              )}/>
             <SettingsItem
               id="server.map-feature"
               name={$("settings.server.map-feature")}
               description={$("settings.server.map-feature.description")}
-              control={
+              control={(
                 <Switch
                   checked={mapFeatureEnabled}
                   disabled={isPumpkin(serverType)}
                   onCheckedChange={handleToggleMap}/>
-              }/>
+              )}/>
           </Section>
         </TabsContent>
         <TabsContent value="terminal">
@@ -450,7 +464,7 @@ export default function Settings() {
               id="terminal.log-levels"
               name={$("settings.terminal.log-levels")}
               description={$("settings.terminal.log-levels.description")}
-              control={
+              control={(
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -472,7 +486,7 @@ export default function Settings() {
                     </DropdownMenuCheckboxItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              }/>
+              )}/>
             <SettingsItem
               id="terminal.log-time"
               name={$("settings.terminal.log-time")}

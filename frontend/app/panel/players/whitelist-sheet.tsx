@@ -72,17 +72,19 @@ export function WhitelistSheet({
           </SheetDescription>
         </SheetHeader>
         <div className="h-full flex flex-col">
-          {value && <MonacoEditor
-            defaultLanguage="json"
-            value={value}
-            theme={theme === "dark" ? "opanel-theme-dark" : "opanel-theme"}
-            options={{
-              minimap: { enabled: false },
-              automaticLayout: true,
-              tabSize: 2,
-              ...monacoSettingsOptions
-            }}
-            onChange={(newValue) => setValue(newValue ?? "")}/>}
+          {value && (
+            <MonacoEditor
+              defaultLanguage="json"
+              value={value}
+              theme={theme === "dark" ? "opanel-theme-dark" : "opanel-theme"}
+              options={{
+                minimap: { enabled: false },
+                automaticLayout: true,
+                tabSize: 2,
+                ...monacoSettingsOptions
+              }}
+              onChange={(newValue) => setValue(newValue ?? "")}/>
+          )}
         </div>
         <SheetFooter>
           <Button

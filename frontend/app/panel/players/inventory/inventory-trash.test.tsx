@@ -1,6 +1,12 @@
 import userEvent from "@testing-library/user-event";
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { InventoryTrash } from "./inventory-trash";
 
 function renderInventoryTrash(held = true) {

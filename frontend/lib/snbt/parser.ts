@@ -1,5 +1,11 @@
 import type { NbtValue } from "./types";
-import { NbtByteArray, NbtIntArray, NbtList, NbtLongArray, NbtObject } from "./collections";
+import {
+  NbtByteArray, 
+  NbtIntArray, 
+  NbtList, 
+  NbtLongArray, 
+  NbtObject 
+} from "./collections";
 import { NbtBool, NbtNull, NbtNumber, NbtString } from "./tags";
 
 class NbtParser {

@@ -3,7 +3,13 @@ import type {
   TerminalClient,
   ConsoleLogLevel,
 } from "@/lib/ws/terminal";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import {
+  memo, 
+  useCallback, 
+  useEffect, 
+  useRef, 
+  useState 
+} from "react";
 import { format } from "date-format-parse";
 import { v7 as uuidv7 } from "uuid";
 import AnsiConverter from "@/lib/ansi-to-html";

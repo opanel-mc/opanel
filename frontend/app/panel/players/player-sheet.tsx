@@ -1,9 +1,23 @@
 import Link from "next/link";
-import { useId, useEffect, useRef, useState, type PropsWithChildren } from "react";
+import {
+  useId, 
+  useEffect, 
+  useRef, 
+  useState, 
+  type PropsWithChildren 
+} from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Backpack, Ban, BrushCleaning, Copy, Pencil, ShieldOff, Trash } from "lucide-react";
+import {
+  Backpack, 
+  Ban, 
+  BrushCleaning, 
+  Copy, 
+  Pencil, 
+  ShieldOff, 
+  Trash 
+} from "lucide-react";
 import {
   Sheet,
   SheetClose,
@@ -16,11 +30,23 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Field, FieldContent, FieldLabel, FieldError, FieldTitle } from "@/components/ui/field";
+import {
+  Field, 
+  FieldContent, 
+  FieldLabel, 
+  FieldError, 
+  FieldTitle 
+} from "@/components/ui/field";
 import { GameMode, type Player } from "@/lib/types";
 import { SkinViewer } from "@/components/skin-viewer";
 import { OnlineBadge } from "@/components/online-badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Prompt } from "@/components/prompt";

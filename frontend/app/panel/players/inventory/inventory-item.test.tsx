@@ -1,7 +1,14 @@
 import type { ReactNode } from "react";
 import type { Item } from "minecraft-textures";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach, 
+  beforeEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { toast } from "sonner";
 import { InventoryType, type ItemStack } from "@/lib/types";
 import { VersionContext } from "@/contexts/api-context";

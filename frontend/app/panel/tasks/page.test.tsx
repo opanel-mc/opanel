@@ -1,7 +1,21 @@
 import type { ScheduledTask } from "@/lib/types";
 import userEvent from "@testing-library/user-event";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act, 
+  cleanup, 
+  fireEvent, 
+  render, 
+  screen, 
+  waitFor 
+} from "@testing-library/react";
+import {
+  afterEach, 
+  beforeEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { stringToBase64 } from "@/lib/utils";
 import Tasks from "./page";
 
@@ -116,7 +130,9 @@ describe("scheduled task operations", () => {
     change(screen.getByLabelText("[tasks.form.cron.simple.hours]"), "9");
     await user.click(saveButton());
     expect(api.sendPostRequest).toHaveBeenLastCalledWith("/api/tasks/a", {
-      name: "早晨", cron: "0 9 * * *", commands: ["say updated"]
+      name: "早晨", 
+      cron: "0 9 * * *", 
+      commands: ["say updated"]
     });
     expect(screen.getByText("0 9 * * *")).toBeInTheDocument();
     expect(api.sendGetRequest).toHaveBeenCalledTimes(1);
@@ -130,7 +146,9 @@ describe("scheduled task operations", () => {
     change(editor, "say hello");
     await user.click(screen.getByRole("button", { name: "[dialog.create]" }));
     expect(api.sendPostRequest).toHaveBeenCalledWith("/api/tasks", {
-      name: stringToBase64("公告"), cron: "0 0 * * *", commands: ["say hello"]
+      name: stringToBase64("公告"), 
+      cron: "0 0 * * *", 
+      commands: ["say hello"]
     });
     await user.click(screen.getByText("[tasks.create]"));
     change(nameInput(), "Next");

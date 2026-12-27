@@ -2,7 +2,16 @@
 
 import type { LuckPermsUserGroupsResponse, Player, PlayersResponse, UnnamedPlayer } from "@/lib/types";
 import { useContext, useEffect, useMemo, useState } from "react";
-import { Ban, Contact, Download, Ellipsis, RotateCw, Search, UserPen, Users } from "lucide-react";
+import {
+  Ban, 
+  Contact, 
+  Download, 
+  Ellipsis, 
+  RotateCw, 
+  Search, 
+  UserPen, 
+  Users 
+} from "lucide-react";
 import download from "downloadjs";
 import { base64ToString } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -84,7 +93,16 @@ export default function Players() {
 
   const handleExportList = () => {
     const exportPlayers: ExportPlayer[] = players
-      .map(({ name, uuid, isOp, isBanned, gamemode, position, banReason, isWhitelisted }) => ({
+      .map(({
+        name, 
+        uuid, 
+        isOp, 
+        isBanned, 
+        gamemode, 
+        position, 
+        banReason, 
+        isWhitelisted 
+      }) => ({
         name,
         uuid,
         isOp,

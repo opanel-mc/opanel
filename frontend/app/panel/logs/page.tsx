@@ -14,7 +14,13 @@ import { SubPage } from "../sub-page";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
 
 const ALL = "all";
 

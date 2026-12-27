@@ -8,7 +8,15 @@ import {
   memo
 } from "react";
 import { format } from "date-format-parse";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import {
+  Area, 
+  AreaChart, 
+  Bar, 
+  BarChart, 
+  CartesianGrid, 
+  XAxis, 
+  YAxis 
+} from "recharts";
 import { ArrowUpDown, MoveDown, MoveUp } from "lucide-react";
 import {
   ChartContainer,

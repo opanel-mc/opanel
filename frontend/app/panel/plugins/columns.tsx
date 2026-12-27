@@ -1,6 +1,12 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Plugin } from "@/lib/types";
-import { Ban, Check, Download, PackagePlus, Trash2 } from "lucide-react";
+import {
+  Ban, 
+  Check, 
+  Download, 
+  PackagePlus, 
+  Trash2 
+} from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { base64ToString, cn, formatDataSize } from "@/lib/utils";
 import { googleSansCode } from "@/lib/fonts";

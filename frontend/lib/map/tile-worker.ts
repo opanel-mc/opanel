@@ -286,7 +286,13 @@ class TileWorker {
     }
     if(this.fpsReportTimer) this.frameTimes.push(performance.now());
 
-    const { width, height, tilePx, originX, originY } = mapProjection(viewport);
+    const {
+      width, 
+      height, 
+      tilePx, 
+      originX, 
+      originY 
+    } = mapProjection(viewport);
     let resized = false;
     if(this.canvas.width !== width) {
       this.canvas.width = width;
@@ -316,7 +322,13 @@ class TileWorker {
         const y0 = Math.round(originY + mz * macroBlockPx);
         const x1 = Math.round(originX + (mx + 1) * macroBlockPx);
         const y1 = Math.round(originY + (mz + 1) * macroBlockPx);
-        this.ctx.drawImage(macro, x0, y0, x1 - x0, y1 - y0);
+        this.ctx.drawImage(
+          macro, 
+          x0, 
+          y0, 
+          x1 - x0, 
+          y1 - y0
+        );
       }
     }
   }

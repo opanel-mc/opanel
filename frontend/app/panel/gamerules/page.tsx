@@ -3,12 +3,25 @@
 import type { z } from "zod";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useId, useEffect, useMemo, useState, useContext, useCallback } from "react";
+import {
+  useId, 
+  useEffect, 
+  useMemo, 
+  useState, 
+  useContext, 
+  useCallback 
+} from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { compare } from "semver";
-import { Flame, PencilRuler, Search, TentTree, View } from "lucide-react";
+import {
+  Flame, 
+  PencilRuler, 
+  Search, 
+  TentTree, 
+  View 
+} from "lucide-react";
 import {
   generateFormSchema,
   getGamerulePresets,
@@ -17,7 +30,13 @@ import {
 } from "@/lib/gamerules";
 import { Dimension, type GamerulesResponse } from "@/lib/types";
 import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
-import { cn, getCurrentState, getDimensionByName, isNumeric, objectToMap } from "@/lib/utils";
+import {
+  cn, 
+  getCurrentState, 
+  getDimensionByName, 
+  isNumeric, 
+  objectToMap 
+} from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -38,7 +57,13 @@ import { VersionContext } from "@/contexts/api-context";
 import { useKeydown } from "@/hooks/use-keydown";
 import { Skeleton } from "@/components/ui/skeleton";
 import { emitter } from "@/lib/emitter";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
 
 export default function Gamerules() {
   const { replace } = useRouter();

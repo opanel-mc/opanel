@@ -1,6 +1,14 @@
 import Link from "next/link";
 
-import { BookText, Ellipsis, HandCoins, Info, LogOut, Settings, SquareArrowOutUpRight } from "lucide-react";
+import {
+  BookText, 
+  Ellipsis, 
+  HandCoins, 
+  Info, 
+  LogOut, 
+  Settings, 
+  SquareArrowOutUpRight 
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { ThemeToggle } from "./theme-toggle";

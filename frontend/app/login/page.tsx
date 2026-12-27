@@ -206,7 +206,7 @@ function LoginForm() {
                         <FieldLabel htmlFor={`${formId}-${field.name}`}>{$("login.form.input.label")}</FieldLabel>
                         <Alert
                           title={$("login.reset.title")}
-                          description={
+                          description={(
                             <>
                               <Text id="login.reset.content.line1"/>
                               <br /><br />
@@ -220,7 +220,7 @@ function LoginForm() {
                                 <Link href="https://opanel.cn/docs/configuration" target="_blank" rel="noopener noreferrer">https://opanel.cn/docs/configuration</Link>
                               </span>
                             </>
-                          }
+                          )}
                           asChild
                           cancellable={false}>
                           <span className="text-right text-sm text-muted-foreground cursor-pointer">

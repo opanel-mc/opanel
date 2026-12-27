@@ -1,6 +1,18 @@
 import type { ResolvedBulletin } from "@/lib/bulletin";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  afterEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
+import {
+  cleanup, 
+  fireEvent, 
+  render, 
+  screen, 
+  waitFor 
+} from "@testing-library/react";
 import { toast } from "sonner";
 import * as bulletinLib from "@/lib/bulletin";
 import { BulletinDialog } from "../bulletin-dialog";

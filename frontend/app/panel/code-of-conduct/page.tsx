@@ -12,7 +12,14 @@ import { VersionContext } from "@/contexts/api-context";
 import { SubPage } from "../sub-page";
 import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
 import { base64ToString, getCurrentState, stringToBase64, validateLocaleCode } from "@/lib/utils";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import {
+  Empty, 
+  EmptyContent, 
+  EmptyDescription, 
+  EmptyHeader, 
+  EmptyMedia, 
+  EmptyTitle 
+} from "@/components/ui/empty";
 import { Button } from "@/components/ui/button";
 import { emitter } from "@/lib/emitter";
 import { changeSettings, getSettings, monacoSettingsOptions } from "@/lib/settings";

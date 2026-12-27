@@ -6,7 +6,14 @@ import type {
   LuckPermsGroupsResponse
 } from "@/lib/types";
 import { useContext, useEffect, useMemo, useState } from "react";
-import { Plus, RotateCw, Search, Shield, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  Plus, 
+  RotateCw, 
+  Search, 
+  Shield, 
+  ShieldCheck, 
+  Trash2 
+} from "lucide-react";
 import { SubPage } from "../sub-page";
 import { Alert } from "@/components/alert";
 import { DataTable } from "@/components/data-table";

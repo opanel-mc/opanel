@@ -345,7 +345,13 @@ describe("snbt-js typed arrays", () => {
     },
   ];
 
-  describe.each(typedArrays)("$name", ({ Constructor, unit, prefix, valueError, indexError }) => {
+  describe.each(typedArrays)("$name", ({
+    Constructor, 
+    unit, 
+    prefix, 
+    valueError, 
+    indexError 
+  }) => {
     const makeNumber = (value: number) => new NbtNumber(value, unit);
 
     it("constructs empty and populated values", () => {

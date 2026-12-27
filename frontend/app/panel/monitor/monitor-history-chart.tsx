@@ -3,7 +3,13 @@
 import type { ChartConfig } from "@/components/ui/chart";
 import type { MonitorData } from "@/lib/types";
 import type { ReactNode } from "react";
-import { memo, useContext, useEffect, useMemo, useState } from "react";
+import {
+  memo, 
+  useContext, 
+  useEffect, 
+  useMemo, 
+  useState 
+} from "react";
 import { Area, AreaChart } from "recharts";
 import { Radio, RefreshCw } from "lucide-react";
 import { ChartContainer } from "@/components/ui/chart";
