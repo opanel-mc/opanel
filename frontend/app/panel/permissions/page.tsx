@@ -36,7 +36,7 @@ import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { columns } from "./columns";
 import { CreateGroupDialog } from "./create-group-dialog";
-import { NodeDialog } from "./node-dialog";
+import { CreateNodeDialog } from "./create-node-dialog";
 import { PermissionDetails } from "./permission-details";
 import { createGroup, deleteGroup } from "./permission-utils";
 import { cn } from "@/lib/utils";
@@ -199,12 +199,12 @@ export default function PermissionGroups() {
                 : (
                   <>
                     <PermissionDetails holder={details}>
-                      <NodeDialog groupName={details.name} groups={groups}>
+                      <CreateNodeDialog groupName={details.name} groups={groups}>
                         <Button size="sm" className="cursor-pointer">
                           <Plus />
                           {$("permissions.nodes.add")}
                         </Button>
-                      </NodeDialog>
+                      </CreateNodeDialog>
                       <Alert
                         title={$("permissions.groups.delete.confirm", details.name)}
                         description={$("permissions.groups.delete.description")}

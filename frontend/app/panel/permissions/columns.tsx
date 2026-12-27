@@ -6,7 +6,7 @@ import { Alert } from "@/components/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { $ } from "@/lib/i18n";
-import { NodeDialog } from "./node-dialog";
+import { EditNodeDialog } from "./edit-node-dialog";
 import { editMeta, removeParent, removePermission } from "./permission-utils";
 import { googleSansCode } from "@/lib/fonts";
 
@@ -107,7 +107,7 @@ export const columns: ColumnDef<GroupNode>[] = [
       return (
         <div className="flex justify-end *:h-4 *:cursor-pointer *:hover:bg-transparent!">
           {type !== "inheritance" && (
-            <NodeDialog groupName={groupName} node={node}>
+            <EditNodeDialog groupName={groupName} node={node}>
               <Button
                 variant="ghost"
                 size="icon"
@@ -116,7 +116,7 @@ export const columns: ColumnDef<GroupNode>[] = [
                 aria-label={$("permissions.nodes.edit")}>
                 <Pencil />
               </Button>
-            </NodeDialog>
+            </EditNodeDialog>
           )}
           <Alert
             title={$("permissions.nodes.remove.title")}

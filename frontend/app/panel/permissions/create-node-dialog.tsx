@@ -1,7 +1,6 @@
-import type { LuckPermsGroup, LuckPermsNode } from "@/lib/types";
+import type { LuckPermsGroup } from "@/lib/types";
 import { type PropsWithChildren, useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { format, parse } from "date-format-parse";
 import { Plus, X } from "lucide-react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -20,7 +19,12 @@ import { Field, FieldError, FieldLabel, FieldTitle } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { $ } from "@/lib/i18n";
-import { addParent, addPermission, editMeta, editPermission } from "./permission-utils";
+import {
+  addParent,
+  addPermission,
+  editMeta,
+  getExpiry
+} from "./permission-utils";
 
 const types = {
   permission: $("permissions.nodes.permission"),
@@ -30,15 +34,15 @@ const types = {
   weight: $("permissions.groups.weight")
 };
 
-const EXPIRY_MINUTE_FORMAT = "YYYY-MM-DDTHH:mm";
-const EXPIRY_SECOND_FORMAT = "YYYY-MM-DDTHH:mm:ss";
-
 const formSchema = z.object({
   type: z.enum(["permission", "inheritance", "prefix", "suffix", "weight"]),
   content: z.string(),
   value: z.boolean(),
   number: z.string(),
-  expiry: z.string(),
+  expiry: z.string().refine((value) => {
+    const timestamp = getExpiry(value);
+    return timestamp === undefined || timestamp * 1000 > Date.now();
+  }, $("permissions.form.expiry.error")),
   contexts: z.array(z.object({
     key: z.string().trim().nonempty($("permissions.form.required")),
     value: z.string().trim().nonempty($("permissions.form.required"))
@@ -50,70 +54,46 @@ const formSchema = z.object({
   || (/^-?\d+$/.test(number) && Number(number) >= -2147483648 && Number(number) <= 2147483647)
 ), { path: ["number"], message: $("permissions.form.integer") });
 
-type NodeDialogProps = {
+type CreateNodeDialogProps = {
   groupName: string
-  groups?: LuckPermsGroup[]
-  node?: LuckPermsNode
+  groups: LuckPermsGroup[]
 };
 
-export function NodeDialog({ children, ...props }: PropsWithChildren<NodeDialogProps>) {
+export function CreateNodeDialog({ children, ...props }: PropsWithChildren<CreateNodeDialogProps>) {
   const [open, setOpen] = useState(false);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto o-scrollbar">
-        <NodeForm {...props} onSaved={() => setOpen(false)}/>
+        <CreateNodeForm {...props} onSaved={() => setOpen(false)}/>
       </DialogContent>
     </Dialog>
   );
 }
 
-function NodeForm({
+function CreateNodeForm({
   groupName,
   groups,
-  node,
   onSaved
-}: NodeDialogProps & {
+}: CreateNodeDialogProps & {
   onSaved: () => void
 }) {
   const formId = useId();
-  const initialExpiry = node?.expiry ? new Date(node.expiry * 1000) : undefined;
-
-  const getExpiry = (value: string) => {
-    if(!value) return undefined;
-
-    const hasSeconds = value.length === EXPIRY_SECOND_FORMAT.length;
-    const pattern = hasSeconds ? EXPIRY_SECOND_FORMAT : EXPIRY_MINUTE_FORMAT;
-    // A local time can occur twice when daylight saving time ends.
-    if(
-      initialExpiry
-      && (hasSeconds || initialExpiry.getSeconds() === 0)
-      && format(initialExpiry, pattern) === value
-    ) return node?.expiry;
-
-    return Math.floor(parse(value, pattern).getTime() / 1000);
-  };
-
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema.refine(({ expiry }) => {
-      const timestamp = getExpiry(expiry);
-      return timestamp === undefined || timestamp * 1000 > Date.now();
-    }, { path: ["expiry"], message: $("permissions.form.expiry.error") })),
+    resolver: zodResolver(formSchema),
     defaultValues: {
-      type: (node?.type as keyof typeof types) ?? "permission",
-      content: node?.type === "permission" ? node.key : node?.text ?? "",
-      value: node?.value ?? true,
-      number: String(node?.weight ?? node?.priority ?? 0),
-      expiry: initialExpiry ? format(initialExpiry, EXPIRY_SECOND_FORMAT) : "",
-      contexts: Object.entries(node?.contexts ?? {}).flatMap(([key, values]) => (
-        values.map((value) => ({ key, value }))
-      ))
+      type: "permission",
+      content: "",
+      value: true,
+      number: "0",
+      expiry: "",
+      contexts: []
     }
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "contexts" });
   const type = form.watch("type");
-  const parents = groups?.filter(({ name }) => name !== groupName);
+  const parents = groups.filter(({ name }) => name !== groupName);
 
   const handleSubmit = async (values: z.infer<typeof formSchema>) => {
     const contexts = new Map<string, string[]>();
@@ -129,12 +109,7 @@ function NodeForm({
 
     let saved: boolean;
     if(values.type === "permission") {
-      const permission = { ...data, key: values.content.trim(), value: values.value };
-      saved = (
-        node
-        ? await editPermission(groupName, node, permission)
-        : await addPermission(groupName, permission)
-      );
+      saved = await addPermission(groupName, { ...data, key: values.content.trim(), value: values.value });
     } else if(values.type === "inheritance") {
       saved = await addParent(groupName, values.content, data.contexts, data.expiry);
     } else {
@@ -143,7 +118,7 @@ function NodeForm({
         ? `weight.${Number(values.number)}`
         : `${values.type}.${Number(values.number)}.${values.content}`
       );
-      saved = await editMeta(groupName, node, { ...data, key, value: node?.value ?? true });
+      saved = await editMeta(groupName, undefined, { ...data, key, value: true });
     }
     if(saved) onSaved();
   };
@@ -151,37 +126,35 @@ function NodeForm({
   return (
     <form className="flex flex-col gap-4" onSubmit={form.handleSubmit(handleSubmit)}>
       <DialogHeader>
-        <DialogTitle>{node ? $("permissions.nodes.edit") : $("permissions.nodes.add")}</DialogTitle>
+        <DialogTitle>{$("permissions.nodes.add")}</DialogTitle>
         <DialogDescription className="break-all">{$("permissions.nodes.group", groupName)}</DialogDescription>
       </DialogHeader>
-      {!node && (
-        <Controller
-          control={form.control}
-          name="type"
-          render={({ field }) => (
-            <Field>
-              <FieldLabel htmlFor={`${formId}-type`}>{$("permissions.nodes.type")}</FieldLabel>
-              <Select
-                value={field.value}
-                onValueChange={(value) => {
-                  field.onChange(value);
-                  form.resetField("content");
-                  form.resetField("number");
-                }}>
-                <SelectTrigger id={`${formId}-type`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(types).map(([key, label]) => (
-                    <SelectItem value={key} key={key} disabled={key === "inheritance" && !parents?.length}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          )}/>
-      )}
+      <Controller
+        control={form.control}
+        name="type"
+        render={({ field }) => (
+          <Field>
+            <FieldLabel htmlFor={`${formId}-type`}>{$("permissions.nodes.type")}</FieldLabel>
+            <Select
+              value={field.value}
+              onValueChange={(value) => {
+                field.onChange(value);
+                form.resetField("content");
+                form.resetField("number");
+              }}>
+              <SelectTrigger id={`${formId}-type`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(types).map(([key, label]) => (
+                  <SelectItem value={key} key={key} disabled={key === "inheritance" && !parents.length}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}/>
       {type !== "weight" && (
         <Controller
           control={form.control}
@@ -197,7 +170,7 @@ function NodeForm({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {parents?.map(({ name }) => <SelectItem value={name} key={name}>{name}</SelectItem>)}
+                      {parents.map(({ name }) => <SelectItem value={name} key={name}>{name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 )

@@ -1,10 +1,30 @@
 import type { LuckPermsNode } from "@/lib/types";
+import { format, parse } from "date-format-parse";
 import { toast } from "sonner";
 import { sendDeleteRequest, sendPatchRequest, sendPostRequest, toastError } from "@/lib/api";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 
 type NodeData = Pick<LuckPermsNode, "key" | "value" | "contexts" | "expiry">;
+
+const EXPIRY_MINUTE_FORMAT = "YYYY-MM-DDTHH:mm";
+export const EXPIRY_SECOND_FORMAT = "YYYY-MM-DDTHH:mm:ss";
+
+export function getExpiry(value: string, originalExpiry?: number) {
+  if(!value) return undefined;
+
+  const hasSeconds = value.length === EXPIRY_SECOND_FORMAT.length;
+  const pattern = hasSeconds ? EXPIRY_SECOND_FORMAT : EXPIRY_MINUTE_FORMAT;
+  const initialExpiry = originalExpiry ? new Date(originalExpiry * 1000) : undefined;
+  // A local time can occur twice when daylight saving time ends.
+  if(
+    initialExpiry
+    && (hasSeconds || initialExpiry.getSeconds() === 0)
+    && format(initialExpiry, pattern) === value
+  ) return originalExpiry;
+
+  return Math.floor(parse(value, pattern).getTime() / 1000);
+}
 
 function getNodeData({ key, value, contexts, expiry }: LuckPermsNode): NodeData {
   return { key, value, contexts, expiry };
