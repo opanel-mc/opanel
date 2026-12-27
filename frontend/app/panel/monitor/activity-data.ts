@@ -1,12 +1,13 @@
 import type { ActivityData } from "@/lib/types";
+import { format, isValidDate, parse } from "date-format-parse";
 
 const MIN_ACTIVITY_DATA_LENGTH = 30;
 
-function parseActivityDate(dateText: string | null): Date | null {
+export function parseActivityDate(dateText: string | null): Date | null {
   if(!dateText) return null;
 
-  const date = new Date(dateText);
-  if(isNaN(date.getTime())) return null;
+  const date = parse(dateText, "YYYY-MM-DDTHH:mm:ss");
+  if(!isValidDate(date)) return null;
 
   date.setHours(0, 0, 0, 0);
   return date;
@@ -18,17 +19,9 @@ function addDays(date: Date, days: number): Date {
   return nextDate;
 }
 
-function toActivityDateText(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}T00:00:00`;
-}
-
 function createEmptyActivity(date: Date): ActivityData {
   return {
-    date: date ? toActivityDateText(date) : null,
+    date: format(date, "YYYY-MM-DD[T00:00:00]"),
     players: []
   };
 }

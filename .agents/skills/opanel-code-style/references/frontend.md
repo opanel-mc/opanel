@@ -32,8 +32,11 @@ export function TaskItem({
 ## 页面、表单与样式
 
 - 在需要的客户端边界声明 `"use client";`，其下的普通子组件无需逐个重复。面板页先看 `app/panel/sub-page.tsx` 和相邻页面。仅本页使用的卡片、Sheet、工具留在页面目录。通用组件放 `components/`，通用 Hook 放 `hooks/`。[`lib` 下的单元测试](https://github.com/opanel-mc/opanel/pull/647#discussion_r4796862901)统一放在 `lib/tests/`。
-- 对话框必须独立放在 `xxx-dialog.tsx`，DataTable 的列定义必须放在 `columns.tsx`。已有的确认交互优先复用 `Alert`。参考 `app/panel/tasks/task-item.tsx`、`app/panel/logs/columns.tsx`。
+- 对话框必须独立放在 `xxx-dialog.tsx`。已有的确认交互优先复用 `Alert`，参考 `app/panel/tasks/task-item.tsx`。
+- **DataTable 的列定义必须在 `columns.tsx` 中直接导出为数组常量**，例如 `export const playerColumns: ColumnDef<Player>[] = [...]`。严禁用函数生成或返回列定义数组，包括为传入回调而编写的 `getPlayerColumns(onView)`。页面直接使用 `columns={playerColumns}`。单元格的渲染逻辑写在 `cell` 中，参考 `app/panel/players/columns.tsx`、`app/panel/logs/columns.tsx`。
+- **列表分页由前端处理。** 一次获取完整列表，在本地筛选后使用 `DataTable` 的 `pagination` 分页。需要在地址栏保留页码时使用 `paginationQueryKey`，参考 `app/panel/players/page.tsx`。不要向后端传递分页参数。
 - 表单沿用 `z.object`、`zodResolver`、`useForm<z.infer<typeof formSchema>>` 和 `Controller`。用 `Field`、`FieldLabel`、`FieldError` 关联输入、标签与错误。编辑时打开再重置当前值，提交成功再关闭，失败保留输入。参考 `app/panel/terminal/edit-shortcut-dialog.tsx`。
+- **前端日期时间的解析和格式化统一使用 `date-format-parse`。** 固定格式的字符串用 `parse` 并明确写出格式，带时区的 ISO 时间用 `toDate` 保留原始偏移对应的时间点。显示和表单回填用 `format`，完整日期时间沿用 `YYYY-MM-DD HH:mm:ss`，`datetime-local` 用 `YYYY-MM-DDTHH:mm:ss` 并兼顾输入省略秒的情况。按接口约定区分秒和毫秒，不要手动拼接日期或计算时区偏移。
 - 优先用已有 UI 组件、Lucide 图标、Tailwind 主题色和 `cn(...)` 组合条件样式。沿用 `variant`、`size`、`asChild` 和图标按钮的可读标签。长列表或 Sheet 留意窄屏和低高度窗口，把滚动留给内容区，参考 `min-h-0`、`overflow-y-auto`、`o-scrollbar` 的用法。
 - 普通文案用 `$("tasks.delete.alert.title", name)`，富文本用现有 `Text` 和 `localizeRich`。按 `lang/README.md` 用 kebab-case 分段命名，复用已有公共键，各语言键顺序、分组空行和占位符保持一致。
 
@@ -42,6 +45,9 @@ export function TaskItem({
 - 页面持有共享数据与操作，子组件收值和回调。用户点击触发的写请求放在事件处理函数里，避免挂载或回填值触发写入。多个操作确实会交错时，按对象 ID 区分，异步完成后用函数式更新只改对应项。对照 `app/panel/tasks/page.tsx` 和 `task-item.tsx`。
 - 可从现有数据直接算出的值就地算。多步计算只需复用最终结果时，[省去中间对象的缓存](https://github.com/opanel-mc/opanel/pull/657/commits/f17ce45f092a86311b36f4a3e4c88daf262abf57)。例如 `server-sheet.tsx` 用一个 `useMemo` 计算 `Array.from(objectToMap(properties).entries())`。渲染用的值放 state，DOM、计时器和高频坐标放 ref，长生命周期监听需要最新回调时可用 `useLatestRef`。
 - 普通页面请求走 `lib/api.ts` 的 `sendGetRequest<R>` 等封装。共享响应类型放 `lib/types.ts`，泛型参数传业务字段，`APIResponse<R>` 已带 `code` 和 `error`。按现有接口处理 Base64，错误用 `toastError` 和对应状态码文案，加载结束沿用页面的 `loading-done` 或 `useLoadingDone`。
+- **一个请求函数只负责一个请求，禁止在 `useEffect` 内定义请求函数。** 在组件内、`useEffect` 外按接口分别定义具名的请求函数，例如 `fetchPlayerList` 和 `fetchGroupList`。由调用方根据当前标签选择要调用的函数，不要在同一个请求函数里按条件切换接口。`useEffect` 负责触发请求、注册和清理监听。
+- **调用后端接口时，发起请求、`try/catch` 和 `toastError` 必须写在同一个函数中。** 在 `try` 内直接 `await sendGetRequest(...)`、`await sendPostRequest(...)` 等，在对应的 `catch` 内调用 `toastError` 并列出状态码文案。函数可以返回结果，也可以不返回值。禁止只封装请求，把异常捕获或错误提示留给调用方。并行发起多个请求时，每个请求函数也必须各自处理错误。
+- **普通页面请求不要加请求序号或取消标记。** 直接用 `async/await` 和 `try/catch/finally` 处理请求结果，禁止用 `requestId`、自增计数器、`cancelled`、`isMounted` 等标记判断是否更新状态或提示错误。不同列表各自管理数据，`useEffect` 清理时正常移除事件监听、清除定时器或关闭连接。
 - 实时消息沿用 `lib/ws/` 的 `WebSocketClient`、消息类型联合和 [`useWebSocket`](https://github.com/opanel-mc/opanel/pull/673/commits/8b7e3d8cf99e6fcf584ad4cdc0970dd522cc681b)。连接只随单页开关启停时，可[直接在页面 effect 内订阅并清理](https://github.com/opanel-mc/opanel/pull/599/commits/4b96bde9b66f43a9886a111de28889f66d9290b6)，按需更新状态，避免额外的 Hook 和消息缓冲。
 - 构建目标看 `lib/global.ts`，需要区分实际运行的服务端（例如 Paper 包运行在 Leaves 上）时看 `VersionContext`。先查 `lib/server-type.ts` 再考虑新开关。
 - 浏览器设置沿用 `lib/settings.ts` 的类型、默认值和读写函数。复制默认设置时直接用 [`structuredClone(defaultSettings)`](https://github.com/opanel-mc/opanel/pull/647/commits/512f4773d435fafa88852c271a494fb66f67b9d8)，避免用 JSON 序列化再反序列化。新增嵌套选项时看旧设置如何补值，避免读取时反复写回。

@@ -4,6 +4,7 @@ main: net.opanel.folia_1_21_11.Main
 description: A Minecraft server management panel
 author: NriotHrreion
 website: https://opanel.cn
+softdepend: [LuckPerms]
 api-version: '${minecraft_version}'
 folia-supported: true
 

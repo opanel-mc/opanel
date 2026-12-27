@@ -109,7 +109,7 @@ function ExtensionItem({ extension }: { extension: Extension }) {
         <div className="text-sm truncate">{description}</div>
         <div className="text-xs text-muted-foreground truncate">
           {extension.author}
-          <span className="mx-2">·</span>
+          <span className="mx-2">-</span>
           <span className={googleSansCode.className}>{formatDataSize(extension.size)}</span>
         </div>
       </div>

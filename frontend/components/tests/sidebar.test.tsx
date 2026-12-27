@@ -1,6 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppSidebar } from "../app-sidebar";
 import { SidebarContent, SidebarMenuButton, SidebarProvider } from "../ui/sidebar";
+import { VersionContext } from "@/contexts/api-context";
+import { createMockVersionContext } from "@/test/contexts-helper";
 
 afterEach(() => cleanup());
 
@@ -22,6 +25,21 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("shows the permissions page only when LuckPerms is available", () => {
+  const appSidebar = (luckPerms: boolean) => (
+    <SidebarProvider>
+      <VersionContext value={createMockVersionContext({ luckPerms })}>
+        <AppSidebar />
+      </VersionContext>
+    </SidebarProvider>
+  );
+  const { rerender } = render(appSidebar(false));
+  expect(screen.queryByText("[sidebar.management.permissions]")).not.toBeInTheDocument();
+
+  rerender(appSidebar(true));
+  expect(screen.getByText("[sidebar.management.permissions]").closest("a")).toHaveAttribute("href", "/panel/permissions");
 });
 
 function sidebar({ extra = false, monitor = "enabled", active = "dashboard" } = {}) {

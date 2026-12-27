@@ -330,7 +330,7 @@ export function DataTable<D, V>({
         )
         : (
           <TableRow className="hover:bg-transparent">
-            <TableCell colSpan={visibleColumns.length} className="h-24 text-center">
+            <TableCell colSpan={visibleColumns.length} className="h-24 text-center text-muted-foreground">
               {fallbackMessage}
             </TableCell>
           </TableRow>

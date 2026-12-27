@@ -1,9 +1,10 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Player } from "@/lib/types";
 import Link from "next/link";
-import { Backpack, Ban, BrushCleaning, Check, ShieldHalf, ShieldOff, UserMinus, UserStar } from "lucide-react";
+import { Backpack, Ban, BrushCleaning, Check, Pencil, ShieldHalf, ShieldOff, UserMinus, UserStar } from "lucide-react";
 import { base64ToString, gameModeToString } from "@/lib/utils";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/alert";
 import { Prompt } from "@/components/prompt";
@@ -16,9 +17,14 @@ import {
   pardon,
 } from "./player-utils";
 import { PlayerSheet } from "./player-sheet";
+import { EditPermissionGroupsDialog } from "./edit-permission-groups-dialog";
 import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { PlayerAvatar } from "@/components/player-avatar";
+
+type PlayerRow = Player & {
+  permissionGroups?: string[]
+};
 
 function PlayerHoverInfo({
   name,
@@ -41,7 +47,7 @@ function PlayerHoverInfo({
   );
 }
 
-export const playerColumns: ColumnDef<Player>[] = [
+export const playerColumns: ColumnDef<PlayerRow>[] = [
   {
     accessorKey: "name",
     enableSorting: true,
@@ -49,7 +55,7 @@ export const playerColumns: ColumnDef<Player>[] = [
     cell: ({ row }) => {
       const { name } = row.original;
       return (
-        <PlayerSheet player={row.original} asChild>
+        <PlayerSheet player={row.original} permissionGroups={row.original.permissionGroups} asChild>
           {
             name
             ? (
@@ -96,6 +102,36 @@ export const playerColumns: ColumnDef<Player>[] = [
     cell: ({ getValue }) => <div className="text-center truncate">{getValue<string>()}</div>
   },
   {
+    accessorKey: "permissionGroups",
+    header: $("players.player-list.columns.permission-groups"),
+    cell: ({ row }) => {
+      const { permissionGroups } = row.original;
+      if(!permissionGroups) return null;
+
+      return (
+        <div className="flex items-center gap-1.5">
+          {permissionGroups.length > 0 && (
+            <Badge variant="secondary">{permissionGroups[0]}</Badge>
+          )}
+          {permissionGroups.length > 1 && (
+            <Badge variant="outline">+{permissionGroups.length - 1}</Badge>
+          )}
+          <EditPermissionGroupsDialog player={row.original} asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="h-4 cursor-pointer"
+              title={$("players.action.edit-permission-groups")}
+              aria-label={$("players.action.edit-permission-groups")}>
+              <Pencil className="size-3.5"/>
+            </Button>
+          </EditPermissionGroupsDialog>
+        </div>
+      );
+    }
+  },
+  {
     accessorKey: "isWhitelisted",
     enableSorting: true,
     header: () => <span className="block text-center">{$("players.player-list.columns.is-whitelisted")}</span>,
@@ -130,7 +166,7 @@ export const playerColumns: ColumnDef<Player>[] = [
     cell: ({ row }) => {
       const { uuid, isOnline, isOp } = row.original;
       return (
-        <div className="flex justify-end [&>*]:h-4 [&>*]:cursor-pointer [&>*]:hover:!bg-transparent">
+        <div className="flex justify-end *:h-4 *:cursor-pointer *:hover:bg-transparent!">
           {
             isOp
             ? (
@@ -208,7 +244,7 @@ export const playerColumns: ColumnDef<Player>[] = [
   }
 ];
 
-export const bannedColumns: ColumnDef<Player>[] = [
+export const bannedColumns: ColumnDef<PlayerRow>[] = [
   {
     accessorKey: "name",
     enableSorting: true,
@@ -216,7 +252,7 @@ export const bannedColumns: ColumnDef<Player>[] = [
     cell: ({ row }) => {
       const { name } = row.original;
       return (
-        <PlayerSheet player={row.original} asChild>
+        <PlayerSheet player={row.original} permissionGroups={row.original.permissionGroups} asChild>
           <div className="flex items-center gap-2 cursor-pointer">
             <HoverCard closeDelay={100}>
               <HoverCardTrigger>
@@ -281,7 +317,7 @@ export const bannedColumns: ColumnDef<Player>[] = [
       <Button
         variant="ghost"
         size="icon"
-        className="float-right h-4 hover:!bg-transparent cursor-pointer"
+        className="float-right h-4 hover:bg-transparent! cursor-pointer"
         title={$("players.action.pardon")}
         onClick={async () => {
           await pardon(row.original.uuid);

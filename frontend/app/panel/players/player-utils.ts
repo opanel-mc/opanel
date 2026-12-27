@@ -1,8 +1,12 @@
-import type { GameMode } from "@/lib/types";
+import type { GameMode, LuckPermsNode } from "@/lib/types";
 import { toast } from "sonner";
 import { sendDeleteRequest, sendPostRequest, toastError } from "@/lib/api";
 import { gameModeToString, stringToBase64, validateIpv4Address } from "@/lib/utils";
 import { $ } from "@/lib/i18n";
+
+export type PlayerGroupMembership = Pick<LuckPermsNode, "contexts" | "expiry"> & {
+  group: string
+};
 
 export async function giveOp(uuid: string, doToast = true) {
   try {
@@ -80,6 +84,64 @@ export async function setGameMode(uuid: string, gamemode: GameMode, doToast = tr
       [401, $("common.error.401")],
       [404, $("players.action.set-gamemode.error.404")]
     ]);
+  }
+}
+
+export async function addPlayerGroup(
+  uuid: string,
+  membership: PlayerGroupMembership,
+  doToast = true,
+  errorMessage = $("permissions.write.error")
+) {
+  try {
+    await sendPostRequest("/api/luckperms/inheritance", {
+      type: "user",
+      id: uuid,
+      group: membership.group,
+      contexts: membership.contexts,
+      expiry: membership.expiry
+    });
+    doToast && toast.success($("players.action.edit-permission-groups.success"));
+    return true;
+  } catch (e: any) {
+    toastError(e, errorMessage, [
+      [400, $("common.error.400")],
+      [401, $("common.error.401")],
+      [404, $("players.action.edit-permission-groups.error.404")],
+      [409, $("permissions.error.409")],
+      [500, $("common.error.500")],
+      [503, $("permissions.error.503")]
+    ]);
+    return false;
+  }
+}
+
+export async function removePlayerGroup(
+  uuid: string,
+  membership: PlayerGroupMembership,
+  doToast = true,
+  errorMessage = $("permissions.write.error")
+) {
+  try {
+    await sendDeleteRequest("/api/luckperms/inheritance", {
+      type: "user",
+      id: uuid,
+      group: membership.group,
+      contexts: membership.contexts,
+      expiry: membership.expiry
+    });
+    doToast && toast.success($("players.action.edit-permission-groups.success"));
+    return true;
+  } catch (e: any) {
+    toastError(e, errorMessage, [
+      [400, $("common.error.400")],
+      [401, $("common.error.401")],
+      [404, $("players.action.edit-permission-groups.error.404")],
+      [409, $("permissions.error.409")],
+      [500, $("common.error.500")],
+      [503, $("permissions.error.503")]
+    ]);
+    return false;
   }
 }
 

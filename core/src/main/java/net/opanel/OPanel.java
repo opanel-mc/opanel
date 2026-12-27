@@ -4,6 +4,7 @@ import net.opanel.common.Constants;
 import net.opanel.config.ConfigManager;
 import net.opanel.config.OPanelConfiguration;
 import net.opanel.extension.ExtensionManager;
+import net.opanel.luckperms.LuckPermsManager;
 import net.opanel.monitor.ActivityManager;
 import net.opanel.monitor.MonitorManager;
 import net.opanel.event.OPanelPlayerInventoryChangeEvent;
@@ -51,6 +52,7 @@ public class OPanel {
     private final OidcManager oidcManager;
     private final WebServer webServer;
     private OPanelServer server;
+    private LuckPermsManager luckPermsManager;
     private LogListenerManager logListenerManager;
 
     public OPanel(ConfigManager configManager, Loggable logger) {
@@ -199,12 +201,22 @@ public class OPanel {
 
     public void setServer(OPanelServer server) {
         this.server = server;
+        try {
+            luckPermsManager = new LuckPermsManager(server);
+        } catch (NoClassDefFoundError e) {
+            // LuckPerms is an optional dependency.
+            luckPermsManager = null;
+        }
         scheduledTaskManager.start();
         extensionManager.loadExtensions();
     }
 
     public OPanelServer getServer() {
         return server;
+    }
+
+    public LuckPermsManager getLuckPermsManager() {
+        return luckPermsManager;
     }
 
     public void setLogListenerManager(LogListenerManager manager) {

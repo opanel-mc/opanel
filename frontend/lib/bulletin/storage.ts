@@ -1,3 +1,4 @@
+import { toDate } from "date-format-parse";
 import { type BulletinItem, type BulletinPayload, bulletinPayloadSchema } from "./schema";
 import { getLocalStorage } from "../utils";
 
@@ -113,8 +114,8 @@ export function saveBulletinCache(
   // Compare server-signed `updatedAt` so local clock rollbacks cannot block cache refreshes
   // and stale out-of-order/mirror responses cannot overwrite a newer published payload.
   if(existingPayload?.success) {
-    const existingUpdatedMs = Date.parse(existingPayload.data.updatedAt);
-    const incomingUpdatedMs = Date.parse(payload.updatedAt);
+    const existingUpdatedMs = toDate(existingPayload.data.updatedAt).getTime();
+    const incomingUpdatedMs = toDate(payload.updatedAt).getTime();
     if(
       !Number.isNaN(existingUpdatedMs)
       && !Number.isNaN(incomingUpdatedMs)
