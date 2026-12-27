@@ -191,7 +191,8 @@ public class LuckPermsController extends BaseController {
             return;
         }
 
-        ctx.future(() -> luckPermsManager.editParent(reqBody.type(), reqBody.id(), reqBody.node(), true)
+        LuckPermsNode parent = reqBody.node(true);
+        ctx.future(() -> luckPermsManager.editParent(reqBody.type(), reqBody.id(), parent, true)
                 .thenRun(() -> sendResponse(ctx, HttpStatus.OK))
                 .exceptionally(e -> sendLuckPermsError(ctx, e)));
     };
@@ -205,7 +206,8 @@ public class LuckPermsController extends BaseController {
             return;
         }
 
-        ctx.future(() -> luckPermsManager.editParent(reqBody.type(), reqBody.id(), reqBody.node(), false)
+        LuckPermsNode parent = reqBody.node(!Boolean.FALSE.equals(reqBody.value()));
+        ctx.future(() -> luckPermsManager.editParent(reqBody.type(), reqBody.id(), parent, false)
                 .thenRun(() -> sendResponse(ctx, HttpStatus.OK))
                 .exceptionally(e -> sendLuckPermsError(ctx, e)));
     };
@@ -221,11 +223,12 @@ public class LuckPermsController extends BaseController {
             String type,
             String id,
             String group,
+            Boolean value,
             Long expiry,
             Map<String, Set<String>> contexts
     ) {
-        private LuckPermsNode node() {
-            return new LuckPermsNode("group." + group, true, expiry, contexts);
+        private LuckPermsNode node(boolean nodeValue) {
+            return new LuckPermsNode("group." + group, nodeValue, expiry, contexts);
         }
     }
 

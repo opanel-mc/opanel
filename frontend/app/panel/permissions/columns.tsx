@@ -102,7 +102,7 @@ export const columns: ColumnDef<GroupNode>[] = [
       const { groupName, type } = node;
       if(!groupName) return null;
       if(!["permission", "inheritance", "prefix", "suffix", "weight"].includes(type)) return null;
-      if(type === "inheritance" && (!node.group || !node.value)) return null;
+      if(type === "inheritance" && !node.group) return null;
 
       return (
         <div className="flex justify-end *:h-4 *:cursor-pointer *:hover:bg-transparent!">

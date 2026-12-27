@@ -182,6 +182,7 @@ export async function removeParent(groupName: string, node: LuckPermsNode) {
       type: "group",
       id: groupName,
       group: node.group,
+      value: node.value,
       contexts: node.contexts,
       expiry: node.expiry
     });
