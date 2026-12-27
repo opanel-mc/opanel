@@ -32,16 +32,12 @@ const types = {
 
 const EXPIRY_FORMAT = "YYYY-MM-DDTHH:mm:ss";
 
-function parseExpiry(value: string) {
-  return parse(value, value.length === 16 ? "YYYY-MM-DDTHH:mm" : EXPIRY_FORMAT).getTime();
-}
-
 const formSchema = z.object({
   type: z.enum(["permission", "inheritance", "prefix", "suffix", "weight"]),
   content: z.string(),
   value: z.boolean(),
   number: z.string(),
-  expiry: z.string().refine((value) => !value || parseExpiry(value) > Date.now(), $("permissions.form.expiry.error")),
+  expiry: z.string(),
   contexts: z.array(z.object({
     key: z.string().trim().nonempty($("permissions.form.required")),
     value: z.string().trim().nonempty($("permissions.form.required"))
@@ -81,14 +77,26 @@ function NodeForm({
   onSaved: () => void
 }) {
   const formId = useId();
+  const initialExpiry = node?.expiry ? format(new Date(node.expiry * 1000), EXPIRY_FORMAT) : "";
+
+  const getExpiry = (value: string) => {
+    // A local time can occur twice when daylight saving time ends.
+    if(value === initialExpiry) return node?.expiry;
+    if(!value) return undefined;
+    return Math.floor(parse(value, value.length === 16 ? "YYYY-MM-DDTHH:mm" : EXPIRY_FORMAT).getTime() / 1000);
+  };
+
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(formSchema.refine(({ expiry }) => {
+      const timestamp = getExpiry(expiry);
+      return timestamp === undefined || timestamp * 1000 > Date.now();
+    }, { path: ["expiry"], message: $("permissions.form.expiry.error") })),
     defaultValues: {
       type: (node?.type as keyof typeof types) ?? "permission",
       content: node?.type === "permission" ? node.key : node?.text ?? "",
       value: node?.value ?? true,
       number: String(node?.weight ?? node?.priority ?? 0),
-      expiry: node?.expiry ? format(new Date(node.expiry * 1000), EXPIRY_FORMAT) : "",
+      expiry: initialExpiry,
       contexts: Object.entries(node?.contexts ?? {}).flatMap(([key, values]) => (
         values.map((value) => ({ key, value }))
       ))
@@ -107,7 +115,7 @@ function NodeForm({
     }
     const data = {
       contexts: Object.fromEntries(contexts),
-      expiry: values.expiry ? Math.floor(parseExpiry(values.expiry) / 1000) : undefined
+      expiry: getExpiry(values.expiry)
     };
 
     let saved: boolean;
