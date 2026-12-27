@@ -34,6 +34,11 @@ pub(crate) enum PlayerError {
     Io(#[from] io::Error),
 }
 
+pub(crate) enum OperatorAction {
+    Grant(Option<PermissionLvl>),
+    Revoke,
+}
+
 pub(crate) struct Player {
     server: Arc<Server>,
     uuid: Uuid,
@@ -115,14 +120,14 @@ impl Player {
                 self.uuid,
             )?)
         };
-        let is_op = self
+        let op_level = self
             .server
             .data
             .operator_config
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .get_entry(&self.uuid)
-            .is_some();
+            .map(|entry| entry.level);
         let ban_reason = self
             .server
             .data
@@ -134,7 +139,8 @@ impl Player {
             .find(|entry| entry.uuid == self.uuid && active_ban(entry))
             .map(|entry| entry.reason.clone());
         let mut data = json!({
-            "name": self.name, "uuid": self.uuid, "isOnline": self.is_online(), "isOp": is_op,
+            "name": self.name, "uuid": self.uuid, "isOnline": self.is_online(),
+            "isOp": op_level.is_some(), "permissionLevel": op_level.unwrap_or(PermissionLvl::Zero),
             "isBanned": ban_reason.is_some(), "gamemode": mode.name(),
             "position": {"x": position[0], "y": position[1], "z": position[2]}
         });
@@ -161,32 +167,24 @@ impl Player {
         Ok(data)
     }
 
-    pub(crate) fn set_operator(&self, enabled: bool) {
+    pub(crate) fn set_operator(&self, action: OperatorAction) {
         let mut operators = self
             .server
             .data
             .operator_config
             .write()
             .unwrap_or_else(PoisonError::into_inner);
-        let exists = operators.get_entry(&self.uuid).is_some();
-        if exists == enabled {
+        let Some(level) = update_operator(
+            &mut operators.ops,
+            self.uuid,
+            &self.name,
+            self.server.basic_config.op_permission_level,
+            action,
+        ) else {
             return;
-        }
-        let level = if enabled {
-            self.server.basic_config.op_permission_level
-        } else {
-            PermissionLvl::Zero
         };
-        if enabled {
-            operators
-                .ops
-                .push(Op::new(self.uuid, self.name.clone(), level, false));
-        } else {
-            operators.ops.retain(|entry| entry.uuid != self.uuid);
-        }
         operators.save();
-        drop(operators);
-        if let Some(player) = &self.online {
+        if let Some(player) = self.server.get_player_by_uuid(self.uuid) {
             player.set_permission_lvl(&self.server, level, &self.server.command_dispatcher.load());
         }
     }
@@ -262,6 +260,32 @@ impl Player {
     }
 }
 
+fn update_operator(
+    operators: &mut Vec<Op>,
+    uuid: Uuid,
+    name: &str,
+    default_level: PermissionLvl,
+    action: OperatorAction,
+) -> Option<PermissionLvl> {
+    let existing = operators.iter_mut().find(|entry| entry.uuid == uuid);
+    match (action, existing) {
+        (OperatorAction::Grant(level), None) => {
+            let level = level.unwrap_or(default_level);
+            operators.push(Op::new(uuid, name.to_owned(), level, false));
+            Some(level)
+        }
+        (OperatorAction::Grant(Some(level)), Some(entry)) if entry.level != level => {
+            entry.level = level;
+            Some(level)
+        }
+        (OperatorAction::Revoke, Some(_)) => {
+            operators.retain(|entry| entry.uuid != uuid);
+            Some(PermissionLvl::Zero)
+        }
+        _ => None,
+    }
+}
+
 fn data_directory(server: &Server) -> PathBuf {
     server.basic_config.get_world_path().join("players/data")
 }
@@ -293,6 +317,72 @@ fn offline_state(data: &NbtCompound) -> (GameMode, [f64; 3]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grant_uses_the_default_only_for_new_operators_without_an_explicit_level() {
+        let mut operators = Vec::new();
+        let mut grant = |id, level| {
+            update_operator(
+                &mut operators,
+                Uuid::from_u128(id),
+                "Steve",
+                PermissionLvl::Three,
+                OperatorAction::Grant(level),
+            )
+        };
+        assert_eq!(grant(1, None), Some(PermissionLvl::Three));
+        assert_eq!(
+            grant(2, Some(PermissionLvl::Zero)),
+            Some(PermissionLvl::Zero)
+        );
+        assert_eq!(grant(2, None), None);
+        assert_eq!(
+            grant(1, Some(PermissionLvl::Four)),
+            Some(PermissionLvl::Four)
+        );
+        assert_eq!(grant(1, None), None);
+        assert_eq!(operators.len(), 2);
+        assert_eq!(operators[0].level, PermissionLvl::Four);
+        assert_eq!(operators[1].level, PermissionLvl::Zero);
+    }
+
+    #[test]
+    fn changing_level_preserves_the_operator_entry_and_skips_unchanged_levels() {
+        let uuid = Uuid::from_u128(1);
+        let mut operators = vec![Op::new(uuid, "Steve".into(), PermissionLvl::Two, true)];
+        let mut grant = |level| {
+            update_operator(
+                &mut operators,
+                uuid,
+                "Alex",
+                PermissionLvl::Four,
+                OperatorAction::Grant(Some(level)),
+            )
+        };
+        assert_eq!(grant(PermissionLvl::Zero), Some(PermissionLvl::Zero));
+        assert_eq!(grant(PermissionLvl::Zero), None);
+        assert_eq!(operators.len(), 1);
+        assert_eq!(operators[0].name, "Steve");
+        assert!(operators[0].bypasses_player_limit);
+        assert_eq!(operators[0].level, PermissionLvl::Zero);
+    }
+
+    #[test]
+    fn an_explicit_level_grants_operator_status_again_after_revocation() {
+        let uuid = Uuid::from_u128(1);
+        let mut operators = vec![Op::new(uuid, "Steve".into(), PermissionLvl::Zero, true)];
+        let mut update =
+            |action| update_operator(&mut operators, uuid, "Steve", PermissionLvl::Four, action);
+        assert_eq!(update(OperatorAction::Revoke), Some(PermissionLvl::Zero));
+        assert_eq!(update(OperatorAction::Revoke), None);
+        assert_eq!(
+            update(OperatorAction::Grant(Some(PermissionLvl::One))),
+            Some(PermissionLvl::One)
+        );
+        assert_eq!(operators.len(), 1);
+        assert_eq!(operators[0].level, PermissionLvl::One);
+        assert!(!operators[0].bypasses_player_limit);
+    }
 
     #[test]
     fn offline_state_reads_position_and_mode_with_defaults() {

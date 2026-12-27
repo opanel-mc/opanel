@@ -11,6 +11,7 @@ import net.opanel.common.OPanelPlayer;
 import net.opanel.fabric_helper.BaseFabricPlayer;
 
 import java.util.Date;
+import java.util.Optional;
 
 public class FabricPlayer extends BaseFabricPlayer implements OPanelPlayer {
     public FabricPlayer(ServerPlayerEntity player, MinecraftServer server) {
@@ -35,6 +36,11 @@ public class FabricPlayer extends BaseFabricPlayer implements OPanelPlayer {
     }
 
     @Override
+    public int getPermissionLevel() {
+        return server.getPermissionLevel(new PlayerConfigEntry(profile));
+    }
+
+    @Override
     public OPanelGameMode getGameMode() {
         if(player == null) return null;
 
@@ -50,14 +56,12 @@ public class FabricPlayer extends BaseFabricPlayer implements OPanelPlayer {
     }
 
     @Override
-    public void giveOp() {
-        if(isOp()) return;
-        playerManager.addToOperators(new PlayerConfigEntry(profile));
+    protected void addOperator(Integer level) {
+        playerManager.addToOperators(new PlayerConfigEntry(profile), Optional.ofNullable(level), Optional.empty());
     }
 
     @Override
-    public void depriveOp() {
-        if(!isOp()) return;
+    protected void removeOperator() {
         playerManager.removeFromOperators(new PlayerConfigEntry(profile));
     }
 

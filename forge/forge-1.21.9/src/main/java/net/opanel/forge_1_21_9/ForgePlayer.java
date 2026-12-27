@@ -37,6 +37,11 @@ public class ForgePlayer extends BaseForgePlayer implements OPanelPlayer {
     }
 
     @Override
+    public int getPermissionLevel() {
+        return server.getProfilePermissions(new NameAndId(profile));
+    }
+
+    @Override
     public OPanelGameMode getGameMode() {
         if(player == null) return null;
 
@@ -51,14 +56,12 @@ public class ForgePlayer extends BaseForgePlayer implements OPanelPlayer {
     }
 
     @Override
-    public void giveOp() {
-        if(isOp()) return;
-        playerManager.op(new NameAndId(profile));
+    protected void addOperator(Integer level) {
+        ForgeServer.addOperator(playerManager, new NameAndId(profile), level);
     }
 
     @Override
-    public void depriveOp() {
-        if(!isOp()) return;
+    protected void removeOperator() {
         playerManager.deop(new NameAndId(profile));
     }
 

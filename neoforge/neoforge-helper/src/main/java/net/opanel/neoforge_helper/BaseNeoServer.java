@@ -1,6 +1,7 @@
 package net.opanel.neoforge_helper;
 
 import com.cozooo.dlc_fileops_helper.api.FileOpsHelperApi;
+import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.commands.CommandSourceStack;
@@ -11,12 +12,17 @@ import net.minecraft.network.protocol.status.ServerStatus;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.IpBanListEntry;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.server.players.ServerOpList;
+import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.locating.IModFile;
 import net.opanel.common.*;
+import net.opanel.common.features.PermissionLevelFeature;
 import net.opanel.exception.ActLaterException;
 import net.opanel.exception.ServerStoppingException;
 import net.opanel.neoforge_helper.utils.NeoUtils;
@@ -35,7 +41,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
-public abstract class BaseNeoServer implements OPanelServer {
+public abstract class BaseNeoServer implements OPanelServer, PermissionLevelFeature {
     protected final MinecraftServer server;
 
     public BaseNeoServer(MinecraftServer server) {
@@ -99,6 +105,20 @@ public abstract class BaseNeoServer implements OPanelServer {
     @Override
     public int getMaxPlayerCount() {
         return server.getMaxPlayers();
+    }
+
+    @Override
+    public int getDefaultOpPermissionLevel() {
+        return server.getOperatorUserPermissionLevel();
+    }
+
+    public static void addOperator(PlayerList playerManager, GameProfile profile, int level) {
+        if(EventHooks.onPermissionChanged(profile, level, playerManager)) return;
+
+        ServerOpList operators = playerManager.getOps();
+        operators.add(new ServerOpListEntry(profile, level, operators.canBypassPlayerLimit(profile)));
+        ServerPlayer player = playerManager.getPlayer(profile.getId());
+        if(player != null) playerManager.sendPlayerPermissionLevel(player);
     }
 
     @Override

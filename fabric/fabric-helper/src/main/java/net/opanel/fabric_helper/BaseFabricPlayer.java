@@ -7,11 +7,12 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.WorldSavePath;
 import net.opanel.common.OPanelPlayer;
 import net.opanel.common.OPanelPlayerPosition;
+import net.opanel.common.features.PlayerPermissionLevelFeature;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 
-public abstract class BaseFabricPlayer implements OPanelPlayer {
+public abstract class BaseFabricPlayer implements OPanelPlayer, PlayerPermissionLevelFeature {
     protected final ServerPlayerEntity player;
     protected final MinecraftServer server;
     protected final PlayerManager playerManager;
@@ -70,6 +71,32 @@ public abstract class BaseFabricPlayer implements OPanelPlayer {
     public boolean isBanned() {
         return false;
     }
+
+    @Override
+    public void giveOp() {
+        server.executeSync(() -> {
+            if(!isOp()) addOperator(null);
+        });
+    }
+
+    @Override
+    public boolean setPermissionLevel(int level) {
+        return server.submit(() -> {
+            if(isOp() && getPermissionLevel() == level) return true;
+            addOperator(level);
+            return isOp() && getPermissionLevel() == level;
+        }).join();
+    }
+
+    @Override
+    public void depriveOp() {
+        server.executeSync(() -> {
+            if(isOp()) removeOperator();
+        });
+    }
+
+    protected abstract void addOperator(Integer level);
+    protected abstract void removeOperator();
 
     @Override
     public String getBanReason() { return null; }

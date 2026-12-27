@@ -8,7 +8,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use pumpkin_util::GameMode;
+use pumpkin_util::{GameMode, PermissionLvl};
 use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -16,7 +16,7 @@ use uuid::Uuid;
 use super::control::EmptyPayload;
 use crate::{
     opanel::OPanel,
-    player::{Player, PlayerError},
+    player::{OperatorAction, Player, PlayerError},
     utils::base64::decode_string,
     web::response::{ApiError, ApiResponse},
 };
@@ -24,13 +24,19 @@ use crate::{
 #[derive(Debug, Default, Deserialize)]
 pub(super) struct PlayerQuery {
     uuid: Option<String>,
+    level: Option<String>,
     r: Option<String>,
     gm: Option<String>,
 }
 
 pub(super) async fn get_players_overview(State(opanel): State<Arc<OPanel>>) -> Response {
     let server = &opanel.context().server;
-    ApiResponse::ok(json!({"maxPlayerCount": server.max_players(), "whitelist": server.white_list.load(Ordering::Relaxed)})).into_response()
+    ApiResponse::ok(json!({
+        "maxPlayerCount": server.max_players(),
+        "whitelist": server.white_list.load(Ordering::Relaxed),
+        "defaultOpPermissionLevel": server.basic_config.op_permission_level
+    }))
+    .into_response()
 }
 
 pub(super) async fn get_players(State(opanel): State<Arc<OPanel>>) -> Result<Response, ApiError> {
@@ -46,8 +52,13 @@ pub(super) async fn give_op(
     State(opanel): State<Arc<OPanel>>,
     Query(query): Query<PlayerQuery>,
 ) -> Result<Response, ApiError> {
-    apply(opanel, query, |player, _| {
-        player.set_operator(true);
+    apply(opanel, query, |player, query| {
+        let level = query
+            .level
+            .as_deref()
+            .map(parse_permission_level)
+            .transpose()?;
+        player.set_operator(OperatorAction::Grant(level));
         Ok(())
     })
     .await
@@ -58,7 +69,7 @@ pub(super) async fn deprive_op(
     Query(query): Query<PlayerQuery>,
 ) -> Result<Response, ApiError> {
     apply(opanel, query, |player, _| {
-        player.set_operator(false);
+        player.set_operator(OperatorAction::Revoke);
         Ok(())
     })
     .await
@@ -150,6 +161,17 @@ fn parse_uuid(value: Option<&str>) -> Result<Uuid, ApiError> {
         .map_err(|_| bad_request("Invalid UUID."))
 }
 
+fn parse_permission_level(value: &str) -> Result<PermissionLvl, ApiError> {
+    match value {
+        "0" => Ok(PermissionLvl::Zero),
+        "1" => Ok(PermissionLvl::One),
+        "2" => Ok(PermissionLvl::Two),
+        "3" => Ok(PermissionLvl::Three),
+        "4" => Ok(PermissionLvl::Four),
+        _ => Err(bad_request("Invalid permission level.")),
+    }
+}
+
 fn parse_game_mode(value: Option<&str>) -> Result<GameMode, ApiError> {
     GameMode::from_str(value.ok_or_else(|| bad_request("Gamemode is required."))?)
         .map_err(|_| bad_request("Invalid gamemode."))
@@ -175,6 +197,23 @@ fn internal_error(error: impl std::fmt::Display) -> ApiError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn permission_levels_are_single_digits_from_zero_to_four() {
+        for value in ["0", "1", "2", "3", "4"] {
+            let level = parse_permission_level(value).unwrap();
+            assert_eq!(json!(level), json!(value.parse::<u8>().unwrap()));
+        }
+        for value in ["", "-1", "5", "00", "+1", " 2", "2.5", "invalid"] {
+            assert_eq!(
+                parse_permission_level(value)
+                    .unwrap_err()
+                    .into_response()
+                    .status(),
+                StatusCode::BAD_REQUEST
+            );
+        }
+    }
 
     #[test]
     fn missing_or_invalid_targets_and_modes_are_bad_requests() {

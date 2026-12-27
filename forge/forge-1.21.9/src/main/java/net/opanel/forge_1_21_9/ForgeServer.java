@@ -8,8 +8,13 @@ import net.minecraft.network.protocol.status.ServerStatus;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.IpBanListEntry;
+import net.minecraft.server.players.NameAndId;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.server.players.ServerOpList;
+import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.forgespi.language.IModInfo;
 import net.minecraftforge.forgespi.locating.IModFile;
@@ -147,6 +152,25 @@ public class ForgeServer extends BaseForgeServer implements OPanelServer, CodeOf
             return list;
         }
         return list;
+    }
+
+    @Override
+    public int getDefaultOpPermissionLevel() {
+        return server.operatorUserPermissionLevel();
+    }
+
+    public static void addOperator(PlayerList playerManager, NameAndId nameAndId, Integer level) {
+        if(level == null) {
+            playerManager.op(nameAndId);
+            return;
+        }
+        // Forge 1.21.9 passes the server default to the event even when PlayerList.op receives a level.
+        if(ForgeEventFactory.onPermissionChanged(nameAndId, level, playerManager)) return;
+
+        ServerOpList operators = playerManager.getOps();
+        operators.add(new ServerOpListEntry(nameAndId, level, operators.canBypassPlayerLimit(nameAndId)));
+        ServerPlayer player = playerManager.getPlayer(nameAndId.id());
+        if(player != null) playerManager.sendPlayerPermissionLevel(player);
     }
 
     @Override

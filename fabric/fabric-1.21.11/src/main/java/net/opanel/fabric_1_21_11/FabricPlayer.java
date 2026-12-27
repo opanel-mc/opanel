@@ -1,5 +1,7 @@
 package net.opanel.fabric_1_21_11;
 
+import net.minecraft.command.permission.LeveledPermissionPredicate;
+import net.minecraft.command.permission.PermissionLevel;
 import net.minecraft.server.*;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
@@ -10,6 +12,7 @@ import net.opanel.common.OPanelPlayer;
 import net.opanel.fabric_helper.BaseFabricPlayer;
 
 import java.util.Date;
+import java.util.Optional;
 
 public class FabricPlayer extends BaseFabricPlayer implements OPanelPlayer {
     public FabricPlayer(ServerPlayerEntity player, MinecraftServer server) {
@@ -34,6 +37,11 @@ public class FabricPlayer extends BaseFabricPlayer implements OPanelPlayer {
     }
 
     @Override
+    public int getPermissionLevel() {
+        return server.getPermissionLevel(new PlayerConfigEntry(profile)).getLevel().getLevel();
+    }
+
+    @Override
     public OPanelGameMode getGameMode() {
         if(player == null) return null;
 
@@ -49,14 +57,15 @@ public class FabricPlayer extends BaseFabricPlayer implements OPanelPlayer {
     }
 
     @Override
-    public void giveOp() {
-        if(isOp()) return;
-        playerManager.addToOperators(new PlayerConfigEntry(profile));
+    protected void addOperator(Integer level) {
+        Optional<LeveledPermissionPredicate> permissions = Optional.ofNullable(level)
+                .map(PermissionLevel::fromLevel)
+                .map(LeveledPermissionPredicate::fromLevel);
+        playerManager.addToOperators(new PlayerConfigEntry(profile), permissions, Optional.empty());
     }
 
     @Override
-    public void depriveOp() {
-        if(!isOp()) return;
+    protected void removeOperator() {
         playerManager.removeFromOperators(new PlayerConfigEntry(profile));
     }
 

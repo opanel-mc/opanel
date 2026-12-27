@@ -86,7 +86,7 @@ mod tests {
             "name": "Steve", "uuid": Uuid::nil(), "isOnline": true, "isBanned": true,
             "gamemode": "survival", "banReason": STANDARD.encode("禁止进入"), "ping": 42,
             "ip": "127.0.0.1", "position": {"x": 1}, "isOp": true, "isWhitelisted": true,
-            "joinTime": 100, "futurePrivateField": "secret"
+            "permissionLevel": 3, "joinTime": 100, "futurePrivateField": "secret"
         }))
         .unwrap();
         assert_eq!(

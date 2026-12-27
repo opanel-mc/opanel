@@ -1,4 +1,4 @@
-import type { GameMode, LuckPermsNode } from "@/lib/types";
+import type { GameMode, LuckPermsNode, PermissionLevel } from "@/lib/types";
 import { toast } from "sonner";
 import { sendDeleteRequest, sendPostRequest, toastError } from "@/lib/api";
 import { gameModeToString, stringToBase64, validateIpv4Address } from "@/lib/utils";
@@ -8,16 +8,21 @@ export type PlayerGroupMembership = Pick<LuckPermsNode, "contexts" | "expiry"> &
   group: string
 };
 
-export async function giveOp(uuid: string, doToast = true) {
+export async function giveOp(uuid: string, level?: PermissionLevel, doToast = true) {
   try {
-    await sendPostRequest(`/api/players/op?uuid=${uuid}`);
+    const levelParam = level !== undefined ? `&level=${level}` : "";
+    await sendPostRequest(`/api/players/op?uuid=${uuid}${levelParam}`);
     doToast && toast.success($("players.action.op.success"));
+    return true;
   } catch (e: any) {
     toastError(e, $("players.action.op.error"), [
       [400, $("common.error.400")],
       [401, $("common.error.401")],
-      [404, $("players.action.op.error.404")]
+      [403, $("players.action.op.error.403")],
+      [404, $("players.action.op.error.404")],
+      [503, $("players.action.op.error.503")]
     ]);
+    return false;
   }
 }
 
@@ -25,12 +30,14 @@ export async function depriveOp(uuid: string, doToast = true) {
   try {
     await sendPostRequest(`/api/players/deop?uuid=${uuid}`);
     doToast && toast.success($("players.action.deop.success"));
+    return true;
   } catch (e: any) {
     toastError(e, $("players.action.deop.error"), [
       [400, $("common.error.400")],
       [401, $("common.error.401")],
       [404, $("players.action.deop.error.404")]
     ]);
+    return false;
   }
 }
 

@@ -38,6 +38,11 @@ public class FabricOfflinePlayer extends BaseFabricOfflinePlayer implements OPan
     }
 
     @Override
+    public int getPermissionLevel() {
+        return playerManager.getServer().getPermissionLevel(configEntry);
+    }
+
+    @Override
     public boolean isBanned() {
         return playerManager.getUserBanList().contains(configEntry);
     }
@@ -78,14 +83,12 @@ public class FabricOfflinePlayer extends BaseFabricOfflinePlayer implements OPan
     }
 
     @Override
-    public void giveOp() {
-        if(isOp()) return;
-        playerManager.addToOperators(configEntry);
+    protected void addOperator(Integer level) {
+        playerManager.addToOperators(configEntry, Optional.ofNullable(level), Optional.empty());
     }
 
     @Override
-    public void depriveOp() {
-        if(!isOp()) return;
+    protected void removeOperator() {
         playerManager.removeFromOperators(configEntry);
     }
 

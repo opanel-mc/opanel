@@ -4,6 +4,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.*;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.players.*;
 import net.opanel.common.OPanelGameMode;
 import net.opanel.common.OPanelPlayer;
@@ -36,6 +38,11 @@ public class ForgeOfflinePlayer extends BaseForgeOfflinePlayer implements OPanel
     @Override
     public boolean isOp() {
         return playerManager.isOp(nameAndId);
+    }
+
+    @Override
+    public int getPermissionLevel() {
+        return playerManager.getServer().getProfilePermissions(nameAndId).level().id();
     }
 
     @Override
@@ -79,14 +86,15 @@ public class ForgeOfflinePlayer extends BaseForgeOfflinePlayer implements OPanel
     }
 
     @Override
-    public void giveOp() {
-        if(isOp()) return;
-        playerManager.op(nameAndId);
+    protected void addOperator(Integer level) {
+        Optional<LevelBasedPermissionSet> permissions = Optional.ofNullable(level)
+                .map(PermissionLevel::byId)
+                .map(LevelBasedPermissionSet::forLevel);
+        playerManager.op(nameAndId, permissions, Optional.empty());
     }
 
     @Override
-    public void depriveOp() {
-        if(!isOp()) return;
+    protected void removeOperator() {
         playerManager.deop(nameAndId);
     }
 

@@ -1,9 +1,13 @@
 package net.opanel.fabric_1_20_5;
 
+import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.gamerule.v1.rule.DoubleRule;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.BannedIpEntry;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.OperatorEntry;
+import net.minecraft.server.OperatorList;
+import net.minecraft.server.PlayerManager;
 import net.minecraft.server.ServerMetadata;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
@@ -142,6 +146,23 @@ public class FabricServer extends BaseFabricServer implements OPanelServer {
             return list;
         }
         return list;
+    }
+
+    @Override
+    public int getDefaultOpPermissionLevel() {
+        return server.getOpPermissionLevel();
+    }
+
+    public static void addOperator(PlayerManager playerManager, GameProfile profile, Integer level) {
+        if(level == null) {
+            playerManager.addToOperators(profile);
+            return;
+        }
+
+        OperatorList operators = playerManager.getOpList();
+        operators.add(new OperatorEntry(profile, level, operators.canBypassPlayerLimit(profile)));
+        ServerPlayerEntity player = playerManager.getPlayer(profile.getId());
+        if(player != null) playerManager.sendCommandTree(player);
     }
 
     @Override

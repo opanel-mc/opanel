@@ -1,6 +1,12 @@
 "use client";
 
-import type { LuckPermsUserGroupsResponse, Player, PlayersResponse, UnnamedPlayer } from "@/lib/types";
+import type {
+  LuckPermsUserGroupsResponse,
+  PermissionLevel,
+  Player,
+  PlayersResponse,
+  UnnamedPlayer
+} from "@/lib/types";
 import { useContext, useEffect, useMemo, useState } from "react";
 import {
   Ban, 
@@ -50,6 +56,7 @@ export default function Players() {
   const [unnamedPlayers, setUnnamedPlayers] = useState<UnnamedPlayer[]>([]);
   const [permissionGroups, setPermissionGroups] = useState<Record<string, string[]>>({});
   const [maxPlayerCount, setMaxPlayerCount] = useState<number>(0);
+  const [defaultOpPermissionLevel, setDefaultOpPermissionLevel] = useState<PermissionLevel>();
   const [isWhitelistEnabled, setWhitelistEnabledState] = useState(false);
   const [currentTab, setCurrentTab] = useState<TabValueType>(getSettings("state.players.tab"));
   const [searchString, setSearchString] = useState<string>("");
@@ -59,8 +66,9 @@ export default function Players() {
   const bannedPlayers = useMemo(() => sortedPlayers.filter(({ isBanned }) => isBanned), [sortedPlayers]);
   const client = useWebSocket(PlayersClient);
 
-  const withPermissionGroups = (player: Player) => ({
+  const toPlayerRow = (player: Player) => ({
     ...player,
+    defaultOpPermissionLevel,
     permissionGroups: versionCtx?.luckPerms ? permissionGroups[player.uuid] ?? [] : undefined
   });
 
@@ -68,6 +76,7 @@ export default function Players() {
     try {
       const res = await sendGetRequest<PlayersResponse>("/api/players");
       setMaxPlayerCount(res.maxPlayerCount);
+      setDefaultOpPermissionLevel(res.defaultOpPermissionLevel);
       setWhitelistEnabledState(res.whitelist);
     } catch (e: any) {
       toastError(e, $("players.error"), [
@@ -375,7 +384,7 @@ export default function Players() {
                 ...nonBannedPlayers.filter(({ name, isOnline, isOp }) => name.toLowerCase().includes(searchString.toLowerCase()) && !isOnline && isOp),
                 ...nonBannedPlayers.filter(({ name, isOnline, isOp }) => name.toLowerCase().includes(searchString.toLowerCase()) && !isOnline && !isOp),
                 ...unnamedPlayers,
-              ].map(withPermissionGroups)
+              ].map(toPlayerRow)
             }
             getRowId={(player) => player.uuid}
             pagination
@@ -385,7 +394,7 @@ export default function Players() {
         <TabsContent value="banned-list">
           <DataTable
             columns={bannedColumns}
-            data={bannedPlayers.filter(({ name }) => name.toLowerCase().includes(searchString.toLowerCase())).map(withPermissionGroups)}
+            data={bannedPlayers.filter(({ name }) => name.toLowerCase().includes(searchString.toLowerCase())).map(toPlayerRow)}
             getRowId={(player) => player.uuid}
             pagination
             paginationQueryKey="banned-page"

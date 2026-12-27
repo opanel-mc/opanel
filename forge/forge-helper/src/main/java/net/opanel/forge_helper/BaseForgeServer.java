@@ -10,6 +10,7 @@ import net.opanel.common.OPanelPlayer;
 import net.opanel.common.OPanelPlugin;
 import net.opanel.common.OPanelServer;
 import net.opanel.common.ServerType;
+import net.opanel.common.features.PermissionLevelFeature;
 import net.opanel.exception.ActLaterException;
 import net.opanel.exception.ServerStoppingException;
 
@@ -23,7 +24,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.regex.Matcher;
 
-public abstract class BaseForgeServer implements OPanelServer {
+public abstract class BaseForgeServer implements OPanelServer, PermissionLevelFeature {
     protected final MinecraftServer server;
 
     public BaseForgeServer(MinecraftServer server) {

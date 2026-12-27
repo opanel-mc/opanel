@@ -3,6 +3,8 @@ package net.opanel.forge_1_21_11;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.players.UserBanList;
 import net.minecraft.server.players.UserBanListEntry;
@@ -13,6 +15,7 @@ import net.opanel.common.OPanelPlayer;
 import net.opanel.forge_helper.BaseForgePlayer;
 
 import java.util.Date;
+import java.util.Optional;
 
 public class ForgePlayer extends BaseForgePlayer implements OPanelPlayer {
     public ForgePlayer(ServerPlayer player, MinecraftServer server) {
@@ -37,6 +40,11 @@ public class ForgePlayer extends BaseForgePlayer implements OPanelPlayer {
     }
 
     @Override
+    public int getPermissionLevel() {
+        return server.getProfilePermissions(new NameAndId(profile)).level().id();
+    }
+
+    @Override
     public OPanelGameMode getGameMode() {
         if(player == null) return null;
 
@@ -51,14 +59,15 @@ public class ForgePlayer extends BaseForgePlayer implements OPanelPlayer {
     }
 
     @Override
-    public void giveOp() {
-        if(isOp()) return;
-        playerManager.op(new NameAndId(profile));
+    protected void addOperator(Integer level) {
+        Optional<LevelBasedPermissionSet> permissions = Optional.ofNullable(level)
+                .map(PermissionLevel::byId)
+                .map(LevelBasedPermissionSet::forLevel);
+        playerManager.op(new NameAndId(profile), permissions, Optional.empty());
     }
 
     @Override
-    public void depriveOp() {
-        if(!isOp()) return;
+    protected void removeOperator() {
         playerManager.deop(new NameAndId(profile));
     }
 

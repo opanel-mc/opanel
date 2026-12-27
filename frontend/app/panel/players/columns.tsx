@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import type { Player } from "@/lib/types";
+import type { PermissionLevel, Player } from "@/lib/types";
 import Link from "next/link";
 import {
   Backpack, 
@@ -33,6 +33,7 @@ import { $ } from "@/lib/i18n";
 import { PlayerAvatar } from "@/components/player-avatar";
 
 type PlayerRow = Player & {
+  defaultOpPermissionLevel?: PermissionLevel
   permissionGroups?: string[]
 };
 
@@ -65,7 +66,11 @@ export const playerColumns: ColumnDef<PlayerRow>[] = [
     cell: ({ row }) => {
       const { name } = row.original;
       return (
-        <PlayerSheet player={row.original} permissionGroups={row.original.permissionGroups} asChild>
+        <PlayerSheet
+          player={row.original}
+          defaultOpPermissionLevel={row.original.defaultOpPermissionLevel}
+          permissionGroups={row.original.permissionGroups}
+          asChild>
           {
             name
             ? (
@@ -159,15 +164,21 @@ export const playerColumns: ColumnDef<PlayerRow>[] = [
     accessorKey: "isOp",
     enableSorting: true,
     header: () => <span className="block text-center">OP</span>,
-    cell: ({ row }) => (
-      <div className="flex justify-center">
-        {
-          row.original.isOp
-          ? <Check size={18} color="var(--color-muted-foreground)"/>
-          : <></>
-        }
-      </div>
-    )
+    cell: ({ row }) => {
+      const { isOp, permissionLevel } = row.original;
+      if(!isOp) return null;
+
+      return (
+        <div className="flex justify-center items-center gap-1.5">
+          <Check size={18} color="var(--color-muted-foreground)"/>
+          {permissionLevel !== undefined && (
+            <Badge variant="outline" title={$("players.edit.form.permission-level.label")}>
+              {permissionLevel}
+            </Badge>
+          )}
+        </div>
+      );
+    }
   },
   {
     id: "actions",
@@ -262,7 +273,11 @@ export const bannedColumns: ColumnDef<PlayerRow>[] = [
     cell: ({ row }) => {
       const { name } = row.original;
       return (
-        <PlayerSheet player={row.original} permissionGroups={row.original.permissionGroups} asChild>
+        <PlayerSheet
+          player={row.original}
+          defaultOpPermissionLevel={row.original.defaultOpPermissionLevel}
+          permissionGroups={row.original.permissionGroups}
+          asChild>
           <div className="flex items-center gap-2 cursor-pointer">
             <HoverCard closeDelay={100}>
               <HoverCardTrigger>
@@ -309,15 +324,21 @@ export const bannedColumns: ColumnDef<PlayerRow>[] = [
     accessorKey: "isOp",
     enableSorting: true,
     header: () => <span className="block text-center">OP</span>,
-    cell: ({ row }) => (
-      <div className="flex justify-center">
-        {
-          row.original.isOp
-          ? <Check size={18} color="var(--color-muted-foreground)"/>
-          : <></>
-        }
-      </div>
-    )
+    cell: ({ row }) => {
+      const { isOp, permissionLevel } = row.original;
+      if(!isOp) return null;
+
+      return (
+        <div className="flex justify-center items-center gap-1.5">
+          <Check size={18} color="var(--color-muted-foreground)"/>
+          {permissionLevel !== undefined && (
+            <Badge variant="outline" title={$("players.edit.form.permission-level.label")}>
+              {permissionLevel}
+            </Badge>
+          )}
+        </div>
+      );
+    }
   },
   {
     id: "actions",

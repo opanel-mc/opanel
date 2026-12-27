@@ -13,12 +13,13 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.opanel.common.OPanelGameMode;
 import net.opanel.common.OPanelPlayer;
 import net.opanel.common.OPanelPlayerPosition;
+import net.opanel.common.features.PlayerPermissionLevelFeature;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Date;
 
-public abstract class BaseNeoPlayer implements OPanelPlayer {
+public abstract class BaseNeoPlayer implements OPanelPlayer, PlayerPermissionLevelFeature {
     protected final ServerPlayer player;
     protected final MinecraftServer server;
     protected final PlayerList playerManager;
@@ -79,6 +80,11 @@ public abstract class BaseNeoPlayer implements OPanelPlayer {
     }
 
     @Override
+    public int getPermissionLevel() {
+        return server.getProfilePermissions(profile);
+    }
+
+    @Override
     public boolean isBanned() {
         return false;
     }
@@ -99,14 +105,25 @@ public abstract class BaseNeoPlayer implements OPanelPlayer {
 
     @Override
     public void giveOp() {
-        if(isOp()) return;
-        playerManager.op(profile);
+        server.executeBlocking(() -> {
+            if(!isOp()) playerManager.op(profile);
+        });
+    }
+
+    @Override
+    public boolean setPermissionLevel(int level) {
+        return server.submit(() -> {
+            if(isOp() && getPermissionLevel() == level) return true;
+            BaseNeoServer.addOperator(playerManager, profile, level);
+            return isOp() && getPermissionLevel() == level;
+        }).join();
     }
 
     @Override
     public void depriveOp() {
-        if(!isOp()) return;
-        playerManager.deop(profile);
+        server.executeBlocking(() -> {
+            if(isOp()) playerManager.deop(profile);
+        });
     }
 
     @Override

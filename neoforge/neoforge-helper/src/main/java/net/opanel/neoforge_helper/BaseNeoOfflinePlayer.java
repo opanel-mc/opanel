@@ -9,6 +9,7 @@ import net.minecraft.server.players.UserBanList;
 import net.minecraft.server.players.UserBanListEntry;
 import net.minecraft.world.level.storage.LevelResource;
 import net.opanel.common.OPanelPlayer;
+import net.opanel.common.features.PlayerPermissionLevelFeature;
 import net.opanel.exception.MissingPlayerCacheException;
 
 import java.net.InetAddress;
@@ -18,7 +19,7 @@ import java.util.Date;
 import java.util.Optional;
 import java.util.UUID;
 
-public abstract class BaseNeoOfflinePlayer implements OPanelPlayer {
+public abstract class BaseNeoOfflinePlayer implements OPanelPlayer, PlayerPermissionLevelFeature {
     protected final PlayerList playerManager;
     protected final Path playerDataPath;
     private final GameProfile profile;
@@ -95,20 +96,36 @@ public abstract class BaseNeoOfflinePlayer implements OPanelPlayer {
     }
 
     @Override
+    public int getPermissionLevel() {
+        return playerManager.getServer().getProfilePermissions(profile);
+    }
+
+    @Override
     public boolean isBanned() {
         return playerManager.getBans().isBanned(profile);
     }
 
     @Override
     public void giveOp() {
-        if(isOp()) return;
-        playerManager.op(profile);
+        playerManager.getServer().executeBlocking(() -> {
+            if(!isOp()) playerManager.op(profile);
+        });
+    }
+
+    @Override
+    public boolean setPermissionLevel(int level) {
+        return playerManager.getServer().submit(() -> {
+            if(isOp() && getPermissionLevel() == level) return true;
+            BaseNeoServer.addOperator(playerManager, profile, level);
+            return isOp() && getPermissionLevel() == level;
+        }).join();
     }
 
     @Override
     public void depriveOp() {
-        if(!isOp()) return;
-        playerManager.deop(profile);
+        playerManager.getServer().executeBlocking(() -> {
+            if(isOp()) playerManager.deop(profile);
+        });
     }
 
     @Override
