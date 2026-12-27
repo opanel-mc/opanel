@@ -1,6 +1,13 @@
 import type { ConsoleLog, ConsoleLogLevel } from "@/lib/ws/terminal";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach, 
+  beforeEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { TerminalViewer } from "../terminal-viewer";
 
 const DEFAULT_LEVELS: ConsoleLogLevel[] = ["INFO", "WARN", "ERROR"];

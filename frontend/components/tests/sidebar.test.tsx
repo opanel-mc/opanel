@@ -1,5 +1,18 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup, 
+  fireEvent, 
+  render, 
+  screen, 
+  waitFor 
+} from "@testing-library/react";
+import {
+  afterEach, 
+  beforeEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { AppSidebar } from "../app-sidebar";
 import { SidebarContent, SidebarMenuButton, SidebarProvider } from "../ui/sidebar";
 import { VersionContext } from "@/contexts/api-context";

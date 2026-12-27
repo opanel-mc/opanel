@@ -14,7 +14,13 @@ import {
 } from "react";
 import MapTileWorker from "@/lib/map/tile-worker?worker";
 import wasmUrl from "@/wasm-lib/pkg/wasm_lib_bg.wasm?url";
-import { DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, ZOOM_DECIMALS, useMapTiles } from "@/hooks/use-map-tiles";
+import {
+  DEFAULT_ZOOM, 
+  MAX_ZOOM, 
+  MIN_ZOOM, 
+  ZOOM_DECIMALS, 
+  useMapTiles 
+} from "@/hooks/use-map-tiles";
 import { useLatestRef } from "@/hooks/use-latest-ref";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { type ChunksFlushedPayload, MapClient } from "@/lib/ws/map";
@@ -105,7 +111,13 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
     if(!onCoordChange) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
-    const { width, height, zoom, originX, originY } = mapProjection(viewportRef.current);
+    const {
+      width, 
+      height, 
+      zoom, 
+      originX, 
+      originY 
+    } = mapProjection(viewportRef.current);
     if(!width || !height || !rect.width || !rect.height) return;
 
     const px = (e.clientX - rect.left) * width / rect.width;
@@ -310,7 +322,13 @@ const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas
 
       {/** Player avatars (Realtime player positions) */}
       {projection && players?.map(({ uuid, name, position }) => {
-        const { width, height, zoom, originX, originY } = projection;
+        const {
+          width, 
+          height, 
+          zoom, 
+          originX, 
+          originY 
+        } = projection;
         const x = originX + position.x * zoom;
         const z = originY + position.z * zoom;
         if(!width || !height || x < 0 || x > width || z < 0 || z > height) return null;

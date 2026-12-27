@@ -6,7 +6,16 @@ import type { RenderSettings } from "@/lib/map/tile-worker-protocol";
 import type { PlayerMoveData } from "@/lib/ws/players";
 import dynamic from "next/dynamic";
 import { type PropsWithChildren, useEffect, useRef, useState } from "react";
-import { House, MapPinned, Minus, Plus, RotateCw, Search, Settings, Users } from "lucide-react";
+import {
+  House, 
+  MapPinned, 
+  Minus, 
+  Plus, 
+  RotateCw, 
+  Search, 
+  Settings, 
+  Users 
+} from "lucide-react";
 import { toast } from "sonner";
 import { SubPage } from "../sub-page";
 import { ButtonGroup } from "@/components/ui/button-group";

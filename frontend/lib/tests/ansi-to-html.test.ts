@@ -509,7 +509,7 @@ describe("ansi to html", () => {
       const text = "normal, \x1b[1;4;31;mbold, <underline>, and red\x1b[0m, normal";
       const result = "normal, <b><u><span style=\"color:#A00\">bold, &lt;underline&gt;, and red</span></u></b>, normal";
 
-      return test(text, result, {escapeXML: true});
+      return test(text, result, { escapeXML: true });
     });
   });
 
@@ -518,42 +518,42 @@ describe("ansi to html", () => {
       const text = "test\ntest\n";
       const result = "test<br/>test<br/>";
 
-      return test(text, result, {newline: true});
+      return test(text, result, { newline: true });
     });
 
     it("renders multiple line breaks", () => {
       const text = "test\n\ntest\n";
       const result = "test<br/><br/>test<br/>";
 
-      return test(text, result, {newline: true});
+      return test(text, result, { newline: true });
     });
 
     it("renders mac styled line breaks (CR)", () => {
       const text = "test\rtest\r";
       const result = "test<br/>test<br/>";
 
-      return test(text, result, {newline: true});
+      return test(text, result, { newline: true });
     });
 
     it("renders multiple mac styled line breaks (CR)", () => {
       const text = "test\r\rtest\r";
       const result = "test<br/><br/>test<br/>";
 
-      return test(text, result, {newline: true});
+      return test(text, result, { newline: true });
     });
 
     it("renders windows styled line breaks (CR+LF)", () => {
       const text = "testCRLF\r\ntestLF";
       const result = "testCRLF<br/>testLF";
 
-      return test(text, result, {newline: true});
+      return test(text, result, { newline: true });
     });
 
     it("renders windows styled line breaks (multi CR+LF)", () => {
       const text = "testCRLF\r\n\r\ntestLF";
       const result = "testCRLF<br/><br/>testLF";
 
-      return test(text, result, {newline: true});
+      return test(text, result, { newline: true });
     });
 
   });
@@ -563,35 +563,35 @@ describe("ansi to html", () => {
       const text = ["\x1b[31mred", "also red"];
       const result = "<span style=\"color:#A00\">red</span><span style=\"color:#A00\">also red</span>";
 
-      return test(text, result, {stream: true});
+      return test(text, result, { stream: true });
     });
 
     it("persists styles between more than two toHtml() invocations", () => {
       const text = ["\x1b[31mred", "also red", "and red"];
       const result = "<span style=\"color:#A00\">red</span><span style=\"color:#A00\">also red</span><span style=\"color:#A00\">and red</span>";
 
-      return test(text, result, {stream: true});
+      return test(text, result, { stream: true });
     });
 
     it("does not persist styles beyond their usefulness", () => {
       const text = ["\x1b[31mred", "also red", "\x1b[30mblack", "and black"];
       const result = "<span style=\"color:#A00\">red</span><span style=\"color:#A00\">also red</span><span style=\"color:#A00\"><span style=\"color:#000\">black</span></span><span style=\"color:#000\">and black</span>";
 
-      return test(text, result, {stream: true});
+      return test(text, result, { stream: true });
     });
 
     it("removes one state when encountering a reset", () => {
       const text = ["\x1b[1mthis is bold\x1b[0m, but this isn't", " nor is this"];
       const result = "<b>this is bold</b>, but this isn't nor is this";
 
-      return test(text, result, {stream: true});
+      return test(text, result, { stream: true });
     });
 
     it("removes multiple state when encountering a reset", () => {
       const text = ["\x1b[1mthis \x1b[9mis bold\x1b[0m, but this isn't", " nor is this"];
       const result = "<b>this <strike>is bold</strike></b>, but this isn't nor is this";
 
-      return test(text, result, {stream: true});
+      return test(text, result, { stream: true });
     });
   });
 
@@ -600,28 +600,28 @@ describe("ansi to html", () => {
       const text = ["\x1b[31mblue", "not blue"];
       const result = "<span style=\"color:#00A\">blue</span>not blue";
 
-      return test(text, result, {colors: {1: "#00A"}});
+      return test(text, result, { colors: { 1: "#00A" } });
     });
 
     it("renders basic colors with streaming", () => {
       const text = ["\x1b[31mblue", "also blue"];
       const result = "<span style=\"color:#00A\">blue</span><span style=\"color:#00A\">also blue</span>";
 
-      return test(text, result, {stream: true, colors: {1: "#00A"}});
+      return test(text, result, { stream: true, colors: { 1: "#00A" } });
     });
 
     it("renders custom colors and default colors", () => {
       const text = ["\x1b[31mblue", "not blue", "\x1b[94mlight blue", "not colored"];
       const result = "<span style=\"color:#00A\">blue</span>not blue<span style=\"color:#55F\">light blue</span>not colored";
 
-      return test(text, result, {colors: {1: "#00A"}});
+      return test(text, result, { colors: { 1: "#00A" } });
     });
 
     it("renders custom colors and default colors together", () => {
       const text = ["\x1b[31mblue", "not blue", "\x1b[94mlight blue", "not colored"];
       const result = "<span style=\"color:#00A\">blue</span>not blue<span style=\"color:#55F\">light blue</span>not colored";
 
-      return test(text, result, {colors: {1: "#00A"}});
+      return test(text, result, { colors: { 1: "#00A" } });
     });
 
     it("renders custom 8/ 16 colors", () => {
@@ -630,7 +630,7 @@ describe("ansi to html", () => {
       const text = ["\x1b[94mlighter blue"];
       const result = "<span style=\"color:#33F\">lighter blue</span>";
 
-      return test(text, result, {colors: {12: "#33F"}});
+      return test(text, result, { colors: { 12: "#33F" } });
     });
 
     it("renders custom 256 colors", () => {
@@ -639,7 +639,7 @@ describe("ansi to html", () => {
       const text = ["\x1b[38;5;125mdark red", "then \x1b[38;5;126msome other color"];
       const result = "<span style=\"color:#af005f\">dark red</span>then <span style=\"color:#af225f\">some other color</span>";
 
-      return test(text, result, {colors: {126: "#af225f"}});
+      return test(text, result, { colors: { 126: "#af225f" } });
     });
   });
 });

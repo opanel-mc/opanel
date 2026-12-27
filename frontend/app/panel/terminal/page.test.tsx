@@ -1,6 +1,19 @@
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup, 
+  fireEvent, 
+  render, 
+  screen, 
+  waitFor 
+} from "@testing-library/react";
+import {
+  afterEach, 
+  beforeEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { toast } from "sonner";
 import { createMockTerminalWsClient, createTerminalSettingsState } from "@/test/terminal-helper";
 import { createMockVersionContext } from "@/test/contexts-helper";
@@ -51,7 +64,15 @@ vi.mock("@/components/terminal-viewer", () => ({
 }));
 
 vi.mock("@/components/autocomplete-input", () => ({
-  AutocompleteInput: ({ ref, onInput, onKeyDown, itemList, enabled, prefix, ...props }: any) => (
+  AutocompleteInput: ({
+    ref, 
+    onInput, 
+    onKeyDown, 
+    itemList, 
+    enabled, 
+    prefix, 
+    ...props 
+  }: any) => (
     <input
       data-testid="terminal-input"
       data-prefix={prefix}
@@ -389,7 +410,8 @@ describe("test terminal page", () => {
     fireEvent.click(screen.getByRole("button", { name: "create-shortcut" }));
     const helloShortcutButton = await screen.findByRole("button", { name: "Hello Shortcut" });
     expect(sendPostRequest).toHaveBeenCalledWith("/api/terminal/shortcuts", {
-      name: "Hello Shortcut", command: "say hello"
+      name: "Hello Shortcut", 
+      command: "say hello"
     });
     expect(changeSettingsSpy).not.toHaveBeenCalledWith("terminal.shortcuts", expect.anything());
     input.blur();

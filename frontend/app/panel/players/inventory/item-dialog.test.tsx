@@ -6,7 +6,13 @@ import {
   screen,
   waitFor
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach, 
+  describe, 
+  expect, 
+  it, 
+  vi 
+} from "vitest";
 import { InventoryTextureContext } from "@/contexts/inventory-texture-context";
 import { InventoryTooltipContext } from "@/contexts/inventory-tooltip-context";
 import { InventoryType } from "@/lib/types";
@@ -70,7 +76,13 @@ function renderItemDialog(options?: {
     </InventoryTextureContext.Provider>
   );
 
-  return { ...elem, updateItemNBT, itemStack, ctx, textures };
+  return {
+    ...elem, 
+    updateItemNBT, 
+    itemStack, 
+    ctx, 
+    textures 
+  };
 }
 
 function getContainerGrid(): HTMLElement {

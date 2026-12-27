@@ -324,7 +324,7 @@ function pushTag(stack: StyleTag[], tag: string, style?: string): string {
   }
 
   const opening = `<${tag}${style ? ` style="${style}"` : ""}>`;
-  stack.push({tag, opening});
+  stack.push({ tag, opening });
 
   return opening;
 }
@@ -512,7 +512,7 @@ function tokenize(text: string, options: ResolvedOptions, callback: (token: Toke
     text = text.replace(handler.pattern, handler.sub);
   }
 
-  let {length} = text;
+  let { length } = text;
 
   outer:
   while(length > 0) {
@@ -563,7 +563,7 @@ function tokenize(text: string, options: ResolvedOptions, callback: (token: Toke
 function updateStickyStack(stickyStack: StickyToken[], token: Token, data: TokenData): StickyToken[] {
   if(token !== "text") {
     stickyStack = stickyStack.filter(notCategory(categoryForCode(data)));
-    stickyStack.push({token, data, category: categoryForCode(data)});
+    stickyStack.push({ token, data, category: categoryForCode(data) });
   }
 
   return stickyStack;
@@ -602,7 +602,7 @@ export default class Filter {
    */
   toHtml(input: string | string[]): string {
     input = typeof input === "string" ? [input] : input;
-    const {stack, options} = this;
+    const { stack, options } = this;
     const buf: string[] = [];
     let hyperlink = options.stream ? this.hyperlink : null;
 

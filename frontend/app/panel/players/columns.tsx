@@ -1,7 +1,17 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Player } from "@/lib/types";
 import Link from "next/link";
-import { Backpack, Ban, BrushCleaning, Check, Pencil, ShieldHalf, ShieldOff, UserMinus, UserStar } from "lucide-react";
+import {
+  Backpack, 
+  Ban, 
+  BrushCleaning, 
+  Check, 
+  Pencil, 
+  ShieldHalf, 
+  ShieldOff, 
+  UserMinus, 
+  UserStar 
+} from "lucide-react";
 import { base64ToString, gameModeToString } from "@/lib/utils";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Badge } from "@/components/ui/badge";

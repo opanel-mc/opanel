@@ -1,4 +1,10 @@
-import type { APIResponse, ExtensionPage, MonitorData, InfoResponse, VersionResponse } from "@/lib/types";
+import type {
+  APIResponse, 
+  ExtensionPage, 
+  MonitorData, 
+  InfoResponse, 
+  VersionResponse 
+} from "@/lib/types";
 import React from "react";
 
 function getAPIContext<R>() {

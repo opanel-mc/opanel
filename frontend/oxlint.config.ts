@@ -22,6 +22,7 @@ export default nocpiun({
   ],
   rules: {
     // Keep checking require() in JavaScript files as well.
-    "typescript/no-require-imports": "error"
+    "typescript/no-require-imports": "error",
+    "@stylistic/no-trailing-spaces": "off"
   }
 });

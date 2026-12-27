@@ -8,7 +8,13 @@ import { $ } from "@/lib/i18n";
 import { ConfigItem, ConfigSection } from "@/components/config-item";
 import { Switch } from "@/components/ui/switch";
 import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
-import { Interface, InterfaceDescription, InterfaceRequest, InterfaceResponse, InterfaceSection } from "./interface";
+import {
+  Interface, 
+  InterfaceDescription, 
+  InterfaceRequest, 
+  InterfaceResponse, 
+  InterfaceSection 
+} from "./interface";
 import { Text } from "@/components/i18n-text";
 import { useLoadingDone } from "@/hooks/use-loading-done";
 import { Button } from "@/components/ui/button";
@@ -176,7 +182,13 @@ export default function OpenAPI() {
               enabled={interfaceStates[name] ?? false}
               disabled={interfaceStates[name] === undefined || updatingInterfaces.has(name)}
               onEnabledChange={(enabled) => handleToggleInterface(name, enabled)}>
-              {endpoints.map(({ method, route, description, request, response }) => (
+              {endpoints.map(({
+                method, 
+                route, 
+                description, 
+                request, 
+                response 
+              }) => (
                 <Interface
                   key={`${method}-${route}`}
                   method={method}

@@ -1,5 +1,14 @@
 import { useContext, useRef, useState } from "react";
-import { Box, Pencil, PenLine, Power, RefreshCw, RotateCw, Settings, UserPen } from "lucide-react";
+import {
+  Box, 
+  Pencil, 
+  PenLine, 
+  Power, 
+  RefreshCw, 
+  RotateCw, 
+  Settings, 
+  UserPen 
+} from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { base64ToString, cn } from "@/lib/utils";

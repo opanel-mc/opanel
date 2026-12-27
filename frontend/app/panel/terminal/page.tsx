@@ -9,7 +9,18 @@ import {
   useRef,
   useState
 } from "react";
-import { ArrowUp, CaseSensitive, Filter, Maximize, Minimize, Pen, Plus, Regex, TextSearch, X } from "lucide-react";
+import {
+  ArrowUp, 
+  CaseSensitive, 
+  Filter, 
+  Maximize, 
+  Minimize, 
+  Pen, 
+  Plus, 
+  Regex, 
+  TextSearch, 
+  X 
+} from "lucide-react";
 import { toast } from "sonner";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { TerminalViewer } from "@/components/terminal-viewer";

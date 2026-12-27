@@ -1,5 +1,43 @@
 import type { GamerulePreset } from ".";
-import { Axe, BedDouble, Bomb, BookMarked, BowArrow, Boxes, BugOff, Cat, Clock, ClockFading, CloudSunRain, Flame, Gauge, GitBranch, HandCoins, Handshake, HeartMinus, HeartPlus, Hourglass, Link, MapPin, Megaphone, Minimize2, MountainSnow, Pickaxe, Radius, Settings, ShieldCheck, Skull, Snowflake, Sprout, Sword, Swords, Trophy, Volume2, Waves, WavesLadder } from "lucide-react";
+import {
+  Axe, 
+  BedDouble, 
+  Bomb, 
+  BookMarked, 
+  BowArrow, 
+  Boxes, 
+  BugOff, 
+  Cat, 
+  Clock, 
+  ClockFading, 
+  CloudSunRain, 
+  Flame, 
+  Gauge, 
+  GitBranch, 
+  HandCoins, 
+  Handshake, 
+  HeartMinus, 
+  HeartPlus, 
+  Hourglass, 
+  Link, 
+  MapPin, 
+  Megaphone, 
+  Minimize2, 
+  MountainSnow, 
+  Pickaxe, 
+  Radius, 
+  Settings, 
+  ShieldCheck, 
+  Skull, 
+  Snowflake, 
+  Sprout, 
+  Sword, 
+  Swords, 
+  Trophy, 
+  Volume2, 
+  Waves, 
+  WavesLadder 
+} from "lucide-react";
 
 /** @see https://zh.minecraft.wiki/w/游戏规则#游戏规则列表 */
 const gamerulePresets: GamerulePreset[] = [

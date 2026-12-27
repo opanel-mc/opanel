@@ -2,7 +2,13 @@
 
 import type { Item } from "minecraft-textures";
 import type { InventoryType, ItemStack, PlayerInventory } from "@/lib/types";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  useCallback, 
+  useContext, 
+  useEffect, 
+  useRef, 
+  useState 
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Backpack } from "lucide-react";

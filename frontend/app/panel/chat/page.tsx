@@ -8,7 +8,13 @@ import {
   useState
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownToLine, ArrowUp, BrushCleaning, History, MessageSquareMore } from "lucide-react";
+import {
+  ArrowDownToLine, 
+  ArrowUp, 
+  BrushCleaning, 
+  History, 
+  MessageSquareMore 
+} from "lucide-react";
 import { v7 as uuidv7 } from "uuid";
 import { SubPage } from "../sub-page";
 import { Alert } from "@/components/alert";

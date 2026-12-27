@@ -10,7 +10,14 @@ type NodeData = Pick<LuckPermsNode, "key" | "value" | "contexts" | "expiry">;
 const EXPIRY_MINUTE_FORMAT = "YYYY-MM-DDTHH:mm";
 export const EXPIRY_SECOND_FORMAT = "YYYY-MM-DDTHH:mm:ss";
 
-export function getNodeRowId({ type, key, value, contexts, expiry, source }: LuckPermsNode) {
+export function getNodeRowId({
+  type, 
+  key, 
+  value, 
+  contexts, 
+  expiry, 
+  source 
+}: LuckPermsNode) {
   // Contexts are unordered. Only a change to the rule should close its dialogs.
   const entries = Object.keys(contexts).sort().map((name) => [name, [...contexts[name]].sort()]);
   return JSON.stringify([type, key, value, entries, expiry, source]);

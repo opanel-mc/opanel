@@ -1,8 +1,23 @@
 "use client";
 
 import type { Plugin, PluginsResponse } from "@/lib/types";
-import { type DragEvent, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Blocks, Download, PackageCheck, PackageX, RotateCw, Search, Upload } from "lucide-react";
+import {
+  type DragEvent, 
+  useContext, 
+  useEffect, 
+  useMemo, 
+  useRef, 
+  useState 
+} from "react";
+import {
+  Blocks, 
+  Download, 
+  PackageCheck, 
+  PackageX, 
+  RotateCw, 
+  Search, 
+  Upload 
+} from "lucide-react";
 import { toast } from "sonner";
 import download from "downloadjs";
 import { SubPage } from "../sub-page";
@@ -124,7 +139,14 @@ export default function Plugins() {
   const handleExportList = () => {
     const exportPlugins: ExportPlugin[] = plugins
       .filter(({ loaded }) => loaded)
-      .map(({ fileName, name, version, description, authors, website }) => ({
+      .map(({
+        fileName, 
+        name, 
+        version, 
+        description, 
+        authors, 
+        website 
+      }) => ({
         fileName: base64ToString(fileName),
         name,
         version,
