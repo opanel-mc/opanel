@@ -30,7 +30,8 @@ const types = {
   weight: $("permissions.groups.weight")
 };
 
-const EXPIRY_FORMAT = "YYYY-MM-DDTHH:mm:ss";
+const EXPIRY_MINUTE_FORMAT = "YYYY-MM-DDTHH:mm";
+const EXPIRY_SECOND_FORMAT = "YYYY-MM-DDTHH:mm:ss";
 
 const formSchema = z.object({
   type: z.enum(["permission", "inheritance", "prefix", "suffix", "weight"]),
@@ -77,13 +78,21 @@ function NodeForm({
   onSaved: () => void
 }) {
   const formId = useId();
-  const initialExpiry = node?.expiry ? format(new Date(node.expiry * 1000), EXPIRY_FORMAT) : "";
+  const initialExpiry = node?.expiry ? new Date(node.expiry * 1000) : undefined;
 
   const getExpiry = (value: string) => {
-    // A local time can occur twice when daylight saving time ends.
-    if(value === initialExpiry) return node?.expiry;
     if(!value) return undefined;
-    return Math.floor(parse(value, value.length === 16 ? "YYYY-MM-DDTHH:mm" : EXPIRY_FORMAT).getTime() / 1000);
+
+    const hasSeconds = value.length === EXPIRY_SECOND_FORMAT.length;
+    const pattern = hasSeconds ? EXPIRY_SECOND_FORMAT : EXPIRY_MINUTE_FORMAT;
+    // A local time can occur twice when daylight saving time ends.
+    if(
+      initialExpiry
+      && (hasSeconds || initialExpiry.getSeconds() === 0)
+      && format(initialExpiry, pattern) === value
+    ) return node?.expiry;
+
+    return Math.floor(parse(value, pattern).getTime() / 1000);
   };
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -96,7 +105,7 @@ function NodeForm({
       content: node?.type === "permission" ? node.key : node?.text ?? "",
       value: node?.value ?? true,
       number: String(node?.weight ?? node?.priority ?? 0),
-      expiry: initialExpiry,
+      expiry: initialExpiry ? format(initialExpiry, EXPIRY_SECOND_FORMAT) : "",
       contexts: Object.entries(node?.contexts ?? {}).flatMap(([key, values]) => (
         values.map((value) => ({ key, value }))
       ))
