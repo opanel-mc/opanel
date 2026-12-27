@@ -74,7 +74,9 @@ public class LuckPermsManager {
 
         // Read stored memberships together without loading every offline user.
         CompletableFuture<Set<UUID>> uniqueUsers = (
-            groupName == null ? users.getUniqueUsers() : CompletableFuture.completedFuture(Set.of())
+            groupName == null || groupName.equals("default")
+            ? users.getUniqueUsers()
+            : CompletableFuture.completedFuture(Set.of())
         );
         return users.searchAll(NodeMatcher.type(NodeType.INHERITANCE)).thenCombine(uniqueUsers, (memberships, ids) -> {
             for(UUID id : ids) names.putIfAbsent(id, null);
@@ -92,9 +94,9 @@ public class LuckPermsManager {
                         .distinct()
                         .sorted()
                         .toList();
-                if(groupName != null && !groups.contains(groupName)) return;
-
                 List<String> directGroups = groups.isEmpty() ? List.of(loaded == null ? "default" : loaded.getPrimaryGroup()) : groups;
+                if(groupName != null && !directGroups.contains(groupName)) return;
+
                 CompletableFuture<String> username = (
                     name == null ? users.lookupUsername(id) : CompletableFuture.completedFuture(name)
                 );
