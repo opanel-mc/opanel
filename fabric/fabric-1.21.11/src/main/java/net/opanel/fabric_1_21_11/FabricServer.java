@@ -147,6 +147,11 @@ public class FabricServer extends BaseFabricServer implements OPanelServer, Code
     }
 
     @Override
+    public int getDefaultOpPermissionLevel() {
+        return server.getOpPermissionLevel().getLevel().getLevel();
+    }
+
+    @Override
     public List<String> getBannedIps() {
         Collection<BannedIpEntry> entries = server.getPlayerManager().getIpBanList().values();
         List<String> list = new ArrayList<>();

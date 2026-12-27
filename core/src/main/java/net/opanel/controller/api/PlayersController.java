@@ -6,10 +6,11 @@ import io.javalin.http.HttpStatus;
 import net.opanel.OPanel;
 import net.opanel.common.OPanelGameMode;
 import net.opanel.common.OPanelPlayer;
-import net.opanel.utils.Utils;
+import net.opanel.common.features.PermissionLevelFeature;
+import net.opanel.common.features.PlayerPermissionLevelFeature;
 import net.opanel.controller.BaseController;
+import net.opanel.utils.Utils;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +24,9 @@ public class PlayersController extends BaseController {
         HashMap<String, Object> obj = new HashMap<>();
         obj.put("maxPlayerCount", server.getMaxPlayerCount());
         obj.put("whitelist", server.isWhitelistEnabled());
+        if(server instanceof PermissionLevelFeature feature) {
+            obj.put("defaultOpPermissionLevel", feature.getDefaultOpPermissionLevel());
+        }
         sendResponse(ctx, obj);
     };
 
@@ -42,7 +46,26 @@ public class PlayersController extends BaseController {
     public Handler giveOp = ctx -> {
         OPanelPlayer player = getTargetPlayer(ctx);
         if(player == null) return;
-        player.giveOp();
+
+        String level = ctx.queryParam("level");
+        if(level == null) {
+            player.giveOp();
+            sendResponse(ctx, HttpStatus.OK);
+            return;
+        }
+        if(!level.matches("[0-4]")) {
+            sendResponse(ctx, HttpStatus.BAD_REQUEST, "Invalid permission level.");
+            return;
+        }
+        if(!(player instanceof PlayerPermissionLevelFeature feature)) {
+            sendResponse(ctx, HttpStatus.SERVICE_UNAVAILABLE, "This server does not support permission levels.");
+            return;
+        }
+
+        if(!feature.setPermissionLevel(Integer.parseInt(level))) {
+            sendResponse(ctx, HttpStatus.FORBIDDEN, "The server rejected the permission level change.");
+            return;
+        }
         sendResponse(ctx, HttpStatus.OK);
     };
 

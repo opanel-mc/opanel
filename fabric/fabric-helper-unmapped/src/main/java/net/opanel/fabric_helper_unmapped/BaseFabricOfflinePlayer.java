@@ -5,13 +5,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.level.storage.LevelResource;
 import net.opanel.common.OPanelPlayer;
+import net.opanel.common.features.PlayerPermissionLevelFeature;
 
 import java.net.InetAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 
-public abstract class BaseFabricOfflinePlayer implements OPanelPlayer {
+public abstract class BaseFabricOfflinePlayer implements OPanelPlayer, PlayerPermissionLevelFeature {
     protected final PlayerList playerManager;
     protected final Path playerDataPath;
     protected final UUID uuid;
@@ -63,6 +64,32 @@ public abstract class BaseFabricOfflinePlayer implements OPanelPlayer {
     public double getZ() {
         return getCachedPosition()[2];
     }
+
+    @Override
+    public void giveOp() {
+        playerManager.getServer().executeBlocking(() -> {
+            if(!isOp()) addOperator(null);
+        });
+    }
+
+    @Override
+    public boolean setPermissionLevel(int level) {
+        return playerManager.getServer().submit(() -> {
+            if(isOp() && getPermissionLevel() == level) return true;
+            addOperator(level);
+            return isOp() && getPermissionLevel() == level;
+        }).join();
+    }
+
+    @Override
+    public void depriveOp() {
+        playerManager.getServer().executeBlocking(() -> {
+            if(isOp()) removeOperator();
+        });
+    }
+
+    protected abstract void addOperator(Integer level);
+    protected abstract void removeOperator();
 
     @Override
     public void kick(String reason) {

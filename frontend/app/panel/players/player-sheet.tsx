@@ -37,7 +37,7 @@ import {
   FieldError, 
   FieldTitle 
 } from "@/components/ui/field";
-import { GameMode, type Player } from "@/lib/types";
+import { GameMode, type PermissionLevel, type Player } from "@/lib/types";
 import { SkinViewer } from "@/components/skin-viewer";
 import { OnlineBadge } from "@/components/online-badge";
 import {
@@ -70,22 +70,28 @@ import { Alert } from "@/components/alert";
 import { cn, copyToClipboard, pingValueToColorClassName, sleep } from "@/lib/utils";
 import { googleSansCode } from "@/lib/fonts";
 
+const permissionLevels = [0, 1, 2, 3, 4] as const;
+
 const formSchema = z.object({
   gamemode: z.enum(Object.values(GameMode) as [string, ...string[]]),
   isOp: z.boolean(),
+  permissionLevel: z.literal(permissionLevels).optional(),
   isWhitelisted: z.boolean()
 });
 
 export function PlayerSheet({
   player,
+  defaultOpPermissionLevel,
   permissionGroups,
   children,
   asChild
 }: PropsWithChildren & {
   player: Player
+  defaultOpPermissionLevel?: PermissionLevel
   permissionGroups?: string[]
   asChild?: boolean
 }) {
+  const [open, setOpen] = useState(false);
   const [onlineTime, setOnlineTime] = useState<number | null>(
     player.joinTime ? Date.now() - player.joinTime : null
   ); // ms
@@ -99,18 +105,28 @@ export function PlayerSheet({
     values: {
       gamemode: player.gamemode ?? "adventure",
       isOp: player.isOp,
+      permissionLevel: player.isOp ? player.permissionLevel : undefined,
       isWhitelisted: player.isWhitelisted ?? false
     }
   });
+  const isOp = form.watch("isOp");
+
+  const handleOpenChange = (open: boolean) => {
+    if(open) form.reset();
+    setOpen(open);
+  };
 
   const handleSubmit = async (values: z.infer<typeof formSchema>) => {
+    if(
+      values.isOp
+      && (!player.isOp || values.permissionLevel !== player.permissionLevel)
+    ) {
+      if(!(await giveOp(player.uuid, values.permissionLevel, false))) return;
+    } else if(!values.isOp && player.isOp) {
+      if(!(await depriveOp(player.uuid, false))) return;
+    }
     if(values.gamemode !== player.gamemode) {
       await setGameMode(player.uuid, values.gamemode as GameMode, false);
-    }
-    if(values.isOp !== player.isOp) {
-      player.isOp
-      ? await depriveOp(player.uuid, false)
-      : await giveOp(player.uuid, false);
     }
     if(
       player.name
@@ -121,6 +137,7 @@ export function PlayerSheet({
       ? await addToWhitelist(player.name, player.uuid, false)
       : await removeFromWhitelist(player.name, player.uuid, false);
     }
+    setOpen(false);
     emitter.emit("refresh-data");
   };
 
@@ -149,7 +166,7 @@ export function PlayerSheet({
   }, [player.isOnline, player.joinTime]);
 
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetTrigger asChild={asChild}>{children}</SheetTrigger>
       <SheetContent>
         <form className="flex-1 flex flex-col" onSubmit={form.handleSubmit(handleSubmit)}>
@@ -178,6 +195,7 @@ export function PlayerSheet({
                 }
                 {player.name && (
                   <Button
+                    type="button"
                     variant="ghost"
                     size="icon-xs"
                     className="hover:bg-transparent! text-muted-foreground! cursor-pointer *:size-3!"
@@ -192,6 +210,7 @@ export function PlayerSheet({
                   {player.uuid}
                 </span>
                 <Button
+                  type="button"
                   variant="ghost"
                   size="icon-xs"
                   className="hover:bg-transparent! text-muted-foreground! cursor-pointer *:size-3!"
@@ -248,24 +267,6 @@ export function PlayerSheet({
                 </span>
               </Field>
             </div>
-            {permissionGroups && (
-              <Field className="gap-2">
-                <FieldTitle>{$("players.player-list.columns.permission-groups")}</FieldTitle>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {permissionGroups.map((group) => (
-                    <Badge variant="secondary" className="whitespace-normal break-all" key={group}>{group}</Badge>
-                  ))}
-                  <EditPermissionGroupsDialog player={player} asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      className="cursor-pointer">
-                      <Pencil className="size-3.5"/>
-                    </Button>
-                  </EditPermissionGroupsDialog>
-                </div>
-              </Field>
-            )}
             <Controller
               control={form.control}
               name="gamemode"
@@ -294,6 +295,24 @@ export function PlayerSheet({
                   )}
                 </Field>
               )}/>
+            {permissionGroups && (
+              <Field className="gap-2">
+                <FieldTitle>{$("players.player-list.columns.permission-groups")}</FieldTitle>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {permissionGroups.map((group) => (
+                    <Badge variant="secondary" className="whitespace-normal break-all" key={group}>{group}</Badge>
+                  ))}
+                  <EditPermissionGroupsDialog player={player} asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className="cursor-pointer">
+                      <Pencil className="size-3.5"/>
+                    </Button>
+                  </EditPermissionGroupsDialog>
+                </div>
+              </Field>
+            )}
             <Controller
               control={form.control}
               name="isOp"
@@ -313,9 +332,46 @@ export function PlayerSheet({
                     onBlur={field.onBlur}
                     name={field.name}
                     checked={field.value}
-                    onCheckedChange={field.onChange}/>
+                    onCheckedChange={(checked) => {
+                      field.onChange(checked);
+                      if(checked && defaultOpPermissionLevel !== undefined) {
+                        form.setValue("permissionLevel", defaultOpPermissionLevel);
+                      }
+                    }}/>
                 </Field>
               )}/>
+            {(isOp && defaultOpPermissionLevel !== undefined) && (
+              <Controller
+                control={form.control}
+                name="permissionLevel"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor={`${formId}-${field.name}`}>{$("players.edit.form.permission-level.label")}</FieldLabel>
+                    <Select
+                      name={field.name}
+                      value={String(field.value ?? defaultOpPermissionLevel)}
+                      onValueChange={(value) => field.onChange(Number(value))}>
+                      <SelectTrigger
+                        id={`${formId}-${field.name}`}
+                        aria-invalid={fieldState.invalid}
+                        aria-describedby={fieldState.invalid ? `${formId}-${field.name}-error` : undefined}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {permissionLevels.map((level) => (
+                          <SelectItem key={level} value={String(level)}>{String(level)}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {fieldState.invalid && (
+                      <FieldError id={`${formId}-${field.name}-error`} errors={[fieldState.error]}/>
+                    )}
+                  </Field>
+                )}/>
+            )}
             {(player.name && player.isWhitelisted !== undefined) && (
               <Controller
                 control={form.control}
@@ -392,6 +448,7 @@ export function PlayerSheet({
                   )
                   : (
                     <Button
+                      type="button"
                       variant="outline"
                       onClick={async () => {
                         await pardon(player.uuid);
@@ -427,15 +484,15 @@ export function PlayerSheet({
             </div>
           </div>
           <SheetFooter>
+            <Button
+              type="submit"
+              disabled={form.formState.isSubmitting}
+              className="cursor-pointer">
+              {$("dialog.confirm")}
+            </Button>
             <SheetClose asChild>
               <Button
-                type="submit"
-                className="cursor-pointer">
-                {$("dialog.confirm")}
-              </Button>
-            </SheetClose>
-            <SheetClose asChild>
-              <Button
+                type="button"
                 variant="outline"
                 className="cursor-pointer">
                 {$("dialog.cancel")}

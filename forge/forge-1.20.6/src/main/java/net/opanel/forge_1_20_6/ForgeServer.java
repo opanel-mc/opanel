@@ -1,5 +1,6 @@
 package net.opanel.forge_1_20_6;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.commands.CommandSourceStack;
@@ -8,8 +9,12 @@ import net.minecraft.network.protocol.status.ServerStatus;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.IpBanListEntry;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.server.players.ServerOpList;
+import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.forgespi.language.IModInfo;
 import net.minecraftforge.forgespi.locating.IModFile;
@@ -146,6 +151,24 @@ public class ForgeServer extends BaseForgeServer implements OPanelServer {
             return list;
         }
         return list;
+    }
+
+    @Override
+    public int getDefaultOpPermissionLevel() {
+        return server.getOperatorUserPermissionLevel();
+    }
+
+    public static void addOperator(PlayerList playerManager, GameProfile profile, Integer level) {
+        if(level == null) {
+            playerManager.op(profile);
+            return;
+        }
+        if(ForgeEventFactory.onPermissionChanged(profile, level, playerManager)) return;
+
+        ServerOpList operators = playerManager.getOps();
+        operators.add(new ServerOpListEntry(profile, level, operators.canBypassPlayerLimit(profile)));
+        ServerPlayer player = playerManager.getPlayer(profile.getId());
+        if(player != null) playerManager.sendPlayerPermissionLevel(player);
     }
 
     @Override

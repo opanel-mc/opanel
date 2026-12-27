@@ -15,6 +15,7 @@ import net.opanel.common.OPanelPlayer;
 import net.opanel.common.OPanelPlugin;
 import net.opanel.common.OPanelServer;
 import net.opanel.common.ServerType;
+import net.opanel.common.features.PermissionLevelFeature;
 import net.opanel.exception.ActLaterException;
 import net.opanel.exception.ServerStoppingException;
 
@@ -31,7 +32,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
-public abstract class BaseFabricServer implements OPanelServer {
+public abstract class BaseFabricServer implements OPanelServer, PermissionLevelFeature {
     protected final MinecraftServer server;
 
     public BaseFabricServer(MinecraftServer server) {
@@ -80,6 +81,11 @@ public abstract class BaseFabricServer implements OPanelServer {
     @Override
     public int getMaxPlayerCount() {
         return server.getMaxPlayers();
+    }
+
+    @Override
+    public int getDefaultOpPermissionLevel() {
+        return server.operatorUserPermissions().level().id();
     }
 
     @Override

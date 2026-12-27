@@ -1,5 +1,6 @@
 package net.opanel.common;
 
+import net.opanel.common.features.PlayerPermissionLevelFeature;
 import net.opanel.utils.Utils;
 
 import java.net.InetAddress;
@@ -36,7 +37,13 @@ public interface OPanelPlayer {
         playerInfo.put("name", getName());
         playerInfo.put("uuid", getUUID());
         playerInfo.put("isOnline", isOnline());
-        playerInfo.put("isOp", isOp());
+
+        boolean op = isOp();
+        playerInfo.put("isOp", op);
+        if(this instanceof PlayerPermissionLevelFeature feature) {
+            playerInfo.put("permissionLevel", op ? feature.getPermissionLevel() : 0);
+        }
+
         playerInfo.put("isBanned", isBanned());
         OPanelGameMode gamemode = getGameMode();
         if(gamemode != null) playerInfo.put("gamemode", gamemode.getName());

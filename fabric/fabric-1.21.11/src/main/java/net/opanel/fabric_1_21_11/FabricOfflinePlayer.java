@@ -1,5 +1,7 @@
 package net.opanel.fabric_1_21_11;
 
+import net.minecraft.command.permission.LeveledPermissionPredicate;
+import net.minecraft.command.permission.PermissionLevel;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtSizeTracker;
@@ -35,6 +37,11 @@ public class FabricOfflinePlayer extends BaseFabricOfflinePlayer implements OPan
     @Override
     public boolean isOp() {
         return playerManager.isOperator(configEntry);
+    }
+
+    @Override
+    public int getPermissionLevel() {
+        return playerManager.getServer().getPermissionLevel(configEntry).getLevel().getLevel();
     }
 
     @Override
@@ -78,14 +85,15 @@ public class FabricOfflinePlayer extends BaseFabricOfflinePlayer implements OPan
     }
 
     @Override
-    public void giveOp() {
-        if(isOp()) return;
-        playerManager.addToOperators(configEntry);
+    protected void addOperator(Integer level) {
+        Optional<LeveledPermissionPredicate> permissions = Optional.ofNullable(level)
+                .map(PermissionLevel::fromLevel)
+                .map(LeveledPermissionPredicate::fromLevel);
+        playerManager.addToOperators(configEntry, permissions, Optional.empty());
     }
 
     @Override
-    public void depriveOp() {
-        if(!isOp()) return;
+    protected void removeOperator() {
         playerManager.removeFromOperators(configEntry);
     }
 

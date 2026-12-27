@@ -4,6 +4,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.players.UserBanList;
 import net.minecraft.server.players.UserBanListEntry;
@@ -38,6 +40,11 @@ public class FabricOfflinePlayer extends BaseFabricOfflinePlayer implements OPan
     @Override
     public boolean isOp() {
         return playerManager.isOp(nameAndId);
+    }
+
+    @Override
+    public int getPermissionLevel() {
+        return playerManager.getServer().getProfilePermissions(nameAndId).level().id();
     }
 
     @Override
@@ -81,14 +88,15 @@ public class FabricOfflinePlayer extends BaseFabricOfflinePlayer implements OPan
     }
 
     @Override
-    public void giveOp() {
-        if(isOp()) return;
-        playerManager.op(nameAndId);
+    protected void addOperator(Integer level) {
+        Optional<LevelBasedPermissionSet> permissions = Optional.ofNullable(level)
+                .map(PermissionLevel::byId)
+                .map(LevelBasedPermissionSet::forLevel);
+        playerManager.op(nameAndId, permissions, Optional.empty());
     }
 
     @Override
-    public void depriveOp() {
-        if(!isOp()) return;
+    protected void removeOperator() {
         playerManager.deop(nameAndId);
     }
 

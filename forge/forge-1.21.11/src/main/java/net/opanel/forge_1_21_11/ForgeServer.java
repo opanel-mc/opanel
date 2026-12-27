@@ -151,6 +151,11 @@ public class ForgeServer extends BaseForgeServer implements OPanelServer, CodeOf
     }
 
     @Override
+    public int getDefaultOpPermissionLevel() {
+        return server.operatorUserPermissions().level().id();
+    }
+
+    @Override
     public List<String> getBannedIps() {
         Collection<IpBanListEntry> entries = server.getPlayerList().getIpBans().getEntries();
         List<String> list = new ArrayList<>();

@@ -28,6 +28,11 @@ public class FabricPlayer extends BaseFabricPlayer implements OPanelPlayer {
 
         return playerManager.isOperator(profile);
     }
+
+    @Override
+    public int getPermissionLevel() {
+        return server.getPermissionLevel(profile);
+    }
     
     @Override
     public FabricInventory getInventory() {
@@ -50,14 +55,12 @@ public class FabricPlayer extends BaseFabricPlayer implements OPanelPlayer {
     }
 
     @Override
-    public void giveOp() {
-        if(isOp()) return;
-        playerManager.addToOperators(profile);
+    protected void addOperator(Integer level) {
+        FabricServer.addOperator(playerManager, profile, level);
     }
 
     @Override
-    public void depriveOp() {
-        if(!isOp()) return;
+    protected void removeOperator() {
         playerManager.removeFromOperators(profile);
     }
 

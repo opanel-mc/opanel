@@ -73,11 +73,14 @@ export interface Save {
   datapacks: Record<string, boolean>
 }
 
+export type PermissionLevel = 0 | 1 | 2 | 3 | 4;
+
 export interface Player {
   name: string
   uuid: string
   isOnline: boolean
   isOp: boolean
+  permissionLevel?: PermissionLevel
   isBanned: boolean
   gamemode: GameMode
   position: {
@@ -319,6 +322,7 @@ export interface DownloadSaveResponse {
 export interface PlayersResponse {
   maxPlayerCount: number
   whitelist: boolean
+  defaultOpPermissionLevel?: PermissionLevel
 }
 
 /** `/api/luckperms/users` */

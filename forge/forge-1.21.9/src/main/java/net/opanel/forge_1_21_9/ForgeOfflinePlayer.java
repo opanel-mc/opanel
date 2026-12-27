@@ -39,6 +39,11 @@ public class ForgeOfflinePlayer extends BaseForgeOfflinePlayer implements OPanel
     }
 
     @Override
+    public int getPermissionLevel() {
+        return playerManager.getServer().getProfilePermissions(nameAndId);
+    }
+
+    @Override
     public boolean isBanned() {
         return playerManager.getBans().isBanned(nameAndId);
     }
@@ -79,14 +84,12 @@ public class ForgeOfflinePlayer extends BaseForgeOfflinePlayer implements OPanel
     }
 
     @Override
-    public void giveOp() {
-        if(isOp()) return;
-        playerManager.op(nameAndId);
+    protected void addOperator(Integer level) {
+        ForgeServer.addOperator(playerManager, nameAndId, level);
     }
 
     @Override
-    public void depriveOp() {
-        if(!isOp()) return;
+    protected void removeOperator() {
         playerManager.deop(nameAndId);
     }
 

@@ -880,7 +880,14 @@ fn open_api_router() -> Router<Arc<OPanel>> {
 mod tests {
     use std::sync::Arc;
 
-    use axum::Router;
+    use axum::{
+        Extension, Router,
+        body::Body,
+        http::{Request, StatusCode, header},
+        middleware,
+        routing::post,
+    };
+    use tower::ServiceExt;
 
     use crate::opanel::OPanel;
 
@@ -889,5 +896,28 @@ mod tests {
         let _: Router<Arc<OPanel>> = Router::new()
             .merge(super::router())
             .fallback(|| async { "frontend fallback" });
+    }
+
+    #[tokio::test]
+    async fn operator_grants_and_level_changes_require_panel_or_mcp_authentication() {
+        let app = Router::new()
+            .route("/api/players/op", post(|| async { StatusCode::NO_CONTENT }))
+            .route_layer(middleware::from_fn(super::authorize))
+            .route_layer(Extension(super::managed_auth_registry()));
+        for (bearer, expected) in [
+            (false, StatusCode::UNAUTHORIZED),
+            (true, StatusCode::BAD_REQUEST),
+        ] {
+            let mut request = Request::post("/api/players/op?level=0");
+            if bearer {
+                request = request.header(header::AUTHORIZATION, "Bearer o-short");
+            }
+            let response = app
+                .clone()
+                .oneshot(request.body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(response.status(), expected);
+        }
     }
 }
