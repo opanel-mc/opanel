@@ -1,6 +1,6 @@
 "use client";
 
-import type { LuckPermsUsersResponse, Player, PlayersResponse, UnnamedPlayer } from "@/lib/types";
+import type { LuckPermsUserGroupsResponse, Player, PlayersResponse, UnnamedPlayer } from "@/lib/types";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { Ban, Contact, Download, Ellipsis, RotateCw, Search, UserPen, Users } from "lucide-react";
 import download from "downloadjs";
@@ -70,7 +70,7 @@ export default function Players() {
 
   const fetchPermissionGroups = async () => {
     try {
-      const res = await sendGetRequest<LuckPermsUsersResponse>("/api/luckperms/users");
+      const res = await sendGetRequest<LuckPermsUserGroupsResponse>("/api/luckperms/users?groupsOnly=1");
       setPermissionGroups(Object.fromEntries(res.users.map(({ uuid, groups }) => [uuid, groups])));
     } catch (e: any) {
       toastError(e, $("permissions.fetch.error"), [

@@ -53,11 +53,34 @@ public class LuckPermsManager {
         return true;
     }
 
+    public CompletableFuture<List<UserGroups>> getUserGroups() {
+        return getMemberships(null).thenApply(entries -> entries.stream()
+                .map(entry -> new UserGroups(entry.uuid(), entry.groups()))
+                .toList());
+    }
+
     public CompletableFuture<List<UserEntry>> getUsers() {
         return getUsers(null);
     }
 
     private CompletableFuture<List<UserEntry>> getUsers(String groupName) {
+        UserManager users = api.getUserManager();
+        return getMemberships(groupName).thenCompose(entries -> {
+            List<CompletableFuture<UserEntry>> results = new ArrayList<>();
+            for(UserEntry entry : entries) {
+                if(entry.name() != null) {
+                    results.add(CompletableFuture.completedFuture(entry));
+                    continue;
+                }
+                results.add(users.lookupUsername(entry.uuid())
+                        .thenApply(name -> new UserEntry(entry.uuid(), name, entry.isOnline(), entry.groups())));
+            }
+            return CompletableFuture.allOf(results.toArray(CompletableFuture[]::new))
+                    .thenApply(unused -> results.stream().map(CompletableFuture::join).toList());
+        });
+    }
+
+    private CompletableFuture<List<UserEntry>> getMemberships(String groupName) {
         UserManager users = api.getUserManager();
 
         // LuckPerms omits users who only belong to the default group.
@@ -82,7 +105,7 @@ public class LuckPermsManager {
             for(UUID id : ids) names.putIfAbsent(id, null);
             for(UUID id : memberships.keySet()) names.putIfAbsent(id, null);
 
-            List<CompletableFuture<UserEntry>> entries = new ArrayList<>();
+            List<UserEntry> entries = new ArrayList<>();
             names.forEach((id, name) -> {
                 User loaded = users.getUser(id);
                 Collection<InheritanceNode> nodes = (
@@ -97,15 +120,13 @@ public class LuckPermsManager {
                 List<String> directGroups = groups.isEmpty() ? List.of(loaded == null ? "default" : loaded.getPrimaryGroup()) : groups;
                 if(groupName != null && !directGroups.contains(groupName)) return;
 
-                CompletableFuture<String> username = (
-                    name == null ? users.lookupUsername(id) : CompletableFuture.completedFuture(name)
-                );
-                entries.add(username.thenApply(value -> new UserEntry(id, value, online.contains(id), directGroups)));
+                entries.add(new UserEntry(id, name, online.contains(id), directGroups));
             });
             return entries;
-        }).thenCompose(entries -> CompletableFuture.allOf(entries.toArray(CompletableFuture[]::new))
-                .thenApply(unused -> entries.stream().map(CompletableFuture::join).toList()));
+        });
     }
+
+    public record UserGroups(UUID uuid, List<String> groups) {}
 
     public record UserEntry(UUID uuid, String name, boolean isOnline, List<String> groups) {}
 

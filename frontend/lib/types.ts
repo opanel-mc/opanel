@@ -326,6 +326,11 @@ export interface LuckPermsUsersResponse {
   users: LuckPermsPlayer[]
 }
 
+/** `/api/luckperms/users?groupsOnly=1` */
+export interface LuckPermsUserGroupsResponse {
+  users: Pick<LuckPermsPlayer, "uuid" | "groups">[]
+}
+
 /** `/api/luckperms/users/{uuid}` */
 export interface LuckPermsUserResponse {
   user: LuckPermsHolder & {

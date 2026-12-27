@@ -35,7 +35,8 @@ public class LuckPermsController extends BaseController {
     };
 
     public Handler getUsers = ctx -> {
-        ctx.future(() -> luckPermsManager.getUsers()
+        final boolean groupsOnly = "1".equals(ctx.queryParam("groupsOnly"));
+        ctx.future(() -> (groupsOnly ? luckPermsManager.getUserGroups() : luckPermsManager.getUsers())
                 .thenAccept(users -> sendUsers(ctx, users))
                 .exceptionally(e -> sendLuckPermsError(ctx, e)));
     };
@@ -110,7 +111,7 @@ public class LuckPermsController extends BaseController {
         }
     };
 
-    private void sendUsers(Context ctx, List<LuckPermsManager.UserEntry> users) {
+    private void sendUsers(Context ctx, List<?> users) {
         HashMap<String, Object> obj = new HashMap<>();
         obj.put("users", users);
         sendResponse(ctx, obj);
