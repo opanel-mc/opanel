@@ -38,7 +38,7 @@ import { columns } from "./columns";
 import { CreateGroupDialog } from "./create-group-dialog";
 import { CreateNodeDialog } from "./create-node-dialog";
 import { PermissionDetails } from "./permission-details";
-import { createGroup, deleteGroup } from "./permission-utils";
+import { createGroup, deleteGroup, getNodeRowId } from "./permission-utils";
 import { cn } from "@/lib/utils";
 
 export default function PermissionGroups() {
@@ -224,6 +224,7 @@ export default function PermissionGroups() {
                     <DataTable
                       columns={columns}
                       data={nodes}
+                      getRowId={getNodeRowId}
                       className={cn("min-lg:flex-1 border-0 rounded-none min-lg:overflow-y-auto o-scrollbar", nodes.length > 0 && "[&_table]:border-b")}
                       pagination={nodes.length > 20}
                       fallbackMessage={$("permissions.nodes.empty")}/>
