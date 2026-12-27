@@ -176,16 +176,23 @@ export async function copyToClipboard(text: string) {
     textarea.style.opacity = "0";
 
     try {
-      document.body.appendChild(textarea);
+      // Radix keeps focus inside the open sheet or dialog.
+      const container = activeElement?.closest('[role="dialog"], [role="alertdialog"]') ?? document.body;
+      container.appendChild(textarea);
       textarea.focus({ preventScroll: true });
       textarea.select();
-      if(!document.execCommand("copy")) throw new Error("Copy failed.");
+
+      if(document.activeElement !== textarea || !document.execCommand("copy")) {
+        throw new Error("Copy failed.");
+      }
     } catch (e) {
       toast.error($("common.copy.error"));
       return;
     } finally {
       textarea.remove();
-      if(activeElement instanceof HTMLElement) activeElement.focus({ preventScroll: true });
+      if(activeElement instanceof HTMLElement) {
+        activeElement.focus({ preventScroll: true });
+      }
     }
   }
   toast.success($("common.copy.success"));
