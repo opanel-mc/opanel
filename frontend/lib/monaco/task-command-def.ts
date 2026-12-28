@@ -1,4 +1,4 @@
-import * as monaco from "monaco-editor";
+import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import {
   TASK_COMMAND_PATTERNS,
   TASK_COMMAND_TOKEN,

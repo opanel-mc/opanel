@@ -2,17 +2,25 @@
 
 import { useEffect } from "react";
 import { Editor, type EditorProps, loader } from "@monaco-editor/react";
-import * as monaco from "monaco-editor";
+import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
+
+// Keep editor features and register only the languages used by the panel.
+import "monaco-editor/esm/vs/editor/edcore.main";
+import "monaco-editor/esm/vs/language/json/monaco.contribution";
+import "monaco-editor/esm/vs/basic-languages/ini/ini.contribution";
+import "monaco-editor/esm/vs/basic-languages/python/python.contribution";
+import "monaco-editor/esm/vs/basic-languages/typescript/typescript.contribution";
+import "monaco-editor/esm/vs/basic-languages/yaml/yaml.contribution";
 
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import JsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
-import TypeScriptWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
-import YamlWorker from "monaco-yaml/yaml.worker?worker";
 
 import { enableAutomaticLayout } from "@/lib/monaco/editor-layout";
 import "@/lib/monaco/opanel-theme-def";
 import "@/lib/monaco/server-log-def";
 import "@/lib/monaco/task-command-def";
+
+monaco.languages.onLanguage("yaml", () => import("@/lib/monaco/yaml-def"));
 
 export default function MonacoEditor({
   onMount,
@@ -32,18 +40,9 @@ export default function MonacoEditor({
     });
 
     (window as any).MonacoEnvironment = {
-      getWorker: (_workerId: never, label: string) => {
-        switch(label) {
-          case "json":
-            return new JsonWorker();
-          case "typescript":
-          case "ts":
-            return new TypeScriptWorker();
-          case "yaml":
-            return new YamlWorker();
-          default:
-            return new EditorWorker();
-        }
+      getWorker: (_workerId: string, label: string) => {
+        if(label === "json") return new JsonWorker();
+        return new EditorWorker();
       }
     };
   }, []);
