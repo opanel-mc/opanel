@@ -1,0 +1,14 @@
+# Github related
+/.github                   @NriotHrreion
+
+# Workflow prompts and docs
+/AGENTS.md                 @NriotHrreion
+/.agents/opanel-code-style @NriotHrreion
+
+# Lint rules
+/.husky                    @NriotHrreion
+/commitlint.config.mjs     @NriotHrreion
+/frontend/oxlint.config.ts @NriotHrreion
+
+# Pub keys
+/frontend/assets/keys      @NriotHrreion
