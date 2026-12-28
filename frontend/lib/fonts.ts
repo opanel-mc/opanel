@@ -1,7 +1,3 @@
-/**
- * Original font files were converted to WOFF2 without subsetting to reduce bundle size.
- */
-
 import localFont from "next/font/local";
 
 export const notoSansCJK = localFont({
@@ -43,7 +39,7 @@ export const minecraftAE = localFont({
   fallback: ["unifont", "notoSansCJK"]
 });
 
-/** Old Minecraft AE font (for obfuscated text) */
+/** Minecraft AE subset for the §k character pools in formatting-codes/obfuscate.ts and space */
 export const minecraftAEOld = localFont({
   src: [{ path: "../assets/fonts/MinecraftAE.woff2", style: "normal" }],
   variable: "--font-minecraft-ae-old"
