@@ -30,7 +30,8 @@ public class EconomyController extends BaseController {
             return;
         }
 
-        ctx.future(() -> vault.getEconomy().thenAccept(info -> {
+        // Keep account list serialization off the game thread.
+        ctx.future(() -> vault.getEconomy().thenAcceptAsync(info -> {
             HashMap<String, Object> obj = new HashMap<>();
             obj.put("provider", info.provider());
             obj.put("currencyUnit", info.currencyUnit());
@@ -38,7 +39,7 @@ public class EconomyController extends BaseController {
             obj.put("totalBalance", info.totalBalance());
             obj.put("accounts", info.accounts());
             sendResponse(ctx, obj);
-        }).exceptionally(e -> sendEconomyError(ctx, e)));
+        }).exceptionallyAsync(e -> sendEconomyError(ctx, e)));
     };
 
     public Handler createAccount = ctx -> {
