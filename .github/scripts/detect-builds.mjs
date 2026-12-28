@@ -36,6 +36,7 @@ function isIgnored(file) {
       [
         "LICENSE",
         "ThirdPartyNotices.txt",
+        ".github/CODEOWNERS",
         ".github/FUNDING.yml",
         "commitlint.config.mjs",
         "package.json",
