@@ -325,6 +325,7 @@ public class WebServer {
 
     public void start() throws Exception {
         initialAccessKeyNoticePending |= plugin.initializeAccessKey();
+        plugin.initVault();
 
         if(
             !isResourceFactoryRegistered && (

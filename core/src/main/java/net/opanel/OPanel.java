@@ -210,7 +210,6 @@ public class OPanel {
             // LuckPerms is an optional dependency.
             luckPermsManager = null;
         }
-        vault = server instanceof VaultFeature feature ? feature.getVault() : null;
         scheduledTaskManager.start();
         extensionManager.loadExtensions();
     }
@@ -221,6 +220,10 @@ public class OPanel {
 
     public LuckPermsManager getLuckPermsManager() {
         return luckPermsManager;
+    }
+
+    public void initVault() {
+        vault = server instanceof VaultFeature feature ? feature.getVault() : null;
     }
 
     public OPanelVault getVault() {
