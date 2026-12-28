@@ -69,6 +69,9 @@ subprojects {
         tasks.named('shadowJar') {
             relocate 'org.h2', 'net.opanel.deps.h2'
             relocate 'at.favre.lib', 'net.opanel.deps.favre'
+            // Reuse OPanel's Gson before the platform modules relocate the rest of com.nimbusds.
+            relocate 'com.nimbusds.jose.shaded.gson', 'net.opanel.deps.gson'
+            exclude 'com/nimbusds/jose/shaded/gson/**'
             // The private H2 driver must not be discovered by other mods through JDBC's ServiceLoader.
             exclude 'META-INF/services/java.sql.Driver'
         }
