@@ -1,10 +1,11 @@
 import type { PropertyTranslations } from ".";
 
 /**
- * Text excerpts from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
+ * Text adapted from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
  * Wiki markup and references omitted; unavailable translations are empty.
- * @see https://fr.minecraft.wiki/w/Server.properties?oldid=387025
+ * @see https://fr.minecraft.wiki/w/Server.properties?oldid=402546
  * @see https://fr.minecraft.wiki/w/Server.properties?oldid=332918
+ * @see https://fr.minecraft.wiki/w/Édition_Java_26.4?oldid=401635
  * @see https://creativecommons.org/licenses/by-nc-sa/3.0/
  */
 export const wikiUrl = "https://fr.minecraft.wiki/w/Server.properties";
@@ -13,14 +14,18 @@ const serverPropertiesPresets: PropertyTranslations = {
   "accepts-transfers": "",
   "allow-flight": "Permet aux joueurs de voler sur votre serveur en mode Survie, s'ils ont un mod d'installé qui leur permet de voler. Cette propriété n'a aucun effet en mode Créatif, le vol étant toujours autorisé.",
   "allow-nether": "Autorise les joueurs à accéder au Nether.",
+  "allowed-connection-ids": "Liste des identifiants de connexion autorisés pour consulter le statut du serveur ou le rejoindre. Séparez les identifiants par des virgules. Une liste vide accepte tous les identifiants.",
   "broadcast-console-to-ops": "",
   "broadcast-rcon-to-ops": "",
   "bug-report-link": "",
+  "chat-spam-threshold-seconds": "",
+  "command-spam-threshold-seconds": "",
   "debug": "Affiche plus d'informations dans la console, utile lorsque l'on développe un plugin ou lorsque l'on modifie les propriétés du serveur.",
   "difficulty": "Détermine la difficulté du serveur :",
   "enable-code-of-conduct": "",
   "enable-command-block": "Si activé, les commandes pourront être utilisées avec le bloc de commande.",
   "enable-jmx-monitoring": "",
+  "enable-legacy-status": "Si le serveur répond aux requêtes de statut et de ping des clients antérieurs à la version 1.7.",
   "enable-query": "Autorise le protocole de serveur d'écoute GameSpy4. Utilisé pour obtenir des informations du serveur.",
   "enable-rcon": "Autorise l'accès à distance à la console du serveur.",
   "enable-status": "",
@@ -37,10 +42,12 @@ const serverPropertiesPresets: PropertyTranslations = {
   "hide-online-players": "",
   "initial-disabled-packs": "",
   "initial-enabled-packs": "",
+  "key-rotation-period-seconds": "",
   "level-name": "Définit le nom du dossier dans lequel sont sauvegardées les données du monde.",
   "level-seed": "Définit la graine du monde utilisée pour générer le monde.",
   "level-type": "Détermine le type de monde généré :",
   "log-ips": "Détermine si les adressses IP des joueurs qui se connectent au serveur sont affichées dans les logs.",
+  "management-server-allowed-origins": "",
   "management-server-enabled": "",
   "management-server-host": "",
   "management-server-port": "",
@@ -59,6 +66,7 @@ const serverPropertiesPresets: PropertyTranslations = {
   "pause-when-empty-seconds": "",
   "player-idle-timeout": "Définit le temps (exprimé en minutes) au bout duquel un joueur inactif est expulsé du seveur. Si sa valeur vaut 0, les joueurs ne sont jamais expulsés pour inactivité.",
   "prevent-proxy-connections": "",
+  "previews-chat": "Active l’aperçu du tchat.",
   "pvp": "Autoriser le JcJ sur le serveur.",
   "query.port": "Inscrivez le port pour le serveur query (voir enable-query).",
   "rate-limit": "",
@@ -77,6 +85,7 @@ const serverPropertiesPresets: PropertyTranslations = {
   "spawn-monsters": "Détermine si les créatures hostiles peuvent apparaître.",
   "spawn-npcs": "Détermine si les villageois peuvent apparaître.",
   "spawn-protection": "Détermine le rayon de protection au point d'apparition du serveur.",
+  "status-contact-details": "Coordonnées des propriétaires du serveur, incluses dans la réponse aux requêtes de statut si elles sont renseignées.",
   "status-heartbeat-interval": "",
   "sync-chunk-writes": "",
   "text-filtering-config": "",

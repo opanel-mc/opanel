@@ -1,10 +1,13 @@
 import type { PropertyTranslations } from ".";
 
 /**
- * Text excerpts from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
+ * Text adapted from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
  * Wiki markup and references omitted; unavailable translations are empty.
  * @see https://ja.minecraft.wiki/w/Server.properties?oldid=397943
  * @see https://ja.minecraft.wiki/w/Server.properties?oldid=334641
+ * @see https://ja.minecraft.wiki/w/Java_Edition_22w19a?oldid=407986
+ * @see https://ja.minecraft.wiki/w/Java_Edition_25w42a?oldid=399992
+ * @see https://ja.minecraft.wiki/w/Java_Edition_26.4?oldid=409133
  * @see https://creativecommons.org/licenses/by-nc-sa/3.0/
  */
 export const wikiUrl = "https://ja.minecraft.wiki/w/Server.properties";
@@ -13,14 +16,18 @@ const serverPropertiesPresets: PropertyTranslations = {
   "accepts-transfers": "/transferによるプレイヤーの転送を受け入れるかどうか。falseの場合、転送されたプレイヤーは即座に切断される。",
   "allow-flight": "サバイバルモードで、飛行を可能にするModを導入しているプレイヤーに飛行を許可するかどうか。",
   "allow-nether": "プレイヤーがネザーに行くことを許可する。",
+  "allowed-connection-ids": "サーバーの状態の問い合わせとログインを許可する接続IDをコンマ区切りで指定する。空欄の場合はIDを制限しない。",
   "broadcast-console-to-ops": "コンソールコマンドの出力をオンラインのオペレータに送信するかどうか。",
   "broadcast-rcon-to-ops": "オンラインのオペレータにrconコンソールのコマンド出力を送信するかどうか。",
   "bug-report-link": "サーバーリンクreport_bugのURL。",
+  "chat-spam-threshold-seconds": "チャットの連投でプレイヤーをキックするしきい値（秒）。0にするとこの判定を無効にする。",
+  "command-spam-threshold-seconds": "コマンドの連続実行でプレイヤーをキックするしきい値（秒）。0にするとこの判定を無効にする。",
   "debug": "",
   "difficulty": "サーバーの難易度（Mob から受けるダメージや、プレイヤーの空腹度、毒のダメージなどに影響する）を指定する。",
   "enable-code-of-conduct": "行動規範機能を有効にするかどうか。",
   "enable-command-block": "コマンドブロックを有効にする。",
   "enable-jmx-monitoring": "オブジェクト名net.minecraft.server:type=ServerおよびaverageTickTime、tickTimesの２つの属性を持つMBeanを公開し、ミリ秒単位のティックを公開する機能を有効にするかどうか。",
+  "enable-legacy-status": "1.7より前のクライアントからの状態照会とpingに応答するかどうか。enable-statusがtrueの場合のみ有効。",
   "enable-query": "GameSpy4のプロトコルサーバーリスナーを有効にするかどうか。サーバーに関する情報を取得するために使用される。",
   "enable-rcon": "サーバーコンソールへリモートアクセスするためのプロトコルであるrconを有効にするかどうか。",
   "enable-status": "サーバーをサーバーリスト上でオンラインとして表示するかどうか。",
@@ -36,10 +43,12 @@ const serverPropertiesPresets: PropertyTranslations = {
   "hide-online-players": "サーバーリスト上で、オンラインのプレイヤー名を表示しないようにするかどうか。",
   "initial-disabled-packs": "ワールド作成時に自動的に有効化しないデータパックのリスト。",
   "initial-enabled-packs": "ワールド作成時に有効化するデータパックのリスト。",
+  "key-rotation-period-seconds": "新しい接続に使うサーバーキーを再生成する最短間隔（秒）。0にすると接続ごとに異なるキーを使う。",
   "level-name": "ワールド名とそのフォルダ名として使用される文字列。",
   "level-seed": "作成するワールドのシード値。既に生成されているワールドには影響しない。空欄にするとランダムになる。",
   "level-type": "作成するワールドのワールドプリセット。標準の名前空間 minecraft: は省略できる。",
   "log-ips": "サーバーコンソールやログファイルの出力にクライアントのIPアドレスを含めるかどうか。",
+  "management-server-allowed-origins": "管理サーバーでSec-WebSocket-Protocolによる認証を許可するオリジン。空欄の場合、この認証方式は無効になる。",
   "management-server-enabled": "Minecraftサーバー管理プロトコルを有効にするかどうか。",
   "management-server-host": "サーバー管理プロトコルの起動ホストを指定する。",
   "management-server-port": "サーバー管理プロトコルの起動ポートを指定する。",
@@ -58,6 +67,7 @@ const serverPropertiesPresets: PropertyTranslations = {
   "pause-when-empty-seconds": "オンラインのプレイヤーが1人もいない状態になったときに、サーバーが一時停止状態に移行するまでの秒数。",
   "player-idle-timeout": "無操作のプレイヤーがサーバーからキックされるまでの時間を分で設定する。0にすると無効になる。",
   "prevent-proxy-connections": "サーバーから送信されたISP/ASの情報がMojangの認証サーバーのものと一致していない場合に、プレイヤーをキックするかどうか。",
+  "previews-chat": "チャットのプレビューを有効にするかどうか。",
   "pvp": "サーバーでの PvP を有効にする。PvPが有効な場合にのみ、プレイヤーが自身に向けて撃った矢のダメージを受ける。",
   "query.port": "Queryが接続を待ち受ける（LISTENする）UDPポート番号。",
   "rate-limit": "パケット量がいくつを超えたプレイヤーをキックするかを指定する。",
@@ -76,6 +86,7 @@ const serverPropertiesPresets: PropertyTranslations = {
   "spawn-monsters": "モンスターがスポーンするかどうかを決定する。",
   "spawn-npcs": "村人がスポーンするかどうかを決定する。",
   "spawn-protection": "リスポーン地点の保護範囲の広さを指定する。ここに指定した値をxとして、2x+1の範囲が保護される。例として1を指定した場合は、リスポーン地点を中心とした3×3の範囲が保護される。",
+  "status-contact-details": "サーバーの所有者への連絡先。指定すると、サーバーの状態照会への応答に含まれる。",
   "status-heartbeat-interval": "管理サーバーがクライアントにheartbeat通知を送信する間隔を指定する。",
   "sync-chunk-writes": "チャンクの書き込みを同期的に行うかどうか。有効にすると、クラッシュなどによるデータの損失を防ぐことができるが、サーバーの動作速度が低下する可能性がある。",
   "text-filtering-config": "チャットのフィルタリング機能を設定する。",

@@ -1,10 +1,11 @@
 import type { GameruleTranslations } from ".";
 
 /**
- * Text excerpts from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
+ * Text adapted from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
  * Wiki markup and references omitted; unavailable translations are empty.
- * @see https://fr.minecraft.wiki/w/Règle_de_jeu?oldid=391660
+ * @see https://fr.minecraft.wiki/w/Règle_de_jeu?oldid=402173
  * @see https://fr.minecraft.wiki/w/Règle_de_jeu?oldid=356970
+ * @see https://fr.minecraft.wiki/w/Édition_Java_25w06a?oldid=385726
  * @see https://creativecommons.org/licenses/by-nc-sa/3.0/
  */
 export const wikiUrl = "https://fr.minecraft.wiki/w/Règle_de_jeu";
@@ -44,7 +45,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   elytra_movement_check: {
     name: "",
-    description: "Si le serveur doit vérifier la vitesse du joueur lorsque le joueur porte des élytres. Permet généralement d'éviter les tremblements dus à de la latence en multijoueur."
+    description: "Si le serveur vérifie la vitesse des joueurs en vol avec des élytres. Désactiver cette vérification peut limiter les saccades dues à la latence."
   },
   ender_pearls_vanish_on_death: {
     name: "",
@@ -136,7 +137,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   mob_griefing: {
     name: "",
-    description: "Si les Creepers, les zombies, les Endermen, les Ghasts, les Withers, les Ender Dragons, les lapins, les moutons, les villageois, les poissons d'argent, les golems de neige et les cristaux de l'End sont capables de modifier des blocs, et si les créatures peuvent ramasser des objets. Lorsque la règle est désactivée, les Piglins ne ramassent pas les lingots d'or, mais un joueur peut toujours troquer avec eux en utilisant l'objet sur la créature. De manière similaire, les villageois ne ramassent pas les objets de nourriture mais peuvent toujours se reproduire jusqu'à ce qu'ils manquent de nourriture déjà présente dans leur inventaire. Cela affecte également la capacité des créatures de type zombie, comme les Piglins zombifiés et les noyés, à rechercher leur chemin vers des œufs de tortue."
+    description: "Si les créatures peuvent modifier des blocs ou ramasser des objets. Lorsque cette règle est désactivée, les Piglins ne ramassent plus les lingots d'or et les villageois ne ramassent plus de nourriture. Cette règle affecte aussi la recherche d'œufs de tortue par les zombies."
   },
   natural_health_regeneration: {
     name: "",
@@ -156,7 +157,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   players_sleeping_percentage: {
     name: "",
-    description: "Le pourcentage de joueurs dans la Surface devant dormir pour passer la nuit. Une valeur de pourcentage inférieure ou égale à 0 permet de passer la nuit avec seulement 1 joueur, et une valeur de pourcentage supérieure à 100 empêche les joueurs de passer la nuit."
+    description: "Pourcentage de joueurs de la Surface qui doivent dormir pour passer la nuit. À 0, un seul dormeur suffit. Au-delà de 100, dormir ne permet plus de passer la nuit."
   },
   projectiles_can_break_blocks: {
     name: "",
@@ -172,7 +173,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   random_tick_speed: {
     name: "",
-    description: "La fréquence à laquelle un tick de bloc aléatoire survient (comme la croissance des plantes, la détérioration des feuilles, etc) par section de chunk et par tick de jeu. Une valeur inférieure ou égale à 0 désactive les ticks aléatoires, et une valeur supérieure augmente les ticks aléatoires. La définir à un entier élevé entraîne des vitesses élevées de détérioration et de croissance. Les nombres supérieurs à 4096 rendent la croissance des plantes et la détérioration des feuilles instantanées."
+    description: "Nombre de tentatives de ticks aléatoires par section de chunk et par tick de jeu. Une valeur élevée accélère notamment la croissance des plantes et la décomposition des feuilles. La valeur 0 désactive les ticks aléatoires."
   },
   reduced_debug_info: {
     name: "",
@@ -196,7 +197,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawn_mobs: {
     name: "",
-    description: "Si les créatures peuvent apparaître naturellement, ou via une logique d'apparition globale, comme pour les chats, les Phantoms, les patrouilles, les marchands ambulants ou les sièges de zombies. N'affecte pas les tentatives d'apparition spéciales, comme les générateurs de créatures, les invasions ou les golems de fer."
+    description: "Si les créatures peuvent apparaître naturellement. Cette règle concerne aussi les patrouilles, les Phantoms et les marchands ambulants."
   },
   spawn_monsters: {
     name: "",
@@ -220,7 +221,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawner_blocks_work: {
     name: "",
-    description: "Active ou désactive les générateur de créatures."
+    description: "Si les générateurs de créatures et les générateurs des épreuves peuvent faire apparaître des créatures."
   },
   spectators_generate_chunks: {
     name: "",
@@ -250,7 +251,7 @@ const gamerulePresets: GameruleTranslations = {
   // Before Java Edition 1.21.11.
   allowFireTicksAwayFromPlayer: {
     name: "",
-    description: ""
+    description: "Autorise les mises à jour du feu et de la lave à plus de 8 chunks de tout joueur."
   },
   allowEnteringNetherUsingPortals: {
     name: "",
@@ -410,7 +411,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   mobGriefing: {
     name: "",
-    description: "Si les Creepers, les zombies, les Endermen, les Ghasts, les Withers, les Ender Dragons, les lapins, les moutons, les villageois, les poissons d'argent, les golems de neige et les cristaux de l'End sont capables de modifier des blocs, et si les créatures peuvent ramasser des objets. Lorsque la règle est désactivée, les Piglins ne ramassent pas les lingots d'or, mais un joueur peut toujours troquer avec eux en utilisant l'objet sur la créature. De manière similaire, les villageois ne ramassent pas les objets de nourriture mais peuvent toujours se reproduire jusqu'à ce qu'ils manquent de nourriture déjà présente dans leur inventaire. Cela affecte également la capacité des créatures de type zombie, comme les Piglins zombifiés et les noyés, à rechercher leur chemin vers des œufs de tortue."
+    description: "Si les créatures peuvent modifier des blocs ou ramasser des objets. Lorsque cette règle est désactivée, les Piglins ne ramassent plus les lingots d'or et les villageois ne ramassent plus de nourriture. Cette règle affecte aussi la recherche d'œufs de tortue par les zombies."
   },
   naturalRegeneration: {
     name: "",
@@ -462,7 +463,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawnerBlocksEnabled: {
     name: "",
-    description: "Active ou désactive les générateur de créatures."
+    description: "Si les générateurs de créatures et les générateurs des épreuves peuvent faire apparaître des créatures."
   },
   spawnRadius: {
     name: "",

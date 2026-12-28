@@ -1,11 +1,14 @@
 import type { PropertyTranslations } from ".";
 
 /**
- * Text excerpts from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
+ * Text adapted from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
  * Wiki markup and references omitted; unavailable translations are empty.
- * @see https://minecraft.wiki/w/Server.properties?oldid=3880680
+ * @see https://minecraft.wiki/w/Server.properties?oldid=3950251
  * @see https://minecraft.wiki/w/Server.properties?oldid=3092998
  * @see https://minecraft.wiki/w/Server.properties?oldid=2581131
+ * @see https://minecraft.wiki/w/Server.properties?oldid=1714988
+ * @see https://minecraft.wiki/w/Java_Edition_25w42a?oldid=3821483
+ * @see https://minecraft.wiki/w/Java_Edition_26.4_Snapshot_1?oldid=3938495
  * @see https://creativecommons.org/licenses/by-nc-sa/3.0/
  */
 export const wikiUrl = "https://minecraft.wiki/w/Server.properties";
@@ -14,14 +17,18 @@ const serverPropertiesPresets: PropertyTranslations = {
   "accepts-transfers": "Whether to accept incoming transfers via a transfer packet.",
   "allow-flight": "Whether players can use flight on the server while in Survival mode by using mods.",
   "allow-nether": "Whether players can travel to the Nether.",
+  "allowed-connection-ids": "Comma-separated connection IDs allowed to query the server status or log in. Leave empty to allow any ID.",
   "broadcast-console-to-ops": "Whether to send console command outputs to all online operators.",
   "broadcast-rcon-to-ops": "Whether to send rcon console command outputs to all online operators.",
   "bug-report-link": "The URL for the report_bug server link.",
+  "chat-spam-threshold-seconds": "Sets the threshold in seconds for kicking players who send too many chat messages. Set to 0 to disable this check.",
+  "command-spam-threshold-seconds": "Sets the threshold in seconds for kicking players who send too many commands. Set to 0 to disable this check.",
   "debug": "",
   "difficulty": "The difficulty (such as damage dealt by mobs and the way hunger and poison affects players) of the server.",
   "enable-code-of-conduct": "Whether the server will look for code of conduct files in the codeofconduct subfolder in the server.properties folder.",
   "enable-command-block": "Whether command blocks are enabled.",
   "enable-jmx-monitoring": "Whether to expose an MBean with the Object name net.minecraft.server:type=Server and two attributes averageTickTime and tickTimes exposing the tick times in milliseconds.",
+  "enable-legacy-status": "Whether to respond to status and ping requests from clients older than 1.7. Requires enable-status to be true.",
   "enable-query": "Whether to enable query, which provides information about the server.",
   "enable-rcon": "Whether to enable rcon, which allows access to the server console over a network.",
   "enable-status": "Whether the server appears as \"online\" on the server list.",
@@ -37,10 +44,12 @@ const serverPropertiesPresets: PropertyTranslations = {
   "hide-online-players": "Whether to disable sending the player list on status requests.",
   "initial-disabled-packs": "Datapacks to not be auto-enabled on world creation.",
   "initial-enabled-packs": "Datapacks to be enabled on world creation.",
+  "key-rotation-period-seconds": "Minimum interval in seconds between server key changes for new connections. Set to 0 to use a separate key for each connection.",
   "level-name": "The world name and the world directory path.",
   "level-seed": "The seed for the generated world.",
   "level-type": "The preset for the generated world.",
   "log-ips": "Whether to show client IP addresses in messages printed to the server console or the log file.",
+  "management-server-allowed-origins": "Comma-separated origins allowed to authenticate with the management server via the browser WebSocket API. An empty list disables this authentication method.",
   "management-server-enabled": "Whether the Minecraft Server Management Protocol is enabled.",
   "management-server-host": "Controls the host that the Minecraft Server Management Protocol is started.",
   "management-server-port": "Controls the port that the Minecraft Server Management Protocol is started.",
@@ -48,7 +57,7 @@ const serverPropertiesPresets: PropertyTranslations = {
   "management-server-tls-enabled": "Controls whether the Minecraft Server Management Protocol uses TLS (Transport Layer Security) or not.",
   "management-server-tls-keystore": "Controls the path to the keystore file used for TLS.",
   "management-server-tls-keystore-password": "Controls the password to the keystore file used for TLS.",
-  "max-build-height": "",
+  "max-build-height": "Maximum building height in blocks. Terrain can still generate above this limit.",
   "max-chained-neighbor-updates": "The limit of consecutive neighbor updates before skipping additional ones.",
   "max-players": "The maximum number of players that can play on the server at the same time.",
   "max-tick-time": "The maximum number of milliseconds a single tick may take.",
@@ -59,6 +68,7 @@ const serverPropertiesPresets: PropertyTranslations = {
   "pause-when-empty-seconds": "How many seconds have to pass after no player has been online before the server is paused.",
   "player-idle-timeout": "How many minutes does the player have to idle to be kicked from the server.",
   "prevent-proxy-connections": "Whether to kick players if the ISP/AS sent from the server is different from the one from Mojang Studios' authentication server.",
+  "previews-chat": "Whether to enable chat previews.",
   "pvp": "Whether to enable PvP on the server.",
   "query.port": "The UDP port number query (see enable-query) listens on.",
   "rate-limit": "The maximum amount of packets a player can send before getting kicked.",
@@ -77,6 +87,7 @@ const serverPropertiesPresets: PropertyTranslations = {
   "spawn-monsters": "Whether monsters can spawn.",
   "spawn-npcs": "Determines whether villagers can spawn.",
   "spawn-protection": "The side length of the square spawn protection area as 2x+1.",
+  "status-contact-details": "Contact information for the server owners, included in the status response when set.",
   "status-heartbeat-interval": "Controls the intervals in which the management server sends heartbeat notifications to connected clients.",
   "sync-chunk-writes": "Whether to enable synchronous chunk writes. This prevents data loss and corruption after a crash.",
   "text-filtering-config": "Configuration for the chat filtering mechanism.",

@@ -36,7 +36,10 @@ import {
   Waypoints 
 } from "lucide-react";
 
-/** @see https://zh.minecraft.wiki/w/服务端配置文件格式 */
+/**
+ * @see https://zh.minecraft.wiki/w/服务端配置文件格式
+ * @see https://minecraft.wiki/w/Server.properties
+ */
 const serverPropertiesPresets: PropertyPreset[] = [
   {
     id: "accepts-transfers",
@@ -53,6 +56,11 @@ const serverPropertiesPresets: PropertyPreset[] = [
     type: "boolean"
   },
   {
+    id: "allowed-connection-ids",
+    type: "string",
+    icon: Waypoints
+  },
+  {
     id: "broadcast-console-to-ops",
     type: "boolean",
     icon: Megaphone
@@ -66,6 +74,16 @@ const serverPropertiesPresets: PropertyPreset[] = [
     id: "bug-report-link",
     type: "string",
     icon: Link
+  },
+  {
+    id: "chat-spam-threshold-seconds",
+    type: "number",
+    icon: Timer
+  },
+  {
+    id: "command-spam-threshold-seconds",
+    type: "number",
+    icon: Timer
   },
   {
     id: "debug",
@@ -88,6 +106,10 @@ const serverPropertiesPresets: PropertyPreset[] = [
   },
   {
     id: "enable-jmx-monitoring",
+    type: "boolean"
+  },
+  {
+    id: "enable-legacy-status",
     type: "boolean"
   },
   {
@@ -159,6 +181,11 @@ const serverPropertiesPresets: PropertyPreset[] = [
     icon: PackageOpen
   },
   {
+    id: "key-rotation-period-seconds",
+    type: "number",
+    icon: KeyRound
+  },
+  {
     id: "level-name",
     type: "string",
     icon: Earth
@@ -175,6 +202,11 @@ const serverPropertiesPresets: PropertyPreset[] = [
   {
     id: "log-ips",
     type: "boolean"
+  },
+  {
+    id: "management-server-allowed-origins",
+    type: "string",
+    icon: Waypoints
   },
   {
     id: "management-server-enabled",
@@ -263,6 +295,10 @@ const serverPropertiesPresets: PropertyPreset[] = [
     icon: Waypoints
   },
   {
+    id: "previews-chat",
+    type: "boolean"
+  },
+  {
     id: "pvp",
     type: "boolean",
     icon: Swords
@@ -346,6 +382,11 @@ const serverPropertiesPresets: PropertyPreset[] = [
     id: "spawn-protection",
     type: "number",
     icon: Square
+  },
+  {
+    id: "status-contact-details",
+    type: "string",
+    icon: Contact
   },
   {
     id: "status-heartbeat-interval",

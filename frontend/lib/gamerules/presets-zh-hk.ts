@@ -1,32 +1,35 @@
 import type { GameruleTranslations } from ".";
 
 /**
- * Text excerpts from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
- * Wiki markup and references omitted; unavailable translations are empty.
- * @see https://zh.minecraft.wiki/w/游戏规则?oldid=1487159&variant=zh-hk
+ * Text adapted from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
+ * Uses the Java Edition effect when the in-game description is missing.
+ * @see https://zh.minecraft.wiki/w/游戏规则?oldid=1557500&variant=zh-hk
  * @see https://zh.minecraft.wiki/w/游戏规则?oldid=1171974&variant=zh-hk
- * @see https://creativecommons.org/licenses/by-nc-sa/3.0/
  * @see https://zh.minecraft.wiki/w/游戏规则/allowFireTicksAwayFromPlayer?oldid=1529274&variant=zh-hk
  * @see https://zh.minecraft.wiki/w/游戏规则/disableElytraMovementCheck?oldid=1529275&variant=zh-hk
  * @see https://zh.minecraft.wiki/w/游戏规则/disablePlayerMovementCheck?oldid=1529276&variant=zh-hk
  * @see https://zh.minecraft.wiki/w/游戏规则/disableRaids?oldid=1529277&variant=zh-hk
  * @see https://zh.minecraft.wiki/w/游戏规则/doFireTick?oldid=1529278&variant=zh-hk
  * @see https://zh.minecraft.wiki/w/游戏规则/spawnChunkRadius?oldid=1194456&variant=zh-hk
+ * @see https://zh.minecraft.wiki/w/游戏规则/drowning_damage?oldid=1487959&variant=zh-hk
+ * @see https://zh.minecraft.wiki/w/游戏规则/fire_spread_radius_around_player?oldid=1529282&variant=zh-hk
+ * @see https://zh.minecraft.wiki/w/游戏规则/max_minecart_speed?oldid=1558123&variant=zh-hk
+ * @see https://creativecommons.org/licenses/by-nc-sa/3.0/
  */
 export const wikiUrl = "https://zh.minecraft.wiki/w/游戏规则?variant=zh-hk";
 
 const gamerulePresets: GameruleTranslations = {
   advance_time: {
     name: "遊戲內時間推移",
-    description: ""
+    description: "是否讓晝夜交替、月相隨時間變化。"
   },
   advance_weather: {
     name: "更新天氣",
-    description: ""
+    description: "天氣能否自然變化。"
   },
   allow_entering_nether_using_portals: {
     name: "允許進入地獄",
-    description: "控制玩家能否進入地獄。"
+    description: "實體能否通過地獄傳送門進入地獄。"
   },
   block_drops: {
     name: "跌落方塊",
@@ -38,19 +41,19 @@ const gamerulePresets: GameruleTranslations = {
   },
   command_block_output: {
     name: "記錄命令方塊輸出",
-    description: ""
+    description: "命令方塊執行命令時，是否在聊天欄中通知管理員。"
   },
   command_blocks_work: {
     name: "啟用命令方塊",
-    description: ""
+    description: "是否允許命令方塊執行命令。"
   },
   drowning_damage: {
     name: "造成溺水傷害",
-    description: ""
+    description: "玩家溺水時是否受到傷害。"
   },
   elytra_movement_check: {
     name: "啟用鞘翅移動檢測",
-    description: ""
+    description: "伺服器是否檢查玩家使用鞘翅飛行時的速度。"
   },
   ender_pearls_vanish_on_death: {
     name: "拋出的終界珍珠在死亡時消失",
@@ -62,15 +65,15 @@ const gamerulePresets: GameruleTranslations = {
   },
   fall_damage: {
     name: "造成跌落傷害",
-    description: ""
+    description: "玩家從高處跌落時是否受到傷害。"
   },
   fire_damage: {
     name: "造成火焰傷害",
-    description: ""
+    description: "玩家是否受到火焰傷害。"
   },
   fire_spread_radius_around_player: {
     name: "火焰蔓延半徑",
-    description: "玩家周圍火焰可蔓延的半徑（以方塊為單位）。"
+    description: "控制玩家周圍火焰蔓延、自然熄滅和熔巖生火的半徑（格）。設為0可停用火焰更新，設為-1則不限距離。"
   },
   forgive_dead_players: {
     name: "原諒死亡玩家",
@@ -78,7 +81,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   freeze_damage: {
     name: "造成冰凍傷害",
-    description: ""
+    description: "玩家是否受到冰凍傷害。"
   },
   global_sound_events: {
     name: "全局聲音事件",
@@ -86,11 +89,11 @@ const gamerulePresets: GameruleTranslations = {
   },
   immediate_respawn: {
     name: "立即重生",
-    description: ""
+    description: "玩家死亡後是否跳過死亡界面，直接重生。"
   },
   keep_inventory: {
     name: "死亡後保留物品欄",
-    description: ""
+    description: "玩家死亡後是否保留物品和經驗。"
   },
   lava_source_conversion: {
     name: "容許流動熔巖轉化為熔巖源",
@@ -106,7 +109,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   log_admin_commands: {
     name: "記錄管理員命令",
-    description: ""
+    description: "是否將管理員執行的命令寫入伺服器日誌。"
   },
   max_block_modifications: {
     name: "命令修改方塊數量限制",
@@ -122,11 +125,11 @@ const gamerulePresets: GameruleTranslations = {
   },
   max_entity_cramming: {
     name: "實體擠壓上限",
-    description: ""
+    description: "可推動的實體擠在一起時，超過此數量就會造成擠壓傷害。設為0可停用擠壓傷害。"
   },
   max_minecart_speed: {
     name: "礦車最大速度",
-    description: "礦車於地面移動的預設速度上限。"
+    description: "礦車在鐵軌上的最高速度（格/秒）。水下的最高速度減半。"
   },
   max_snow_accumulation_height: {
     name: "積雪厚度",
@@ -142,15 +145,15 @@ const gamerulePresets: GameruleTranslations = {
   },
   mob_griefing: {
     name: "允許生物破壞行為",
-    description: ""
+    description: "生物能否放置、改變或破壞方塊，以及撿拾物品。停用後村民無法撿拾食物，會影響繁殖。"
   },
   natural_health_regeneration: {
     name: "自然恢復生命值",
-    description: ""
+    description: "玩家在饑餓值足夠時能否自然恢復生命值。不影響金蘋果等其他治療效果。"
   },
   player_movement_check: {
     name: "啟用玩家移動檢測",
-    description: ""
+    description: "伺服器是否檢查並限制玩家的移動速度。"
   },
   players_nether_portal_creative_delay: {
     name: "創造模式下玩家於地獄傳送門內的等待時間",
@@ -162,11 +165,11 @@ const gamerulePresets: GameruleTranslations = {
   },
   players_sleeping_percentage: {
     name: "入睡百分比",
-    description: "跳過夜晚所需的入睡玩家百分比。"
+    description: "跳過夜晚所需的入睡玩家百分比。設為0時只需一人入睡，超過100時無法通過睡覺跳過夜晚。"
   },
   projectiles_can_break_blocks: {
     name: "彈射物破壞方塊",
-    description: "控制彈射物是否能破壞可被其破壞的方塊。"
+    description: "彈射物能否破壞歌萊花、滴水石柱和裝飾陶罐。"
   },
   pvp: {
     name: "啟用 PvP",
@@ -174,11 +177,11 @@ const gamerulePresets: GameruleTranslations = {
   },
   raids: {
     name: "啟用襲擊",
-    description: ""
+    description: "是否允許觸發襲擊。"
   },
   random_tick_speed: {
     name: "隨機刻速率",
-    description: ""
+    description: "每遊戲刻在每個區段內嘗試隨機刻的次數，影響植物生長和樹葉腐爛等。設為0可停用隨機刻。"
   },
   reduced_debug_info: {
     name: "簡化除錯資訊",
@@ -186,23 +189,23 @@ const gamerulePresets: GameruleTranslations = {
   },
   respawn_radius: {
     name: "重生點半徑",
-    description: "控制玩家可以生成的重生點周圍區域大小。"
+    description: "玩家首次進入世界或沒有個人重生點時，在世界重生點周圍生成的半徑（格）。"
   },
   send_command_feedback: {
     name: "傳送命令執行資訊",
-    description: ""
+    description: "玩家執行命令後是否在聊天欄中看到執行結果。也影響命令方塊是否儲存輸出。"
   },
   show_advancement_messages: {
     name: "進度通知",
-    description: ""
+    description: "玩家達成進度時是否在聊天欄中公告。"
   },
   show_death_messages: {
     name: "顯示死亡訊息",
-    description: ""
+    description: "是否在聊天欄中顯示玩家的死亡訊息，以及在寵物死亡時通知主人。"
   },
   spawn_mobs: {
     name: "生成生物",
-    description: "部分實體可能會有特殊規則。"
+    description: "生物能否自然生成。不影響使用/summon命令生成生物。"
   },
   spawn_monsters: {
     name: "生成怪物",
@@ -210,27 +213,27 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawn_patrols: {
     name: "生成掠奪者巡邏隊",
-    description: ""
+    description: "是否允許生成掠奪者巡邏隊。"
   },
   spawn_phantoms: {
     name: "生成夜魅",
-    description: ""
+    description: "夜晚是否允許生成夜魅。"
   },
   spawn_wandering_traders: {
     name: "生成流浪商人",
-    description: ""
+    description: "流浪商人能否自然生成。"
   },
   spawn_wardens: {
     name: "生成沉靈守衞",
-    description: ""
+    description: "是否允許生成沉靈守衞。"
   },
   spawner_blocks_work: {
     name: "啟用生怪籠",
-    description: ""
+    description: "生怪籠和試煉生怪籠能否生成生物。"
   },
   spectators_generate_chunks: {
     name: "允許旁觀者生成地形",
-    description: ""
+    description: "旁觀模式下的玩家能否生成新區塊。"
   },
   spread_vines: {
     name: "藤蔓蔓延",
@@ -238,7 +241,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   tnt_explodes: {
     name: "允許 TNT 被點燃並爆炸",
-    description: ""
+    description: "TNT 被點燃後能否爆炸。"
   },
   tnt_explosion_drop_decay: {
     name: "TNT 爆炸中，部分方塊不會跌落戰利品",
@@ -260,11 +263,11 @@ const gamerulePresets: GameruleTranslations = {
   },
   allowEnteringNetherUsingPortals: {
     name: "允許進入地獄",
-    description: "控制玩家能否進入地獄。"
+    description: "實體能否通過地獄傳送門進入地獄。"
   },
   announceAdvancements: {
     name: "進度通知",
-    description: ""
+    description: "玩家達成進度時是否在聊天欄中公告。"
   },
   blockExplosionDropDecay: {
     name: "方塊互動爆炸中，部分方塊不會跌落戰利品",
@@ -272,11 +275,11 @@ const gamerulePresets: GameruleTranslations = {
   },
   commandBlockOutput: {
     name: "記錄命令方塊輸出",
-    description: ""
+    description: "命令方塊執行命令時，是否在聊天欄中通知管理員。"
   },
   commandBlocksEnabled: {
     name: "啟用命令方塊",
-    description: ""
+    description: "是否允許命令方塊執行命令。"
   },
   commandModificationBlockLimit: {
     name: "命令修改方塊數量限制",
@@ -284,19 +287,19 @@ const gamerulePresets: GameruleTranslations = {
   },
   disableElytraMovementCheck: {
     name: "停用鞘翅移動檢測",
-    description: ""
+    description: "伺服器是否略過鞘翅飛行速度的檢查。"
   },
   disablePlayerMovementCheck: {
     name: "停用玩家移動檢測",
-    description: ""
+    description: "伺服器是否略過玩家移動速度的檢查。"
   },
   disableRaids: {
     name: "停用襲擊",
-    description: ""
+    description: "是否禁止觸發襲擊。"
   },
   doDaylightCycle: {
     name: "遊戲內時間推移",
-    description: ""
+    description: "是否讓晝夜交替、月相隨時間變化。"
   },
   doEntityDrops: {
     name: "跌落實體裝備",
@@ -304,15 +307,15 @@ const gamerulePresets: GameruleTranslations = {
   },
   doFireTick: {
     name: "火焰蔓延",
-    description: ""
+    description: "火焰能否蔓延和自然熄滅。"
   },
   doImmediateRespawn: {
     name: "立即重生",
-    description: ""
+    description: "玩家死亡後是否跳過死亡界面，直接重生。"
   },
   doInsomnia: {
     name: "生成夜魅",
-    description: ""
+    description: "夜晚是否允許生成夜魅。"
   },
   doLimitedCrafting: {
     name: "需要配方合成",
@@ -324,11 +327,11 @@ const gamerulePresets: GameruleTranslations = {
   },
   doMobSpawning: {
     name: "生成生物",
-    description: "部分實體可能會有特殊規則。"
+    description: "生物能否自然生成。不影響使用/summon命令生成生物。"
   },
   doPatrolSpawning: {
     name: "生成掠奪者巡邏隊",
-    description: ""
+    description: "是否允許生成掠奪者巡邏隊。"
   },
   doTileDrops: {
     name: "跌落方塊",
@@ -336,7 +339,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   doTraderSpawning: {
     name: "生成流浪商人",
-    description: ""
+    description: "流浪商人能否自然生成。"
   },
   doVinesSpread: {
     name: "藤蔓蔓延",
@@ -344,15 +347,15 @@ const gamerulePresets: GameruleTranslations = {
   },
   doWardenSpawning: {
     name: "生成沉靈守衞",
-    description: ""
+    description: "是否允許生成沉靈守衞。"
   },
   doWeatherCycle: {
     name: "更新天氣",
-    description: ""
+    description: "天氣能否自然變化。"
   },
   drowningDamage: {
     name: "造成溺水傷害",
-    description: ""
+    description: "玩家溺水時是否受到傷害。"
   },
   enderPearlsVanishOnDeath: {
     name: "拋出的終界珍珠在死亡時消失",
@@ -360,11 +363,11 @@ const gamerulePresets: GameruleTranslations = {
   },
   fallDamage: {
     name: "造成跌落傷害",
-    description: ""
+    description: "玩家從高處跌落時是否受到傷害。"
   },
   fireDamage: {
     name: "造成火焰傷害",
-    description: ""
+    description: "玩家是否受到火焰傷害。"
   },
   forgiveDeadPlayers: {
     name: "原諒死亡玩家",
@@ -372,7 +375,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   freezeDamage: {
     name: "造成冰凍傷害",
-    description: ""
+    description: "玩家是否受到冰凍傷害。"
   },
   globalSoundEvents: {
     name: "全局聲音事件",
@@ -380,7 +383,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   keepInventory: {
     name: "死亡後保留物品欄",
-    description: ""
+    description: "玩家死亡後是否保留物品和經驗。"
   },
   lavaSourceConversion: {
     name: "容許流動熔巖轉化為熔巖源",
@@ -392,7 +395,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   logAdminCommands: {
     name: "記錄管理員命令",
-    description: ""
+    description: "是否將管理員執行的命令寫入伺服器日誌。"
   },
   maxCommandChainLength: {
     name: "命令連環執行數量限制",
@@ -404,11 +407,11 @@ const gamerulePresets: GameruleTranslations = {
   },
   maxEntityCramming: {
     name: "實體擠壓上限",
-    description: ""
+    description: "可推動的實體擠在一起時，超過此數量就會造成擠壓傷害。設為0可停用擠壓傷害。"
   },
   minecartMaxSpeed: {
     name: "礦車最大速度",
-    description: "礦車於地面移動的預設速度上限。"
+    description: "礦車在鐵軌上的最高速度（格/秒）。水下的最高速度減半。"
   },
   mobExplosionDropDecay: {
     name: "生物爆炸中，部分方塊不會跌落戰利品",
@@ -416,11 +419,11 @@ const gamerulePresets: GameruleTranslations = {
   },
   mobGriefing: {
     name: "允許生物破壞行為",
-    description: ""
+    description: "生物能否放置、改變或破壞方塊，以及撿拾物品。停用後村民無法撿拾食物，會影響繁殖。"
   },
   naturalRegeneration: {
     name: "自然恢復生命值",
-    description: ""
+    description: "玩家在饑餓值足夠時能否自然恢復生命值。不影響金蘋果等其他治療效果。"
   },
   playersNetherPortalCreativeDelay: {
     name: "創造模式下玩家於地獄傳送門內的等待時間",
@@ -432,15 +435,15 @@ const gamerulePresets: GameruleTranslations = {
   },
   playersSleepingPercentage: {
     name: "入睡百分比",
-    description: "跳過夜晚所需的入睡玩家百分比。"
+    description: "跳過夜晚所需的入睡玩家百分比。設為0時只需一人入睡，超過100時無法通過睡覺跳過夜晚。"
   },
   projectilesCanBreakBlocks: {
     name: "彈射物破壞方塊",
-    description: "控制彈射物是否能破壞可被其破壞的方塊。"
+    description: "彈射物能否破壞歌萊花、滴水石柱和裝飾陶罐。"
   },
   randomTickSpeed: {
     name: "隨機刻速率",
-    description: ""
+    description: "每遊戲刻在每個區段內嘗試隨機刻的次數，影響植物生長和樹葉腐爛等。設為0可停用隨機刻。"
   },
   reducedDebugInfo: {
     name: "簡化除錯資訊",
@@ -448,11 +451,11 @@ const gamerulePresets: GameruleTranslations = {
   },
   sendCommandFeedback: {
     name: "傳送命令執行資訊",
-    description: ""
+    description: "玩家執行命令後是否在聊天欄中看到執行結果。也影響命令方塊是否儲存輸出。"
   },
   showDeathMessages: {
     name: "顯示死亡訊息",
-    description: ""
+    description: "是否在聊天欄中顯示玩家的死亡訊息，以及在寵物死亡時通知主人。"
   },
   snowAccumulationHeight: {
     name: "積雪厚度",
@@ -460,7 +463,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawnChunkRadius: {
     name: "重生區塊半徑",
-    description: "主世界重生點周圍保持載入的區塊數量。"
+    description: "控制主世界重生點周圍持續載入的區塊範圍。設為0可停用重生區塊。"
   },
   spawnMonsters: {
     name: "生成怪物",
@@ -468,19 +471,19 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawnerBlocksEnabled: {
     name: "啟用生怪籠",
-    description: ""
+    description: "生怪籠和試煉生怪籠能否生成生物。"
   },
   spawnRadius: {
     name: "重生點半徑",
-    description: "控制玩家可以生成的重生點周圍區域大小。"
+    description: "玩家首次進入世界或沒有個人重生點時，在世界重生點周圍生成的半徑（格）。"
   },
   spectatorsGenerateChunks: {
     name: "允許旁觀者生成地形",
-    description: ""
+    description: "旁觀模式下的玩家能否生成新區塊。"
   },
   tntExplodes: {
     name: "允許 TNT 被點燃並爆炸",
-    description: ""
+    description: "TNT 被點燃後能否爆炸。"
   },
   tntExplosionDropDecay: {
     name: "TNT 爆炸中，部分方塊不會跌落戰利品",
@@ -488,7 +491,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   universalAnger: {
     name: "無差別憤怒",
-    description: "被激怒的中立生物會攻擊附近所有玩家，不僅限於激怒它們的玩家。停用「forgive_dead_players」效果更佳。"
+    description: "被激怒的中立生物會攻擊附近所有玩家，不僅限於激怒它們的玩家。停用「forgiveDeadPlayers」效果更佳。"
   },
   waterSourceConversion: {
     name: "容許流動水轉化為水源",
