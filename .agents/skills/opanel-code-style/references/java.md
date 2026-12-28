@@ -9,7 +9,7 @@
 - 新写的普通类、字段、构造器和方法显式写访问修饰符，避免省略修饰符形成包级可见性。内部细节用 `private`，供外部调用的入口用 `public`，专门留给子类的字段、构造器和方法才用 `protected`。`final` 类的成员只选 `public` 或 `private`。接口方法、枚举构造器等按 Java 语法和已有声明写。
 - 改已有类时，保留原有的封装边界。例如 `ExtensionTasksAPI` 的构造器仅在包内使用，不要为了补修饰符就扩大可见性。
 - 局部变量写出具体类型，不用 `var`。声明可用 `List<Task>`、`Map<String, String>` 等接口类型，实例化用 `new ArrayList<>()`、`new LinkedHashMap<>()`。被调方法明确要求 `HashMap` 时按签名声明。
-- 不再重新赋值的成员用 `final`，常量通常写成 `private static final`，采用 `UPPER_SNAKE_CASE`。局部 `final` 参照同一方法的写法，例如固定的路径参数 `final String id = ctx.pathParam("id");`。构造参数和字段同名时写 `this.plugin = plugin;`，无歧义时通常直接用字段名。
+- 不再重新赋值的成员通常用 `final`。控制器中被 Handler 字段初始化表达式直接引用、在构造器中赋值的依赖，沿用下文 [HTTP 控制器](#http-控制器) 的写法。常量通常写成 `private static final`，采用 `UPPER_SNAKE_CASE`。局部 `final` 参照同一方法的写法，例如固定的路径参数 `final String id = ctx.pathParam("id");`。构造参数和字段同名时写 `this.plugin = plugin;`，无歧义时通常直接用字段名。
 - 实现接口或覆盖父类方法写 `@Override`。在已有 `@Rewrite` 约定的适配器里，替换父类已有实现时将 `@Rewrite` 放在 `@Override` 上方。普通接口实现只需 `@Override`。
 
 ### 排列顺序
@@ -91,7 +91,7 @@ reqBody = ctx.bodyValidator(TileListRequestType.class)
 | 变化 | 放置方式 |
 | --- | --- |
 | 平台无关的游戏操作 | 在 `common/OPanel*.java` 定义契约。能用已有能力实现统一行为时考虑 `default`，如 `OPanelInventory.getItem`。跨层传递[位置等有明确语义的值对象](https://github.com/opanel-mc/opanel/pull/599/commits/35bebfea27e86ca8da3fa5d13ca1eb78a5bda8aa)，在输出时再调用 `OPanelPlayerPosition.serialize()`。 |
-| 只有部分实现支持的能力 | 先看 `common/features/`。例如 `ControlController` 用 `server instanceof CodeOfConductFeature codeOfConductFeature` 取得能力，不支持时按现有接口返回错误。 |
+| 只有部分实现支持的能力 | 先看 `common/features/`，按能力所属对象定义接口。服务器接入 Vault 用 `VaultFeature`，玩家权限等级用 `PlayerPermissionLevelFeature`。让支持的平台直接实现，只有转发逻辑时省去额外的 Manager 或基类。 |
 | 同平台多个版本能直接复用的流程 | 优先放进已有的 `BaseFabric*`、`BaseForge*`、`BaseNeo*`、`BasePaper*`。只有子类需要提供的差异点才声明为 `protected abstract`，如 `keyOfCount()`、`keyOfNBT()`。 |
 | 游戏 API、映射、标签类型或线程模型不同 | 把差异留在对应平台或版本。如果合并后要引入一串回调、参数开关、反射或版本判断才能还原各自的流程，宁可保留几处直接调用。 |
 
@@ -105,10 +105,12 @@ reqBody = ctx.bodyValidator(TileListRequestType.class)
 
 ## HTTP 控制器
 
+**在构造器中取得共享依赖。** 控制器生命周期内不变的依赖，在 `super(plugin)` 之后从 `plugin` 取一次，赋给私有成员。Handler 字段的 lambda 直接引用这些成员时，沿用 `LuckPermsController` 和 `EconomyController` 的非 `final` 字段声明。刷新时机由持有方决定。例如 `WebServer.start()` 在注册路由前调用 `OPanel.initVault()`，`VersionController` 和 `EconomyController` 共享本次启动的查询结果。
+
 1. 在 `web/WebServer.java` 的对应路径组注册路由，核对 HTTP 方法、参数来源和访问角色。区分 `controller/api/` 的面板接口和 `controller/openapi/` 的对外 HTTP 接口。
 2. 控制器继承 `BaseController`，用 `public Handler xxx = ctx -> { ... };`。不同操作分别命名，例如 `updateShortcut` 和 `removeShortcut`。可共用的业务逻辑下放到已有 Manager，不在多个 Handler 里各实现一次。
 3. 路径和查询参数用 `ctx.pathParam`、`ctx.queryParam`。原始文本沿用 `ctx.body()`。结构化请求体在类内声明 `private record XxxRequestBodyType(...) {}`，用 `ctx.bodyValidator(...).check(...).get()`。按字段契约解码 Base64，校验非空白可用 `isBlank()`，保留用户输入时避免顺手 `strip()`。
-4. **校验与业务各用一段 try。** 在 Handler 内捕获 `ValidationException`，调用 `sendBodyValidationError(ctx, e)` 后立即返回。业务段按异常语义分别处理，不把请求体校验移到全局异常处理器。
+4. **校验与业务各用一段 try。** 参数解析和校验方法返回值或抛异常，避免在里面发送响应后再返回 `null`。参考 `EconomyController.parsePlayerUuid`，由 Handler 读取参数、捕获异常并决定 HTTP 状态。请求体校验失败时在 Handler 内捕获 `ValidationException`，调用 `sendBodyValidationError(ctx, e)` 后立即返回。业务段按异常语义分别处理，不把请求体校验移到全局异常处理器。
 5. 创建与编辑的校验完全相同时，参考 [TasksController](../../../../core/src/main/java/net/opanel/controller/api/TasksController.java) 的 `getTaskRequestBody`。更新和删除只共享名称规则时，参考 [TerminalController](../../../../core/src/main/java/net/opanel/controller/api/TerminalController.java)，分别写各自的 validator，只提取 `isValidShortcutName`。删除时无需校验命令内容。
 6. **禁止在后端分页。** 列表接口一次返回完整列表，分页由前端处理。Controller 和 Manager 不接收页码或每页条数，也不按页截取数据。
 
