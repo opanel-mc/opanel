@@ -2,6 +2,12 @@
 
 先还原具体操作、输入来源和实际后果，再决定是否修改。问题成立时也可以换一种更小的修法。下文用机器人审查意见、维护者回复和后续改动说明判断依据。
 
+## 解释审查意见
+
+先用服主或玩家能执行的操作说明触发条件、原有行为和改动后的结果，再给出判断。分清已经复现、从代码推断和仍需验证的部分。用户按编号追问时沿用原编号，区分要求修复的条目和只需解释的条目。
+
+例如 [Vault 集成](https://github.com/opanel-mc/opanel/pull/725) 中，经济服务晚注册后，服主可以只重启面板。若只在 `OPanel.setServer()` 查询，`/opanel stop` 和 `/opanel start` 会重建控制器，却仍读到旧的空值。每次 Web 服务启动时查一次即可恢复这条路径。运行中自动切换经济插件是另一项需求，需要单独判断。
+
 ## 有数据损失或错误状态，沿调用链修复
 
 - **读写一致。** [#646 的解码问题](https://github.com/opanel-mc/opanel/pull/646#discussion_r4794861245)会让非空物品解码成空栈，进而清掉原槽位。维护者在[公共层检查解码结果](https://github.com/opanel-mc/opanel/pull/646/commits/dc0045e866588846c52d4fd484c450273abafd82)，又在[使用 codec 的适配器保留完整数量](https://github.com/opanel-mc/opanel/pull/646/commits/7bb17dc11fd385658c2dd91309debaa677b68d1b)。先明确空输入和解析失败各代表什么，再决定在哪一层处理。
