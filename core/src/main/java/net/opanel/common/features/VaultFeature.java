@@ -7,6 +7,11 @@ public interface VaultFeature {
         return getVault() != null;
     }
 
-    /** Returns null if no enabled economy provider is registered. */
+    /**
+     * Call this method only from {@code OPanel.setServer()} during initialization.
+     * Use {@code OPanel.getVault()} to access the cached instance afterwards.
+     *
+     * @return the Vault instance, or {@code null} if no enabled economy provider is registered
+     */
     OPanelVault getVault();
 }

@@ -6,7 +6,6 @@ import io.javalin.http.HttpStatus;
 import io.javalin.validation.ValidationException;
 import net.opanel.OPanel;
 import net.opanel.common.OPanelVault;
-import net.opanel.common.features.VaultFeature;
 import net.opanel.controller.BaseController;
 import net.opanel.exception.EconomyTransactionException;
 
@@ -17,10 +16,12 @@ import java.util.UUID;
 import java.util.concurrent.CompletionException;
 
 public class EconomyController extends BaseController {
-    private final OPanelVault vault = server instanceof VaultFeature feature ? feature.getVault() : null;
+    private OPanelVault vault;
 
     public EconomyController(OPanel plugin) {
         super(plugin);
+
+        vault = plugin.getVault();
     }
 
     public Handler getEconomy = ctx -> {
