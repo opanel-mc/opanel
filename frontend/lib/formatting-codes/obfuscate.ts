@@ -2,6 +2,7 @@ import {
   getRandomArrayItem,
 } from "../utils";
 
+// NOTE: Regenerate the MinecraftAE.woff2 subset when adding characters to either pool.
 const onePixel = "|i!:;.";
 const fivePixel = "+/\\=023456789ABCDEFGHJKLMNOPQRSTUVWXYZabcdeghjmnopqrsuvwxyz¢£¥±µÀÁÂÃÄÅÇÑÒÓÔÕÖ×ØÙÚÛÜÝë";
 
