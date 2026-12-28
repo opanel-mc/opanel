@@ -6,6 +6,7 @@ import com.mojang.brigadier.tree.CommandNode;
 import net.kyori.adventure.text.Component;
 import net.opanel.annotation.Rewrite;
 import net.opanel.paper_helper.BasePaperServer;
+import net.opanel.paper_helper.BasePaperVault;
 import net.opanel.paper_helper.utils.PaperUtils;
 import net.opanel.common.*;
 import net.opanel.exception.MissingPlayerCacheException;
@@ -128,6 +129,11 @@ public class FoliaServer extends BasePaperServer implements OPanelServer, PaperC
             }
         }
         return list;
+    }
+
+    @Override
+    protected BasePaperVault createVault() {
+        return new FoliaVault(runner, server);
     }
 
     @Override

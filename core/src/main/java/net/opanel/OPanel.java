@@ -1,6 +1,8 @@
 package net.opanel;
 
 import net.opanel.common.Constants;
+import net.opanel.common.OPanelVault;
+import net.opanel.common.features.VaultFeature;
 import net.opanel.config.ConfigManager;
 import net.opanel.config.OPanelConfiguration;
 import net.opanel.extension.ExtensionManager;
@@ -53,6 +55,7 @@ public class OPanel {
     private final WebServer webServer;
     private OPanelServer server;
     private LuckPermsManager luckPermsManager;
+    private OPanelVault vault;
     private LogListenerManager logListenerManager;
 
     public OPanel(ConfigManager configManager, Loggable logger) {
@@ -217,6 +220,14 @@ public class OPanel {
 
     public LuckPermsManager getLuckPermsManager() {
         return luckPermsManager;
+    }
+
+    public void initVault() {
+        vault = server instanceof VaultFeature feature ? feature.getVault() : null;
+    }
+
+    public OPanelVault getVault() {
+        return vault;
     }
 
     public void setLogListenerManager(LogListenerManager manager) {

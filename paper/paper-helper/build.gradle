@@ -28,6 +28,7 @@ dependencies {
     compileOnly 'net.kyori:adventure-text-serializer-legacy:4.13.1'
     compileOnly "de.tr7zw:item-nbt-api:2.16.1"
     compileOnly "com.mojang:brigadier:1.0.18"
+    compileOnlyApi "com.github.MilkBowl:VaultAPI:1.7.1"
     compileOnly(project(":core"))
 }
 

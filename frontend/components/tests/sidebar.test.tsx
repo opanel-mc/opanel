@@ -55,6 +55,23 @@ it("shows the permissions page only when LuckPerms is available", () => {
   expect(screen.getByText("[sidebar.management.permissions]").closest("a")).toHaveAttribute("href", "/panel/permissions");
 });
 
+it("shows the economy page in the server group only when an economy is available", () => {
+  const appSidebar = (economy: boolean) => (
+    <SidebarProvider>
+      <VersionContext value={createMockVersionContext({ economy })}>
+        <AppSidebar />
+      </VersionContext>
+    </SidebarProvider>
+  );
+  const { rerender } = render(appSidebar(false));
+  expect(screen.queryByText("[sidebar.server.economy]")).not.toBeInTheDocument();
+
+  rerender(appSidebar(true));
+  const link = screen.getByText("[sidebar.server.economy]").closest("a");
+  expect(link).toHaveAttribute("href", "/panel/economy");
+  expect(link?.closest('[data-slot="sidebar-group"]')).toHaveTextContent("[sidebar.server]");
+});
+
 function sidebar({ extra = false, monitor = "enabled", active = "dashboard" } = {}) {
   return (
     <SidebarProvider>

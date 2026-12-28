@@ -51,6 +51,17 @@ subprojects {
                     includeModule 'dev.folia', 'folia-api'
                 }
             }
+            exclusiveContent {
+                forRepository {
+                    maven {
+                        name = 'JitPack'
+                        url = 'https://jitpack.io'
+                    }
+                }
+                filter {
+                    includeModule 'com.github.MilkBowl', 'VaultAPI'
+                }
+            }
         }
     }
 

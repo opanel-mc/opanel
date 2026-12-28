@@ -76,6 +76,7 @@ public class WebServer {
         OidcController oidcController = new OidcController(plugin);
         BannedIpsController bannedIpsController = new BannedIpsController(plugin);
         ControlController controlController = new ControlController(plugin);
+        EconomyController economyController = new EconomyController(plugin);
         GamerulesController gamerulesController = new GamerulesController(plugin);
         IconController iconController = new IconController(plugin);
         InfoController infoController = new InfoController(plugin);
@@ -151,6 +152,12 @@ public class WebServer {
                 post("paper-world-config", controlController.setPaperWorldConfig);
                 get("launch-command", controlController.getLaunchCommand);
                 post("launch-command", controlController.setLaunchCommand);
+            });
+            path("economy", Set.of(PANEL_SESSION), () -> {
+                get("/", economyController.getEconomy);
+                post("create-account", economyController.createAccount);
+                post("deposit", economyController.deposit);
+                post("withdraw", economyController.withdraw);
             });
             path("gamerules", Set.of(PANEL_OR_MCP), () -> {
                 get("{dimName}", gamerulesController.getGamerules);
@@ -318,6 +325,7 @@ public class WebServer {
 
     public void start() throws Exception {
         initialAccessKeyNoticePending |= plugin.initializeAccessKey();
+        plugin.initVault();
 
         if(
             !isResourceFactoryRegistered && (
