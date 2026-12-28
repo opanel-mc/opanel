@@ -1,11 +1,13 @@
 import type { GameruleTranslations } from ".";
 
 /**
- * Text excerpts from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
+ * Text adapted from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
  * Wiki markup and references omitted; unavailable translations are empty.
  * @see https://de.minecraft.wiki/w/Spielregel?oldid=742641
  * @see https://de.minecraft.wiki/w/Spielregel?oldid=707218
  * @see https://de.minecraft.wiki/w/Spielregel?oldid=702245
+ * @see https://de.minecraft.wiki/w/1.21.2?oldid=710505
+ * @see https://de.minecraft.wiki/w/25w44a?oldid=735227
  * @see https://creativecommons.org/licenses/by-nc-sa/3.0/
  */
 export const wikiUrl = "https://de.minecraft.wiki/w/Spielregel";
@@ -17,7 +19,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   advance_weather: {
     name: "",
-    description: "Ob sich das Wetter sich natürlich ändern kann. Der Befehl Befehl /weather kann das Wetter immer noch ändern."
+    description: "Ob sich das Wetter von selbst ändert. Mit /weather lässt es sich weiterhin ändern."
   },
   allow_entering_nether_using_portals: {
     name: "",
@@ -43,10 +45,9 @@ const gamerulePresets: GameruleTranslations = {
     name: "",
     description: "Ob der Spieler beim Ertrinken Schaden erleiden soll."
   },
-  // The Wiki still describes the inverse legacy rule here.
   elytra_movement_check: {
     name: "",
-    description: ""
+    description: "Ob der Server die Fluggeschwindigkeit von Spielern mit Elytren überprüft."
   },
   ender_pearls_vanish_on_death: {
     name: "",
@@ -122,7 +123,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   max_minecart_speed: {
     name: "",
-    description: ""
+    description: "Höchstgeschwindigkeit von Loren in Blöcken pro Sekunde."
   },
   max_snow_accumulation_height: {
     name: "",
@@ -138,16 +139,15 @@ const gamerulePresets: GameruleTranslations = {
   },
   mob_griefing: {
     name: "",
-    description: "Ob Creeper, Zombies, Endermen, Ghasts, Withers, Enderdrachen, Kaninchen, Schafe, Dorfbewohner, Silberfischchen, Schneegolems und Endkristalle sollten dazu in der Lage sein Blöcke wechseln und ob Kreaturen Gegenstände aufnehmen können. Wenn MobGriefing deaktiviert ist, sammeln Piglins keine Goldbarren ein, aber ein Spieler kann trotzdem mit ihnen Handeln, indem er den Gegenstand auf die Kreatur verwendet. Ebenso sammeln Dorfbewohner keine Lebensmittel ein, können sich aber trotzdem fortpflanzen, bis ihnen die Lebensmittel in ihrem Inventar ausgehen. Dies wirkt sich auch auf die Fähigkeit zombieähnlicher Kreaturen wie zombifizierte Piglins und Ertrunkene aus, den Weg zu Schildkröteneiern zu finden."
+    description: "Ob Kreaturen Blöcke verändern oder Gegenstände aufheben können. Bei deaktivierter Regel sammeln Piglins keine Goldbarren und Dorfbewohner keine Nahrung mehr auf. Die Regel beeinflusst auch, wie Zombies nach Schildkröteneiern suchen."
   },
   natural_health_regeneration: {
     name: "",
     description: "Ob der Spieler seine Gesundheit auf natürliche Weise regenerieren kann, wenn sein Hunger ausreichend ist (hat keinen Einfluss auf externe Heilung, wie z. B. goldene Äpfel, den Regenerationseffekt usw.)."
   },
-  // The Wiki still describes the inverse legacy rule here.
   player_movement_check: {
     name: "",
-    description: ""
+    description: "Ob der Server die Bewegungsgeschwindigkeit der Spieler überprüft."
   },
   players_nether_portal_creative_delay: {
     name: "",
@@ -159,7 +159,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   players_sleeping_percentage: {
     name: "",
-    description: "Wie viel Prozent der Spieler in der Oberwelt schlafen müssen, um die Nacht zu überspringen. Bei einem Prozentwert von 0 oder weniger kann die Nacht von nur einem Spieler übersprungen werden, und bei einem Prozentwert über 100 wird verhindert, dass Spieler die Nacht überhaupt überspringen."
+    description: "Anteil der Spieler in der Oberwelt in Prozent, der zum Überspringen der Nacht schlafen muss. Bei 0 genügt ein Spieler. Bei Werten über 100 kann die Nacht nicht übersprungen werden."
   },
   projectiles_can_break_blocks: {
     name: "",
@@ -169,14 +169,13 @@ const gamerulePresets: GameruleTranslations = {
     name: "",
     description: "Ob der Spieler mit anderen Spielern kämpfen kann."
   },
-  // The Wiki still describes the inverse legacy rule here.
   raids: {
     name: "",
-    description: ""
+    description: "Ob Überfälle stattfinden können."
   },
   random_tick_speed: {
     name: "",
-    description: "Wie oft ein zufälliger Block-Tick pro Chunk-Abschnitt und Wild-Tick auftritt (z. B. Pflanzenwachstum, Blattverfall usw.). 0 und negative Werte deaktivieren Zufalls-Ticks, höhere Zahlen erhöhen Zufalls-Ticks. Die Einstellung auf eine hohe Ganzzahl führt zu hohen Zerfalls- und Wachstumsgeschwindigkeiten. Zahlen über 4096 bewirken, dass Pflanzenwachstum oder Blattverfall sofort erfolgen."
+    description: "Anzahl der zufälligen Block-Ticks pro Chunk-Abschnitt und Spieltick. Höhere Werte beschleunigen etwa das Pflanzenwachstum und den Laubzerfall. 0 deaktiviert Zufallsticks."
   },
   reduced_debug_info: {
     name: "",
@@ -200,7 +199,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawn_mobs: {
     name: "",
-    description: "Ob Kreaturen natürlich spawnen sollen, oder über eine globale Spawning-Logik, wie zum Beispiel für Katzen, Phantome, Plünderer-Patrouillen, fahrende Händler oder Zombiebelagerungen. Beeinträchtigt nicht spezielle Spawnversuche wie Spawners, Überfälle oder Eisengolems."
+    description: "Ob Kreaturen natürlich spawnen können. Dies betrifft auch Patrouillen, Phantome und fahrende Händler."
   },
   spawn_monsters: {
     name: "",
@@ -224,7 +223,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawner_blocks_work: {
     name: "",
-    description: "Aktiviert oder deaktiviert Spawner-Blöcke."
+    description: "Ob Spawner und Prüfungs-Spawner Kreaturen erzeugen können."
   },
   spectators_generate_chunks: {
     name: "",
@@ -244,7 +243,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   universal_anger: {
     name: "",
-    description: "Lässt verärgerte neutrale Kreaturen jeden Spieler in der Nähe angreifen, nicht nur den Spieler, der sie verärgert hat. Funktioniert am besten, wenn forgiveDeadPlayers deaktiviert ist."
+    description: "Lässt verärgerte neutrale Kreaturen jeden Spieler in der Nähe angreifen, nicht nur den Spieler, der sie verärgert hat. Funktioniert am besten, wenn forgive_dead_players deaktiviert ist."
   },
   water_source_conversion: {
     name: "",
@@ -286,7 +285,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   disablePlayerMovementCheck: {
     name: "",
-    description: ""
+    description: "Ob der Server die Prüfung der Bewegungsgeschwindigkeit der Spieler überspringt."
   },
   disableRaids: {
     name: "",
@@ -346,7 +345,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   doWeatherCycle: {
     name: "",
-    description: "Ob sich das Wetter sich natürlich ändern kann. Der Befehl Befehl /weather kann das Wetter immer noch ändern."
+    description: "Ob sich das Wetter von selbst ändert. Mit /weather lässt es sich weiterhin ändern."
   },
   drowningDamage: {
     name: "",
@@ -406,7 +405,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   minecartMaxSpeed: {
     name: "",
-    description: ""
+    description: "Höchstgeschwindigkeit von Loren in Blöcken pro Sekunde."
   },
   mobExplosionDropDecay: {
     name: "",
@@ -414,7 +413,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   mobGriefing: {
     name: "",
-    description: "Ob Creeper, Zombies, Endermen, Ghasts, Withers, Enderdrachen, Kaninchen, Schafe, Dorfbewohner, Silberfischchen, Schneegolems und Endkristalle sollten dazu in der Lage sein Blöcke wechseln und ob Kreaturen Gegenstände aufnehmen können. Wenn MobGriefing deaktiviert ist, sammeln Piglins keine Goldbarren ein, aber ein Spieler kann trotzdem mit ihnen Handeln, indem er den Gegenstand auf die Kreatur verwendet. Ebenso sammeln Dorfbewohner keine Lebensmittel ein, können sich aber trotzdem fortpflanzen, bis ihnen die Lebensmittel in ihrem Inventar ausgehen. Dies wirkt sich auch auf die Fähigkeit zombieähnlicher Kreaturen wie zombifizierte Piglins und Ertrunkene aus, den Weg zu Schildkröteneiern zu finden."
+    description: "Ob Kreaturen Blöcke verändern oder Gegenstände aufheben können. Bei deaktivierter Regel sammeln Piglins keine Goldbarren und Dorfbewohner keine Nahrung mehr auf. Die Regel beeinflusst auch, wie Zombies nach Schildkröteneiern suchen."
   },
   naturalRegeneration: {
     name: "",
@@ -466,7 +465,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawnerBlocksEnabled: {
     name: "",
-    description: "Aktiviert oder deaktiviert Spawner-Blöcke."
+    description: "Ob Spawner und Prüfungs-Spawner Kreaturen erzeugen können."
   },
   spawnRadius: {
     name: "",

@@ -1,9 +1,9 @@
 import type { GameruleTranslations } from ".";
 
 /**
- * Text excerpts from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
+ * Text adapted from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
  * Wiki markup and references omitted; unavailable translations are empty.
- * @see https://minecraft.wiki/w/Game_rule?oldid=3876528
+ * @see https://minecraft.wiki/w/Game_rule?oldid=3951175
  * @see https://minecraft.wiki/w/Game_rule?oldid=3238837
  * @see https://minecraft.wiki/w/Game_rule?oldid=3026514
  * @see https://creativecommons.org/licenses/by-nc-sa/3.0/
@@ -45,7 +45,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   elytra_movement_check: {
     name: "",
-    description: "Whether the server should check player speed when the player is wearing elytra. Often helps with jittering due to lag in multiplayer."
+    description: "Whether the server checks player speed while flying with elytra. Disabling the check can reduce lag-related stuttering."
   },
   ender_pearls_vanish_on_death: {
     name: "",
@@ -97,7 +97,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   locator_bar: {
     name: "",
-    description: "Whether the player's locator bar is enabled, indicating the location of players or entities. Can be set to everyone and off in Bedrock Edition."
+    description: "Whether the locator bar shows the direction of other players and tracked entities."
   },
   log_admin_commands: {
     name: "",
@@ -137,7 +137,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   mob_griefing: {
     name: "",
-    description: "Whether creepers, zombies, endermen, ghasts, withers, ender dragons, rabbits, sheep, villagers, silverfish, snow golems, ravagers and end crystals should be able to change blocks, and whether mobs can pick up items. When mob_griefing is disabled, piglins do not pick up gold ingots, but a player can still barter with them by using the item on the mob. Similarly, villagers do not pick up food items but can still breed until they run out of any food already in their inventory. This also affects the capability of zombie-like creatures like zombified piglins and drowned to pathfind to turtle eggs."
+    description: "Whether mobs can change blocks or pick up items. This includes changes made by cold sulfur cubes and mobs wearing Frost Walker boots. Disabling this rule prevents piglins from picking up gold and villagers from collecting food, and affects how zombies seek out turtle eggs."
   },
   natural_health_regeneration: {
     name: "",
@@ -157,7 +157,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   players_sleeping_percentage: {
     name: "",
-    description: "What percentage of players in the Overworld must sleep to skip the night. A percentage value of 0 or less allows the night to be skipped by just 1 player, and a percentage value more than 100 prevents players from skipping the night."
+    description: "Percentage of players in the Overworld who must sleep to skip the night. At 0, one sleeping player is enough. Values above 100 prevent skipping the night."
   },
   projectiles_can_break_blocks: {
     name: "",
@@ -173,7 +173,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   random_tick_speed: {
     name: "",
-    description: "How often a random tick occurs (such as plant growth, leaf decay, etc.) per chunk section per game tick. 0 and negative values disables random ticks, higher numbers increase random ticks. Setting to a high integer results in high speeds of decay and growth. Numbers over 4096 make plant growth or leaf decay instantaneous."
+    description: "Number of random tick attempts per chunk section per game tick. Higher values speed up processes such as crop growth and leaf decay. Set to 0 to disable random ticks."
   },
   reduced_debug_info: {
     name: "",
@@ -197,31 +197,31 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawn_mobs: {
     name: "",
-    description: "Spawn cycle: spawn_mobs, spawn_monsters (if applicable); Creature spawning during worldgen: spawn_mobs; Zombie reinforcements, endermites: spawn_mobs, spawn_monsters; Patrols: spawn_mobs, spawn_monsters, spawn_patrols; Phantoms: spawn_mobs, spawn_monsters, spawn_phantoms; Wandering traders: spawn_mobs, spawn_wandering_traders; Wardens: spawn_mobs, spawn_monsters, spawn_wardens; Monster spawners and trial spawners: spawn_mobs, spawn_monsters (if applicable), spawner_blocks_work"
+    description: "Whether mobs can spawn naturally, during world generation, from spawners or through events such as zombie reinforcements and patrols."
   },
   spawn_monsters: {
     name: "",
-    description: "Spawn cycle: spawn_mobs, spawn_monsters (if applicable); Zombie reinforcements, endermites: spawn_mobs, spawn_monsters; Patrols: spawn_mobs, spawn_monsters, spawn_patrols; Phantoms: spawn_mobs, spawn_monsters, spawn_phantoms; Wardens: spawn_mobs, spawn_monsters, spawn_wardens; Monster spawners and trial spawners: spawn_mobs, spawn_monsters (if applicable), spawner_blocks_work"
+    description: "Whether hostile mobs can spawn naturally."
   },
   spawn_patrols: {
     name: "",
-    description: "Patrols: spawn_mobs, spawn_monsters, spawn_patrols"
+    description: "Whether pillager patrols can spawn."
   },
   spawn_phantoms: {
     name: "",
-    description: "Phantoms: spawn_mobs, spawn_monsters, spawn_phantoms"
+    description: "Whether phantoms can spawn at night."
   },
   spawn_wandering_traders: {
     name: "",
-    description: "Wandering traders: spawn_mobs, spawn_wandering_traders"
+    description: "Whether wandering traders can appear naturally."
   },
   spawn_wardens: {
     name: "",
-    description: "Wardens: spawn_mobs, spawn_monsters, spawn_wardens"
+    description: "Whether wardens can emerge naturally."
   },
   spawner_blocks_work: {
     name: "",
-    description: "Monster spawners and trial spawners: spawn_mobs, spawn_monsters (if applicable), spawner_blocks_work"
+    description: "Whether monster spawners and trial spawners can produce mobs."
   },
   spectators_generate_chunks: {
     name: "",
@@ -411,7 +411,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   mobGriefing: {
     name: "",
-    description: "Whether creepers, zombies, endermen, ghasts, withers, ender dragons, rabbits, sheep, villagers, silverfish, snow golems, ravagers and end crystals should be able to change blocks, and whether mobs can pick up items. When mobGriefing is disabled, piglins do not pick up gold ingots, but a player can still barter with them by using the item on the mob. Similarly, villagers do not pick up food items but can still breed until they run out of any food already in their inventory. This also affects the capability of zombie-like creatures like zombified piglins and drowned to pathfind to turtle eggs."
+    description: "Whether mobs can change blocks or pick up items. Disabling this rule prevents piglins from picking up gold and villagers from collecting food, and affects how zombies seek out turtle eggs."
   },
   naturalRegeneration: {
     name: "",
@@ -463,7 +463,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawnerBlocksEnabled: {
     name: "",
-    description: "Enable or disable monster spawner blocks."
+    description: "Whether monster spawners and trial spawners can produce mobs."
   },
   spawnRadius: {
     name: "",

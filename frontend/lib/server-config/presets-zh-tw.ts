@@ -1,11 +1,14 @@
 import type { PropertyTranslations } from ".";
 
 /**
- * Text excerpts from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
+ * Text adapted from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
  * Wiki markup and references omitted; unavailable translations are empty.
- * @see https://zh.minecraft.wiki/w/服务端配置文件格式?oldid=1504775&variant=zh-tw
+ * @see https://zh.minecraft.wiki/w/服务端配置文件格式?oldid=1552931&variant=zh-tw
  * @see https://zh.minecraft.wiki/w/服务端配置文件格式?oldid=1135857&variant=zh-tw
  * @see https://zh.minecraft.wiki/w/服务端配置文件格式?oldid=916331&variant=zh-tw
+ * @see https://zh.minecraft.wiki/w/服务端管理协议?oldid=1543547&variant=zh-tw
+ * @see https://zh.minecraft.wiki/w/Java版26.2?oldid=1555347&variant=zh-tw
+ * @see https://zh.minecraft.wiki/w/Java版26.4?oldid=1560141&variant=zh-tw
  * @see https://creativecommons.org/licenses/by-nc-sa/3.0/
  */
 export const wikiUrl = "https://zh.minecraft.wiki/w/服务端配置文件格式?variant=zh-tw";
@@ -14,14 +17,18 @@ const serverPropertiesPresets: PropertyTranslations = {
   "accepts-transfers": "允許伺服器端接受以Transfer封包作為登入請求的傳入連接。",
   "allow-flight": "允許玩家在安裝加入飛行功能的mod前提下在生存模式下飛行。",
   "allow-nether": "允許玩家進入地獄。",
+  "allowed-connection-ids": "允許查詢伺服器狀態和登入的連線ID，以逗號分隔。留空時不限制連線ID。",
   "broadcast-console-to-ops": "向所有線上OP傳送所執行指令的輸出。",
   "broadcast-rcon-to-ops": "向所有線上OP傳送透過RCON執行的指令的輸出。",
   "bug-report-link": "伺服器「回報伺服器錯誤」的URL。",
+  "chat-spam-threshold-seconds": "設定因聊天洗版而踢出玩家的門檻（秒）。每則訊息使計數增加1，每秒減少1。設為0可停用此項檢查。",
+  "command-spam-threshold-seconds": "設定因頻繁傳送指令而踢出玩家的門檻（秒）。每道指令使計數增加1，每秒減少1。設為0可停用此項檢查。",
   "debug": "",
   "difficulty": "定義伺服器的遊戲難易度（例如生物對玩家造成的傷害，飢餓和劇毒對玩家的影響方式等）。",
   "enable-code-of-conduct": "當為true時，伺服器會在與server.properties同級的codeofconduct資料夾中查找行為準則檔案。",
   "enable-command-block": "是否啟用指令方塊。",
   "enable-jmx-monitoring": "暴露一個具有對象名net.minecraft.server:type=Server的MBean和兩個屬性averageTickTime和tickTimes用於暴露以毫秒為單位的tick時間。",
+  "enable-legacy-status": "是否回應Java版1.7之前的伺服器狀態查詢和ping請求。僅在enable-status為true時生效。",
   "enable-query": "允許使用GameSpy4協定的伺服器監聽器。用於取得伺服器資訊。",
   "enable-rcon": "是否允許遠程訪問伺服器控制台。",
   "enable-status": "使伺服器在伺服器清單中看起來是「線上」的。",
@@ -37,29 +44,32 @@ const serverPropertiesPresets: PropertyTranslations = {
   "hide-online-players": "如果設為 true，伺服器端在回應用戶端狀態請求時不會返回線上玩家清單。",
   "initial-disabled-packs": "需要在建立世界過程中停用的資料包名稱，以逗號分隔。",
   "initial-enabled-packs": "需要在建立世界過程中啟用的資料包名稱，以逗號分隔。特別地，功能資料包必須在此指定才能生效。",
+  "key-rotation-period-seconds": "伺服器為新連線重新產生金鑰的最短間隔（秒）。設為0時，每個連線使用獨立的金鑰。",
   "level-name": "「level-name」的值將作為世界名稱及其資料夾名。你也可以把你已生成的世界存檔複製過來，然後讓這個值與那個資料夾的名字保持一致，伺服器就可以載入該存檔。",
   "level-seed": "設定種子。",
   "level-type": "使用世界方案ID，確定地圖所生成的類型。",
   "log-ips": "是否在有新玩家加入遊戲時，在伺服器日誌中記錄其IP位址。",
+  "management-server-allowed-origins": "允許透過瀏覽器WebSocket API連線至管理伺服器的來源（Origin），以逗號分隔。留空時停用此驗證方式。",
   "management-server-enabled": "用於控制是否啟用Minecraft伺服器管理協定。",
   "management-server-host": "用於設定Minecraft伺服器管理協定監聽的主機。",
   "management-server-port": "用於設定Minecraft伺服器管理協定監聽的埠號。",
-  "management-server-secret": "",
-  "management-server-tls-enabled": "",
-  "management-server-tls-keystore": "",
-  "management-server-tls-keystore-password": "",
+  "management-server-secret": "管理伺服器用來驗證用戶端身分的權杖，由40個英文字母或數字組成。留空時自動產生。",
+  "management-server-tls-enabled": "是否為管理伺服器啟用TLS。",
+  "management-server-tls-keystore": "管理伺服器用於TLS的金鑰庫檔案路徑。",
+  "management-server-tls-keystore-password": "管理伺服器用於TLS的金鑰庫密碼。",
   "max-build-height": "玩家在遊戲中能夠建造的最大高度。可能會在該值較小時生成超過該值的地形。",
   "max-chained-neighbor-updates": "限制連鎖方塊更新的數量，超過此數量的連鎖方塊更新會被跳過，若為負數則無限制。",
   "max-players": "伺服器同時能容納的最大玩家數量。請注意，線上玩家越多，對伺服器造成的負擔也就越大。同樣注意，伺服器的OP具有在人滿的情況下強行進入伺服器的能力：找到在伺服器根目錄下叫ops.json的檔案並開啟，將需要此能力的OP下的bypassesPlayerLimit選項設定為true即可（預設值為false），這意味著OP將不需要在伺服器人滿時等待有玩家離開後再加入。過大的數值會使用戶端顯示的玩家清單崩壞。",
-  "max-tick-time": "設定每個tick花費的最大毫秒數。超過該毫秒數時，伺服器watchdog插件將停止伺服器程式並附帶上資訊：伺服器的一個tick花費了60.00秒（最長也應該只有0.05秒）；判定伺服器已崩潰，它將被強制關閉。遇到這種情況的時候，它會呼叫System.exit(1)。",
+  "max-tick-time": "單一遊戲刻允許耗時的上限（毫秒）。逾時後，伺服器的看門狗會強制停止伺服器。設為-1可停用看門狗。",
   "max-world-size": "設定可讓世界邊界獲得的最大半徑值，單位為方塊。透過成功執行的指令能把世界邊界設定得更大，但不會超過這裡設定的最大方塊限制。如果設定的max-world-size超過預設值的大小，那將不會起任何效果。",
   "network-compression-threshold": "預設會允許n-1位元組的封包正常傳送, 如果封包為n位元組或更大時會進行壓縮。所以，更低的數值會使得更多的封包被壓縮，但是如果被壓縮的封包位元組太小將反而使壓縮後位元組更大。",
   "online-mode": "是否啟用線上驗證。",
   "op-permission-level": "設定使用/op指令時加入管理員時的預設權限等級。",
   "pause-when-empty-seconds": "伺服器在沒有玩家線上指定秒數後自動停止計算。設定為負數則不會自動停止計算。",
   "player-idle-timeout": "如果不為0，伺服器將在玩家的閒置時間達到設定的時間（單位為分鐘）時將玩家踢出伺服器",
-  "prevent-proxy-connections": "開啟此選項後，伺服器會將玩家加入伺服器時使用的IP位址傳送給Mojang驗證伺服器，若玩家加入伺服器時使用的IP位址與連接驗證伺服器的不同，則會驗證不透過。",
-  "pvp": "是否允許PvP。也只有在允許PvP時玩家自己的箭才會受到傷害。",
+  "prevent-proxy-connections": "是否讓Mojang在驗證玩家身分時檢查連線來源，以限制透過代理伺服器或VPN連線至伺服器。",
+  "previews-chat": "是否啟用聊天預覽。",
+  "pvp": "是否允許玩家互相造成傷害。啟用後，玩家也會受到自己射出的箭的傷害。",
   "query.port": "設定監聽伺服器的埠號（參見 enable-query）。",
   "rate-limit": "設定玩家被踢出伺服器前，可以傳送的封包數量。",
   "rcon.password": "設定RCON遠程訪問的密碼（參見enable-rcon）。RCON：能允許其他應用程式透過網際網路與Minecraft伺服器連接並互動的遠程控制台協定。",
@@ -77,7 +87,8 @@ const serverPropertiesPresets: PropertyTranslations = {
   "spawn-monsters": "決定攻擊型生物（怪物）是否可以生成。",
   "spawn-npcs": "決定是否生成村民。",
   "spawn-protection": "透過將該值進行2x+1的運算來決定重生點保護區域的邊長。例如，設定為1會保護以重生點為中心的3×3方塊的區域。如果伺服器沒有管理員，重生點保護不生效。設定為0或負數會停用重生點保護。",
-  "status-heartbeat-interval": "控制管理伺服器向已連接的用戶端傳送心跳通知的間隔。設定為0會停用此功能。",
+  "status-contact-details": "伺服器擁有者的聯絡方式。填寫後會隨伺服器狀態查詢的回應一起傳送。",
+  "status-heartbeat-interval": "管理伺服器向已連線的用戶端傳送心跳通知的間隔（秒）。設為0時不傳送心跳通知。",
   "sync-chunk-writes": "啟用後區塊檔案以同步模式寫入。",
   "text-filtering-config": "伺服器中封鎖文字的設定，應為一個JSON對象，所有的「:」前均需要加「\\」跳脫。",
   "text-filtering-version": "伺服器中封鎖文字的版本。",

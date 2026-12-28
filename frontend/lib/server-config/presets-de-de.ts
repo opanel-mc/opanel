@@ -1,10 +1,13 @@
 import type { PropertyTranslations } from ".";
 
 /**
- * Text excerpts from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
+ * Text adapted from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
  * Wiki markup and references omitted; unavailable translations are empty.
- * @see https://de.minecraft.wiki/w/Server.properties?oldid=742413
+ * @see https://de.minecraft.wiki/w/Server.properties?oldid=745279
  * @see https://de.minecraft.wiki/w/Server.properties?oldid=698231
+ * @see https://de.minecraft.wiki/w/Server.properties?oldid=589160
+ * @see https://de.minecraft.wiki/w/25w42a?oldid=741735
+ * @see https://de.minecraft.wiki/w/26.4-snapshot-9?oldid=744381
  * @see https://creativecommons.org/licenses/by-nc-sa/3.0/
  */
 export const wikiUrl = "https://de.minecraft.wiki/w/Server.properties";
@@ -13,14 +16,18 @@ const serverPropertiesPresets: PropertyTranslations = {
   "accepts-transfers": "Ob eingehende Transfers über ein Transferpaket akzeptiert werden sollen.",
   "allow-flight": "Erlaubt es Spielern, auch im Überlebensmodus zu fliegen, sofern diese eine Modifikation (oftmals Hackclients) zum Fliegen installiert haben. Wenn diese Option aktiviert ist, kann es mehr Griefing geben, weil dies durch Fliegen vereinfacht wird. Im Kreativmodus hat die Option keine Auswirkung.",
   "allow-nether": "Erlaubt es Spielern, in den Nether per Portal zu reisen. Es ist bei beiden Einstellungen möglich durch den Befehl /execute in den Nether zu gelangen.",
+  "allowed-connection-ids": "Durch Kommas getrennte Liste der Verbindungs-IDs, die den Serverstatus abfragen oder sich anmelden dürfen. Eine leere Liste lässt alle IDs zu.",
   "broadcast-console-to-ops": "Steuert, ob die Eingabe eines Befehls in der Serverkonsole an Operatoren gemeldet wird.",
   "broadcast-rcon-to-ops": "Steuert, ob Ausführung eines RCON-Befehls an Operatoren gemeldet wird.",
   "bug-report-link": "Die URL für den report_bug-Serverlink. Wenn es leer ist, wird der Link nicht gesendet.",
+  "chat-spam-threshold-seconds": "Schwellenwert in Sekunden, ab dem der Server Spieler wegen zu vieler Chatnachrichten kickt. 0 deaktiviert diese Prüfung.",
+  "command-spam-threshold-seconds": "Schwellenwert in Sekunden, ab dem der Server Spieler wegen zu vieler Befehle kickt. 0 deaktiviert diese Prüfung.",
   "debug": "",
   "difficulty": "Numerische Schwierigkeitsgrad-ID für den Server (Werte siehe Schwierigkeitsgrad#ID).",
   "enable-code-of-conduct": "Ob der Server im Unterordner codeofconduct im Ordner server.properties nach Verhaltenskodexdateien sucht.",
   "enable-command-block": "Erlaubt/verbietet Befehlsblöcke.",
   "enable-jmx-monitoring": "Gibt an, ob ein MBean mit dem Objektnamen net.minecraft.server:type=Server und zwei Attributen averageTickTime und tickTimes angezeigt werden soll, die die Tick-Zeiten in Millisekunden anzeigen. Um JMX auf der Java-Laufzeit zu aktivieren, müssen Sie auch bestimmte JVM-Flags verwenden: https://docs.oracle.com/javase/8/docs/technotes/guides/management/agent.html.",
+  "enable-legacy-status": "Ob der Server auf Statusabfragen und Pings von Clients vor Version 1.7 antwortet.",
   "enable-query": "Wenn diese Option aktiviert ist, können Informationen über den Server von außen abgefragt werden. Das Datenformat ist GameSpy4 und wird hier erläutert: http://wiki.vg/Query. Wenn man ein entsprechendes PHP-Skript programmiert, kann man z.B. auf einer Webseite anzeigen, welche Spieler auf dem Server aktiv sind.",
   "enable-rcon": "Aktiviert den Fernzugriff für die Server-Konsole (rcon = remote control). Das Protokoll wird hier erläutert: http://wiki.vg/RCON.",
   "enable-status": "Ob der Server in der Serverliste als „online“ erscheint.",
@@ -36,10 +43,12 @@ const serverPropertiesPresets: PropertyTranslations = {
   "hide-online-players": "Ob das Senden der Spielerliste bei Statusanfragen deaktiviert werden soll.",
   "initial-disabled-packs": "Durch Komma getrennte Liste von Datenpaketen, die nicht automatisch aktiviert werden sollen.",
   "initial-enabled-packs": "Komma-getrennte Liste der zu aktivierenden Datenpakete (Funktionspakete müssen explizit aktiviert werden).",
+  "key-rotation-period-seconds": "Mindestzeit in Sekunden bis zur nächsten Erneuerung der Serverschlüssel. Bei 0 erhält jede Verbindung einen eigenen Schlüssel.",
   "level-name": "Der Name der Welt und des Ordners, wo sie gespeichert wird. Es ist auch möglich, hier einen Pfad anzugeben, z.B. worlds/worldname/worlddataname, hierbei sind worlds und worldname Unterordner. worlddataname steht für den Dateinamen, unter dem die Welt gespeichert werden soll. So ist es möglich, mehrere Welten zu speichern (oder den Serverordner besser zu sortieren). Sonderzeichen wie ' (Apostroph) müssen durch einen Backslash (\\) vor ihnen markiert werden.",
   "level-seed": "Legt den Startwert für die Welt fest.",
   "level-type": "Bestimmt den Welttyp. ACHTUNG! Nach einer Änderung dieser Option sollte eine neue Serverwelt gestartet werden. Falls die Welt beibehalten wird, kommt es zu unerwünschten Schnitten in der Landschaft, an allen Stellen, an denen neue Chunks generiert werden.",
   "log-ips": "Ob Client-IP-Adressen in Nachrichten angezeigt werden sollen, die auf der Serverkonsole oder in der Protokolldatei gedruckt werden.",
+  "management-server-allowed-origins": "Zulässige Ursprünge für die Anmeldung am Verwaltungsserver über Sec-WebSocket-Protocol. Ein leerer Wert deaktiviert diese Art der Anmeldung.",
   "management-server-enabled": "Ob das Minecraft Server Management Protokoll aktiviert ist.",
   "management-server-host": "Steuert den Host, auf dem das Minecraft Server Management Protokoll gestartet wird.",
   "management-server-port": "Steuert den Port, auf dem das Minecraft Server Management Protokoll gestartet wird.",
@@ -47,7 +56,7 @@ const serverPropertiesPresets: PropertyTranslations = {
   "management-server-tls-enabled": "Steuert, ob das Minecraft Server Management Protocol TLS (Transport Layer Security) verwendet oder nicht.",
   "management-server-tls-keystore": "Steuert den Pfad zur für TLS verwendeten Schlüsselspeicherdatei.",
   "management-server-tls-keystore-password": "Steuert das Kennwort für die für TLS verwendete Keystore-Datei.",
-  "max-build-height": "",
+  "max-build-height": "Maximale Höhe, bis zu der Spieler Blöcke setzen oder abbauen können. Die Geländegenerierung bleibt davon unberührt.",
   "max-chained-neighbor-updates": "Die Anzahl aufeinanderfolgender Nachbaraktualisierungen, bevor weitere übersprungen werden.",
   "max-players": "Die maximale Anzahl an Spielern, die gleichzeitig auf diesem Server spielen können. Je mehr Spieler auf einem Server sind, desto mehr Leistung benötigt dieser Server. Operatoren zählen auch als Spieler. Wenn die maximale Anzahl an Spielern erreicht ist, kann auch ein Operator dem Server nicht beitreten, außer bypassesPlayerLimit wurde für den Operator auf 'true' gesetzt (siehe unten). Bei sehr hohen Werten kann die Spielerliste, die per Tab ↹ geöffnet werden kann, nicht mehr alle Spieler anzeigen.",
   "max-tick-time": "Das Spiel ist Tick-basiert, d.h. mit jedem Tick werden Aktionen in der Welt ausgeführt, auch wenn der Spieler sich nicht bewegt. Ein Tick findet normalerweise alle 50 Millisekunden statt. Ist der Server zu stark belastet, finden die Ticks seltener statt, z.B. bei riesigen Tierpopulationen oder gigantischen Drop-Anzahlen durch umfangreiche TNT-Explosionen. Dann bewegen sich die Monster und anderen Objekte so langsam, dass man nicht mehr vernünftig spielen kann. Mit diesem Parameter kann man einstellen, dass sich der Server von selbst stoppt, sobald ein Tick einen bestimmten Wert (Standard = 60 Sekunden) überschreitet. Die Meldung lautet dann: \"A single server tick took 60.00 seconds (should be max 0.05); Considering it to be crashed, server will forcibly shutdown.\"",
@@ -58,6 +67,7 @@ const serverPropertiesPresets: PropertyTranslations = {
   "pause-when-empty-seconds": "Wie viele Sekunden müssen vergehen, nachdem kein Spieler online war, bevor der Server pausiert wird?",
   "player-idle-timeout": "Wenn der Wert nicht 0 ist, werden inaktive Spieler nach der angegeben Zeit in Minuten vom Server gekickt. Die Zeit wird für einen Spieler zurückgesetzt, wenn er eine Aktion im Spiel auslöst, sich bewegt, einen Menüpunkt aufruft oder im Chat schreibt. Im Einzelnen sind es folgende Signale, die die Inaktiv-Zeit zurücksetzen:",
   "prevent-proxy-connections": "Bestimmt, ob es möglich ist, sich über einen Proxy- oder VPN-Server mit dem Minecraft-Server zu verbinden. Solche Server können für die Umgehung eines IP-Banns oder für eine Anonymisierung eingesetzt werden, sodass die IP-Adresse und damit die reale Adresse eines Spielers im Falle eines Konfliktes nicht nachvollziehbar wäre.",
+  "previews-chat": "Ob die Chatvorschau aktiviert ist.",
   "pvp": "Aktiviert PvP (Player versus Player) auf dem Server. Im PvP-Modus können sich Spieler gegenseitig direkten Schaden zufügen. Ohne PvP können sie sich nur indirekt schädigen, z.B. durch Lava, Feuer, TNT und im weiteren Sinne mit Wasser, Sand und Kies.",
   "query.port": "Definiert den Port für den Query-Server (siehe enable-query).",
   "rate-limit": "Die maximale Anzahl an Paketen, die ein Spieler senden kann, bevor er rausgeworfen wird.",
@@ -76,8 +86,9 @@ const serverPropertiesPresets: PropertyTranslations = {
   "spawn-monsters": "Bestimmt, ob Monster außerhalb von Spawnern spawnen können. Bei Leistungsproblemen des Servers sollte diese Option deaktiviert werden.",
   "spawn-npcs": "Bestimmt, ob Dorfbewohner spawnen können.",
   "spawn-protection": "Legt den Radius eines geschützten Bereiches um den Spawnpunkt fest.",
+  "status-contact-details": "Kontaktinformationen der Serverbetreiber für die Statusabfrage.",
   "status-heartbeat-interval": "Steuert die Intervalle, in denen der Verwaltungsserver Heartbeat-Benachrichtigungen an verbundene Clients sendet.",
-  "sync-chunk-writes": "",
+  "sync-chunk-writes": "Ob der Server Chunks synchron auf die Festplatte schreibt.",
   "text-filtering-config": "Konfiguration für den Chat-Filtermechanismus.",
   "text-filtering-version": "Die Version des für die Textfilterkonfiguration verwendeten Konfigurationsformats.",
   "use-native-transport": "Gibt an, ob unter Linux optimiertes Senden/Empfangen von Paketen verwendet werden soll.",

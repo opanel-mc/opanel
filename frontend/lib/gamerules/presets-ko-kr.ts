@@ -1,7 +1,7 @@
 import type { GameruleTranslations } from ".";
 
 /**
- * Text excerpts from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
+ * Text adapted from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
  * Wiki markup and references omitted; unavailable translations are empty.
  * @see https://ko.minecraft.wiki/w/게임_규칙?oldid=101258
  * @see https://ko.minecraft.wiki/w/게임_규칙?oldid=94920
@@ -44,7 +44,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   elytra_movement_check: {
     name: "",
-    description: "플레이어가 겉날개를 착용하고 있을 때 서버가 플레이어 속도를 확인하는가? 멀티플레이에서 지연으로 인한 버벅임을 완화할 수 있다."
+    description: "플레이어가 겉날개로 비행할 때 서버가 이동 속도를 확인하는가?"
   },
   ender_pearls_vanish_on_death: {
     name: "",
@@ -136,7 +136,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   mob_griefing: {
     name: "",
-    description: "크리퍼, 좀비, 엔더맨, 가스트, 위더, 엔더 드래곤, 토끼, 양, 주민, 좀벌레, 눈 골렘 및 엔드 수정이 블록을 바꿀 수 있는가? 그리고 몹이 아이템을 주울 수 있는가? false로 설정되면, 피글린은 금 주괴를 줍지 않지만, 여전히 금 주괴를 피글린에 사용해서 물물교환할 수 있다. 유사하게, 주민은 음식 아이템을 줍지 않지만, 이미 보관함에 있는 음식을 다 사용할 때까지 계속 교배할 수 있다. 이는 좀비화 피글린이나 드라운드와 같은 좀비 종류의 몹이 거북알로 결오를 탐색할 수 있는지도 결정한다."
+    description: "몹이 블록을 바꾸거나 아이템을 주울 수 있는가? 끄면 피글린은 금 주괴를, 주민은 음식을 줍지 않는다. 좀비가 거북알을 찾아가는 행동에도 영향을 준다."
   },
   natural_health_regeneration: {
     name: "",
@@ -156,7 +156,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   players_sleeping_percentage: {
     name: "",
-    description: "오버월드에 있는 플레이어 중 밤을 건너뛰기 위해 잠을 자야하는 플레이어의 백분율. 값이 0 이하면 한 명만 자도 밤을 건너뛸 수 있으며, 100 초과면 밤을 건너뛸 수 없다."
+    description: "밤을 건너뛰기 위해 잠을 자야 하는 오버월드 플레이어의 비율(%). 0이면 한 명만 자도 되고, 100을 초과하면 모두 잠을 자도 밤을 건너뛸 수 없다."
   },
   projectiles_can_break_blocks: {
     name: "",
@@ -172,7 +172,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   random_tick_speed: {
     name: "",
-    description: "게임 틱 당 청크 부분 당 무작위 블록 틱 (식물 성장, 잎 시듦 등)이 발생하는 빈도. 0 이하의 값은 무작위 틱을 비활성화시키며, 숫자가 클수록 무작위 틱이 증가한다. 더 높은 정수값으로 설정하면 시듦과 성장 속도가 빨라진다. 이 값이 4096보다 크면 잎 시듦과 식물 성장이 즉각적으로 발생한다."
+    description: "게임 틱마다 각 청크 구역에서 무작위 틱을 시도하는 횟수. 값이 클수록 식물이 빨리 자라고 잎이 빨리 시든다. 0으로 설정하면 무작위 틱이 비활성화된다."
   },
   reduced_debug_info: {
     name: "",
@@ -196,7 +196,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawn_mobs: {
     name: "",
-    description: "몹이 자연적으로 생성되거나 고양이, 팬텀, 우민 정찰, 떠돌이 상인이나 좀비 전투와 같은 전역 생성 논리에 따라 생성되는가? 몬스터 생성기, 습격이나 철 골렘과 같은 특수 생성 시도에는 영향을 주지 않는다."
+    description: "몹이 자연적으로 생성되는가? 우민 정찰, 팬텀, 떠돌이 상인의 생성에도 영향을 준다."
   },
   spawn_monsters: {
     name: "",
@@ -240,7 +240,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   universal_anger: {
     name: "",
-    description: "화난 중립적 몹이 화나게 한 플레이어 뿐만 아니라 주변의 아무 플레이어를 공격하는가? forgiveDeadPlayers가 false일 때 가장 잘 작동한다."
+    description: "화난 중립적 몹이 화나게 한 플레이어 뿐만 아니라 주변의 아무 플레이어를 공격하는가? forgive_dead_players가 false일 때 가장 잘 작동한다."
   },
   water_source_conversion: {
     name: "",
@@ -410,7 +410,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   mobGriefing: {
     name: "",
-    description: "크리퍼, 좀비, 엔더맨, 가스트, 위더, 엔더 드래곤, 토끼, 양, 주민, 좀벌레, 눈 골렘 및 엔드 수정이 블록을 바꿀 수 있는가? 그리고 몹이 아이템을 주울 수 있는가? mobGriefing이 false로 설정되면, 피글린은 금 주괴를 줍지 않지만, 여전히 금 주괴를 피글린에 사용해서 물물교환할 수 있다. 유사하게, 주민은 음식 아이템을 줍지 않지만, 이미 보관함에 있는 음식을 다 사용할 때까지 계속 교배할 수 있다. 이는 좀비화 피글린이나 드라운드와 같은 좀비 종류의 몹이 거북알로 길을 찾을 수 있는지도 결정한다."
+    description: "몹이 블록을 바꾸거나 아이템을 주울 수 있는가? 끄면 피글린은 금 주괴를, 주민은 음식을 줍지 않는다. 좀비가 거북알을 찾아가는 행동에도 영향을 준다."
   },
   naturalRegeneration: {
     name: "",

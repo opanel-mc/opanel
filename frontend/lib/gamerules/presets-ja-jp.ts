@@ -1,9 +1,9 @@
 import type { GameruleTranslations } from ".";
 
 /**
- * Text excerpts from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
+ * Text adapted from Minecraft Wiki contributors, CC BY-NC-SA 3.0.
  * Wiki markup and references omitted; unavailable translations are empty.
- * @see https://ja.minecraft.wiki/w/ゲームルール?oldid=401404
+ * @see https://ja.minecraft.wiki/w/ゲームルール?oldid=408836
  * @see https://ja.minecraft.wiki/w/ゲームルール?oldid=365158
  * @see https://ja.minecraft.wiki/w/ゲームルール?oldid=351869
  * @see https://creativecommons.org/licenses/by-nc-sa/3.0/
@@ -13,7 +13,7 @@ export const wikiUrl = "https://ja.minecraft.wiki/w/ゲームルール";
 const gamerulePresets: GameruleTranslations = {
   advance_time: {
     name: "ゲーム内時刻の進行",
-    description: "時刻が進行するどうか。"
+    description: "ゲーム内の時刻が進むかどうか。"
   },
   advance_weather: {
     name: "天気の更新",
@@ -65,7 +65,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   fire_spread_radius_around_player: {
     name: "炎の延焼が起こる半径",
-    description: "チャンク内で炎の延焼処理が起こるための、チャンクの中心とプレイヤーとの距離上限。-1では読み込まれているすべてのチャンクで処理が起き、0では延焼は起きない。"
+    description: "炎や溶岩から延焼が起こる、プレイヤーからの最大距離（ブロック単位）。0で延焼を無効にし、-1で距離の制限をなくす。"
   },
   forgive_dead_players: {
     name: "死亡したプレイヤーへの敵対を解除",
@@ -121,7 +121,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   max_minecart_speed: {
     name: "トロッコの最高速度",
-    description: "トロッコの最高速度を、8-1000ブロック/秒の間で設定する。"
+    description: "トロッコがレール上を走る最高速度（ブロック/秒）。"
   },
   max_snow_accumulation_height: {
     name: "積雪の深さ",
@@ -137,7 +137,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   mob_griefing: {
     name: "Mobの破壊行動の許可",
-    description: "クリーパー、ゾンビ、エンダーマン、ガスト、ウィザー、エンダードラゴン、ウサギ、ヒツジ、キツネ、村人、シルバーフィッシュ、スノウゴーレム、エンドクリスタルがブロックに変更を加えられるかどうか、およびMobがアイテムを拾えるかどうか。"
+    description: "Mobがブロックを変更したり、アイテムを拾ったりできるかどうか。無効にするとピグリンは金インゴットを、村人は食料を拾わなくなる。ゾンビがカメの卵を探す行動にも影響する。"
   },
   natural_health_regeneration: {
     name: "体力の自動回復",
@@ -145,7 +145,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   player_movement_check: {
     name: "プレイヤーの速度チェック",
-    description: "エリトラ装備時以外を含めた、プレイヤーの速度チェック全般を行うかどうか。主に、マルチプレイにおけるラグによるプレイヤーの不規則な移動の誤検知解消に役立つ。"
+    description: "エリトラの装備にかかわらず、サーバーがプレイヤーの移動速度をチェックするかどうか。"
   },
   players_nether_portal_creative_delay: {
     name: "クリエイティブモードでのネザーポータルの待機時間",
@@ -157,7 +157,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   players_sleeping_percentage: {
     name: "就寝率",
-    description: "マルチプレイヤー時に夜を過ごすために寝る必要があるプレイヤーの割合（%）。オーバーワールドにいないプレイヤーはいないものとして計算される。0以下だと誰か1人でも就寝すれば夜を過ごせるようになり、100より大きい数字だと全員寝ても夜を過ごせなくなる。"
+    description: "夜をスキップするために就寝が必要なオーバーワールドのプレイヤーの割合（%）。0なら1人が寝るだけでよく、100を超えると全員が寝ても夜をスキップできない。"
   },
   projectiles_can_break_blocks: {
     name: "飛び道具によるブロック破壊の可否",
@@ -173,7 +173,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   random_tick_speed: {
     name: "ランダムティックの発生数",
-    description: "植物の成長や葉の枯死などを引き起こすランダムティックが1ティックにつき1セクション（チャンクを更に垂直方向にも16ブロックずつ区切った立方体領域）あたり何回発生するか。ランダムティックは0以下の数値で無効化され、数値が大きいほどランダムティックが増加する。つまり、大きい数値を設定すれば、成長と枯死が早くなる。4096以上の値では成長と枯死が範囲内のすべてのブロックで毎ティック発生する。"
+    description: "1ゲームティックごとに各チャンクセクションでランダムティックを試みる回数。値が大きいほど植物の成長や葉の消滅が速くなる。0で無効になる。"
   },
   reduced_debug_info: {
     name: "デバッグ情報の制限",
@@ -197,7 +197,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   spawn_mobs: {
     name: "Mobのスポーン",
-    description: "Mobが自然にスポーンするかどうか。モンスタースポナーからのスポーンには影響しない。"
+    description: "Mobが自然にスポーンするかどうか。"
   },
   spawn_monsters: {
     name: "モンスターのスポーン",
@@ -241,7 +241,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   universal_anger: {
     name: "敵対の共有",
-    description: "中立的Mobに攻撃を加えたプレイヤーだけでなく、近くの全てのプレイヤーを敵対の対象とするかどうか。forgiveDeadPlayersを無効にすると相性が良い。"
+    description: "中立的Mobに攻撃を加えたプレイヤーだけでなく、近くの全てのプレイヤーを敵対の対象とするかどうか。forgive_dead_playersを無効にすると相性が良い。"
   },
   water_source_conversion: {
     name: "水流から水源への変化",
@@ -403,7 +403,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   minecartMaxSpeed: {
     name: "トロッコの最高速度",
-    description: "トロッコの最高速度を、8-1000ブロック/秒の間で設定する。"
+    description: "トロッコがレール上を走る最高速度（ブロック/秒）。"
   },
   mobExplosionDropDecay: {
     name: "Mob爆発時にブロックがドロップアイテムを落とさない可能性",
@@ -411,7 +411,7 @@ const gamerulePresets: GameruleTranslations = {
   },
   mobGriefing: {
     name: "Mobの破壊行動の許可",
-    description: "クリーパー、ゾンビ、エンダーマン、ガスト、ウィザー、エンダードラゴン、ウサギ、ヒツジ、キツネ、村人、シルバーフィッシュ、スノウゴーレム、エンドクリスタルがブロックに変更を加えられるかどうか、およびMobがアイテムを拾えるかどうか。"
+    description: "Mobがブロックを変更したり、アイテムを拾ったりできるかどうか。無効にするとピグリンは金インゴットを、村人は食料を拾わなくなる。ゾンビがカメの卵を探す行動にも影響する。"
   },
   naturalRegeneration: {
     name: "体力の自動回復",
