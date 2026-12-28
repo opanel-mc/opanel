@@ -35,6 +35,7 @@ public abstract class BasePaperVault implements OPanelVault {
             OfflinePlayer[] players = server.getOfflinePlayers();
             List<Account> accounts = new ArrayList<>();
             BigDecimal total = BigDecimal.ZERO;
+            boolean balanceLoaded = false;
             for(OfflinePlayer player : players) {
                 try {
                     UUID uuid = player.getUniqueId();
@@ -50,12 +51,13 @@ public abstract class BasePaperVault implements OPanelVault {
                     BigDecimal amount = BigDecimal.valueOf(balance);
                     accounts.add(new Account(uuid, name, online, AccountStatus.AVAILABLE, balance, economy.format(balance)));
                     total = total.add(amount);
+                    balanceLoaded = true;
                 } catch (RuntimeException ignored) {
                     // A failed lookup does not mean the player needs an account.
                 }
             }
-            if(players.length > 0 && accounts.isEmpty()) {
-                throw new IllegalStateException("Failed to load all economy accounts.");
+            if(!balanceLoaded && accounts.size() < players.length) {
+                throw new IllegalStateException("Failed to load any player balances.");
             }
 
             String currencyUnit = economy.currencyNameSingular();
