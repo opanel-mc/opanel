@@ -1,5 +1,6 @@
 import type {
   APIResponse, 
+  EconomyResponse,
   ExtensionPage, 
   MonitorData, 
   InfoResponse, 
@@ -15,6 +16,7 @@ function getAPIContext<R>() {
 
 export const VersionContext = getAPIContext<VersionResponse>();
 export const InfoContext = getAPIContext<InfoResponse>();
+export const EconomyContext = getAPIContext<EconomyResponse>();
 
 export const ExtensionsContext = React.createContext<ExtensionPage[]>([]);
 ExtensionsContext.displayName = "ExtensionsContext";

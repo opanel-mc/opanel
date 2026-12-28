@@ -101,6 +101,18 @@ export interface UnnamedPlayer extends Player {
   name: never
 }
 
+export type EconomyAccount = {
+  uuid: string
+  name?: string
+  isOnline: boolean
+} & ({
+  status: "AVAILABLE"
+  balance: number
+  formattedBalance: string
+} | {
+  status: "NO_ACCOUNT"
+});
+
 export interface LuckPermsPlayer {
   uuid: string
   name?: string
@@ -248,6 +260,7 @@ export interface VersionResponse {
   map: boolean
   mcdr: boolean
   luckPerms: boolean
+  economy: boolean
   monitorHistoryEnabled: boolean
   codeOfConduct: boolean
 }
@@ -323,6 +336,15 @@ export interface PlayersResponse {
   maxPlayerCount: number
   whitelist: boolean
   defaultOpPermissionLevel?: PermissionLevel
+}
+
+/** `/api/economy` */
+export interface EconomyResponse {
+  provider: string
+  currencyUnit: string // Empty string if the provider does not specify a currency unit
+  fractionalDigits: number // -1 if the provider does not round amounts
+  totalBalance: string
+  accounts: EconomyAccount[]
 }
 
 /** `/api/luckperms/users` */

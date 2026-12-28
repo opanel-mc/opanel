@@ -7,8 +7,10 @@ import net.opanel.paper_helper.utils.PaperUtils;
 import net.opanel.common.OPanelPlayer;
 import net.opanel.common.OPanelPlugin;
 import net.opanel.common.OPanelServer;
+import net.opanel.common.OPanelVault;
 import net.opanel.common.ServerType;
 import net.opanel.common.features.PaperRealtimeMotdFeature;
+import net.opanel.common.features.VaultFeature;
 import org.bukkit.*;
 import org.bukkit.help.HelpTopic;
 import org.bukkit.plugin.Plugin;
@@ -26,7 +28,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
 @SuppressWarnings("deprecation")
-public abstract class BasePaperServer implements OPanelServer, PaperRealtimeMotdFeature {
+public abstract class BasePaperServer implements OPanelServer, PaperRealtimeMotdFeature, VaultFeature {
     protected final JavaPlugin plugin;
     protected final TaskRunner runner;
     protected final Server server;
@@ -108,6 +110,19 @@ public abstract class BasePaperServer implements OPanelServer, PaperRealtimeMotd
         final Path playerDataFolder = server.getWorlds().get(0).getWorldFolder().toPath().resolve("playerdata");
         Files.deleteIfExists(playerDataFolder.resolve(uuid +".dat"));
         Files.deleteIfExists(playerDataFolder.resolve(uuid +".dat_old"));
+    }
+
+    protected abstract BasePaperVault createVault();
+
+    @Override
+    public OPanelVault getVault() {
+        try {
+            BasePaperVault vault = createVault();
+            return vault.isAvailable() ? vault : null;
+        } catch (NoClassDefFoundError e) {
+            // Vault is an optional dependency.
+            return null;
+        }
     }
 
     @Override

@@ -10,7 +10,8 @@ import {
   Activity, 
   Blocks, 
   Box, 
-  ClockFading, 
+  ClockFading,
+  DollarSign,
   Earth, 
   Gauge, 
   HeartHandshake, 
@@ -84,6 +85,12 @@ const serverGroupItems: SidebarItemDef[] = [
     icon: MapIcon,
     condition: ({ map }) => map,
     excludedServerTypes: ["Pumpkin"]
+  },
+  {
+    name: $("sidebar.server.economy"),
+    url: "/panel/economy",
+    icon: DollarSign,
+    condition: ({ economy }) => economy
   }
 ];
 

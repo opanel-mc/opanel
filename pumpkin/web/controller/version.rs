@@ -14,6 +14,7 @@ pub(super) struct VersionInfo {
     map: bool,
     mcdr: bool,
     luck_perms: bool,
+    economy: bool,
     monitor_history_enabled: bool,
     code_of_conduct: bool,
 }
@@ -27,6 +28,7 @@ pub(super) async fn get_version_info(
         map: false,
         mcdr: false,
         luck_perms: false,
+        economy: false,
         monitor_history_enabled: false,
         code_of_conduct: false,
     })

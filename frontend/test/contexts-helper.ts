@@ -9,6 +9,7 @@ export function createMockVersionContext(overrides?: Partial<APIResponse<Version
     map: false,
     mcdr: false,
     luckPerms: false,
+    economy: false,
     monitorHistoryEnabled: true,
     codeOfConduct: false,
     ...overrides

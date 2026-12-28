@@ -4,6 +4,7 @@ import io.javalin.http.Handler;
 import net.opanel.OPanel;
 import net.opanel.common.OPanelServer;
 import net.opanel.common.features.CodeOfConductFeature;
+import net.opanel.common.features.VaultFeature;
 import net.opanel.config.MapConfiguration;
 import net.opanel.controller.BaseController;
 import net.opanel.luckperms.LuckPermsManager;
@@ -32,6 +33,7 @@ public class VersionController extends BaseController {
         obj.put("map", mapConfig.enabled);
         obj.put("mcdr", OPanel.isMCDRBridgeActive());
         obj.put("luckPerms", luckPermsManager != null && luckPermsManager.isAvailable());
+        obj.put("economy", server instanceof VaultFeature feature && feature.isEconomyAvailable());
         obj.put("monitorHistoryEnabled", plugin.getMonitorManager().isHistoryAvailable());
         if(server instanceof CodeOfConductFeature) {
             Properties properties = new Properties();

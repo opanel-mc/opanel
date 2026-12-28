@@ -12,6 +12,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   type ColumnDef,
   type Header,
+  type SortingState,
   type TableOptions,
   type VisibilityState,
   flexRender,
@@ -214,6 +215,7 @@ export function DataTable<D, V>({
   columns,
   data,
   getRowId,
+  initialSorting,
   pagination = false,
   paginationQueryKey,
   columnVisibility = defaultVisibility,
@@ -223,6 +225,7 @@ export function DataTable<D, V>({
   columns: ColumnDef<D, V>[]
   data: D[]
   getRowId?: TableOptions<D>["getRowId"]
+  initialSorting?: SortingState
   pagination?: boolean
   paginationQueryKey?: string
   columnVisibility?: VisibilityState
@@ -243,6 +246,7 @@ export function DataTable<D, V>({
     columns,
     data,
     getRowId,
+    initialState: { sorting: initialSorting ?? [] },
     defaultColumn: { enableSorting: false, sortUndefined: "last" },
     enableColumnResizing: data.length > 0,
     enableMultiSort: false,
