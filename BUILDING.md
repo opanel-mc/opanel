@@ -155,9 +155,11 @@ TEXTURE_VERSIONS=all
   own prelaunch step and forwards the normalized list to vinext. Gradle's shared
   resource preparation still runs before its target frontend task.
 
-The Vite plugin creates literal dynamic imports only for selected texture JSONs,
-keeping them lazy-loaded and excluding all other texture versions from the
-bundle. At runtime, the server's Minecraft version still determines the required
+The Vite plugin keeps a lazy loader for each selected version. Production builds
+store each distinct image once and group images by the versions that use them.
+Opening an inventory loads only that version's item list and image groups.
+Development loads the selected JSON files directly on demand.
+At runtime, the server's Minecraft version still determines the required
 texture version. If that version was not bundled, texture loading returns `null`
 instead of falling back to a different bundled version.
 

@@ -1,17 +1,19 @@
 // @vitest-environment node
 import fs from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { versions } from "minecraft-textures";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { type Item, versions } from "minecraft-textures";
 import { coerce, compare } from "semver";
-import { build, normalizePath } from "vite";
+import { build } from "vite";
 import {
-  afterEach, 
-  describe, 
-  expect, 
-  it, 
-  vi 
+  afterEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
 } from "vitest";
 import { frontendDir } from "../scripts/build-config.js";
 import { texturesPlugin } from "./textures-plugin.js";
@@ -115,33 +117,52 @@ describe("platform texture selections", () => {
 });
 
 describe("inventory texture bundling", () => {
-  it.each(["26.3", "1.21.2,1.21.4", "all"])("bundles only %s and keeps textures lazy", async (value) => {
+  it.each(["26.3", "1.21.2,1.21.4", "26.1,26.2,26.3", "all"])("deduplicates images and keeps %s lazy", async (value) => {
     const selected = resolveTextureVersions({ TEXTURE_VERSIONS: value });
+    const outDir = fs.mkdtempSync(path.join(tmpdir(), "opanel-textures-"));
+    onTestFinished(() => fs.rmSync(outDir, { recursive: true, force: true }));
     const result = await build({
       root: frontendDir,
       configFile: false,
       envFile: false,
       publicDir: false,
       logLevel: "silent",
-      plugins: [texturesPlugin(selected), {
-        name: "texture-test-entry",
-        resolveId(id) {
-          if(id === "virtual:texture-test") return `\0${id}`;
+      plugins: [texturesPlugin(selected)],
+      build: {
+        outDir,
+        minify: false,
+        rolldownOptions: {
+          input: "virtual:textures",
+          preserveEntrySignatures: "strict",
+          output: { chunkFileNames: "[name]-[hash].mjs" }
         },
-        load(id) {
-          if(id === "\0virtual:texture-test") {
-            return 'import { textureLoaders } from "virtual:textures"; globalThis.textureTest = textureLoaders;';
-          }
-        },
-      }],
-      build: { write: false, minify: false, rolldownOptions: { input: "virtual:texture-test" } },
+      },
     });
-    if(Array.isArray(result) || !("output" in result)) throw new Error("Expected one in-memory bundle");
+    if(Array.isArray(result) || !("output" in result)) throw new Error("Expected one texture bundle");
     const chunks = result.output.filter((output) => output.type === "chunk");
-    const isTexture = (id: string) => id.includes("/minecraft-textures/dist/textures/json/");
-    const bundledTextures = chunks.flatMap((chunk) => Object.keys(chunk.modules)).filter(isTexture);
-    expect(new Set(bundledTextures)).toEqual(new Set(selected.map((version) => normalizePath(resolveTexturePath(version)))));
-    expect(chunks.filter((chunk) => chunk.isDynamicEntry)).toHaveLength(selected.length);
-    expect(chunks.filter((chunk) => chunk.isEntry).flatMap((chunk) => Object.keys(chunk.modules)).some(isTexture)).toBe(false);
+    const entry = chunks.find((chunk) => chunk.isEntry)!;
+    expect(entry.imports).toEqual([]);
+    expect(entry.code).not.toContain("data:image/");
+    expect(entry.dynamicImports).toHaveLength(selected.length);
+
+    const countImages = (parts: typeof chunks) => parts.reduce((count, part) => (
+      count + (part.code.match(/data:image\//g)?.length ?? 0)
+    ), 0);
+    const images = new Set<string>();
+    for(const version of selected) {
+      const items: Item[] = JSON.parse(fs.readFileSync(resolveTexturePath(version), "utf8")).items;
+      const chunk = chunks.find((chunk) => chunk.facadeModuleId === `\0virtual:textures/${version}`)!;
+      expect(entry.dynamicImports).toContain(chunk.fileName);
+      const bundled = await import(pathToFileURL(path.join(outDir, chunk.fileName)).href);
+      expect(bundled.items).toEqual(items);
+
+      const versionImages = new Set(items.map((item) => item.texture));
+      const loaded = chunks.filter((part) => part === chunk || chunk.imports.includes(part.fileName));
+      expect(countImages(loaded)).toBe(versionImages.size);
+      for(const image of versionImages) {
+        images.add(image);
+      }
+    }
+    expect(countImages(chunks)).toBe(images.size);
   }, 30_000);
 });
