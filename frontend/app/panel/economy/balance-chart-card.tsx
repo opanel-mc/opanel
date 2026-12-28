@@ -30,7 +30,7 @@ export function getBalanceDistribution(accounts: EconomyAccount[]) {
     notation: "compact",
     maximumSignificantDigits: 3
   });
-  const max = Math.max(...positive);
+  const max = positive.reduce((max, balance) => Math.max(max, balance), 0);
   // Round the interval up to one significant digit, keeping integer balances in whole units.
   const magnitude = 10 ** Math.floor(Math.log10(max / MAX_POSITIVE_RANGES)) || Number.MIN_VALUE;
   const unit = positive.every(Number.isInteger) ? Math.max(1, magnitude) : magnitude;

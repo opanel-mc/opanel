@@ -377,6 +377,13 @@ describe("balance distribution", () => {
     expect(getBalanceDistribution(economy.accounts.slice(0, 3)).map(({ players }) => players)).toEqual([1, 1]);
   });
 
+  it("counts all balances in a large player history", () => {
+    const accounts = new Array<EconomyAccount>(600_000).fill(accountWithBalance(1, 0));
+    accounts.push(accountWithBalance(5, 1));
+    const ranges = getBalanceDistribution(accounts);
+    expect(ranges.map(({ players }) => players)).toEqual([600_000, 0, 0, 0, 1]);
+  });
+
   it("includes the largest balance even if the last boundary rounds down", () => {
     const ranges = getBalanceDistribution([accountWithBalance(0.35000000000000003, 0)]);
     expect(ranges.at(-1)?.players).toBe(1);
