@@ -80,7 +80,7 @@ export function PumpkinServerSheet({
         open={open}
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen);
-          if(nextOpen) void fetchConfiguration();
+          if(nextOpen) fetchConfiguration();
         }}>
         <SheetTrigger asChild={asChild}>{children}</SheetTrigger>
         <SheetContent>

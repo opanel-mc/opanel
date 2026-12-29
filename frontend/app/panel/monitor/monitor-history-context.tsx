@@ -216,7 +216,7 @@ export function MonitorHistoryProvider({
       safeSelection.endIndex,
       response.to
     );
-    if(range) void loadDetail(range);
+    if(range) loadDetail(range);
   }, [loadDetail]);
 
   const commitSelection = useCallback((nextSelection: MonitorHistorySelection) => {
@@ -235,7 +235,7 @@ export function MonitorHistoryProvider({
   }, [changeMode]);
 
   const retryDetail = useCallback(() => {
-    if(selectedRange) void loadDetail(selectedRange);
+    if(selectedRange) loadDetail(selectedRange);
   }, [loadDetail, selectedRange]);
 
   const cancelPendingRequests = useCallback(() => {
@@ -246,7 +246,7 @@ export function MonitorHistoryProvider({
   useEffect(() => {
     if(!enabled) return cancelPendingRequests;
 
-    void refreshOverview();
+    refreshOverview();
     return cancelPendingRequests;
   }, [cancelPendingRequests, enabled, refreshOverview]);
 
@@ -262,7 +262,7 @@ export function MonitorHistoryProvider({
     detailResolutionMs,
     commitSelection,
     returnToLive,
-    retryOverview: () => void refreshOverview(),
+    retryOverview: () => refreshOverview(),
     retryDetail
   }), [
     enabled,
