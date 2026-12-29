@@ -61,6 +61,8 @@ export default function Tasks() {
   const currentTask = tasks?.find((task) => task.id === selection.taskId);
   const currentOperation = pendingOperations.get(selection.taskId ?? selection.draftKey);
 
+  if(data && selection.taskId !== null && !currentTask) setSelection(newDraft);
+
   const runOperation = async (key: TaskKey, operation: Operation, action: () => Promise<void>) => {
     if(readOnly || pendingOperations.has(key)) return;
 
@@ -125,7 +127,6 @@ export default function Tasks() {
     try {
       await sendDeleteRequest(`/api/tasks/${id}`);
       updateTasks((tasks) => tasks.filter((task) => task.id !== id));
-      setSelection((current) => current.taskId === id ? newDraft(current) : current);
     } catch (e: any) {
       toastError(e, $("tasks.delete.error"), [
         [400, $("common.error.400")],

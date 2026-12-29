@@ -89,7 +89,7 @@ export const enabledPluginColumns: ColumnDef<Plugin>[] = [
       const { fileName: rawFileName } = row.original;
       const fileName = base64ToString(rawFileName);
       return (
-        <div className="flex justify-end [&>*]:h-4 [&>*]:cursor-pointer [&>*]:hover:!bg-transparent">
+        <div className="flex justify-end *:h-4 *:cursor-pointer *:hover:bg-transparent!">
           <Button
             variant="ghost"
             size="icon"
@@ -155,7 +155,7 @@ export const disabledPluginColumns: ColumnDef<Plugin>[] = [
       const { fileName: rawFileName } = row.original;
       const fileName = base64ToString(rawFileName);
       return (
-        <div className="flex justify-end [&>*]:h-4 [&>*]:cursor-pointer [&>*]:hover:!bg-transparent">
+        <div className="flex justify-end *:h-4 *:cursor-pointer *:hover:bg-transparent!">
           <Button
             variant="ghost"
             size="icon"

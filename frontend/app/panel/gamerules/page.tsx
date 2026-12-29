@@ -51,6 +51,7 @@ import { getSettings } from "@/lib/settings";
 import { SubPage } from "../sub-page";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { useLoadingDone } from "@/hooks/use-loading-done";
+import { revalidateBeforePaint } from "@/lib/swr";
 import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 import { VersionContext } from "@/contexts/api-context";
@@ -125,6 +126,7 @@ function GamerulesForm({
   ), [language, versionCtx]);
   const key = `/api/gamerules/${dimension}`;
   const { data, error, isValidating, mutate } = useSWR<APIResponse<GamerulesResponse>, AxiosError>(key, {
+    use: [revalidateBeforePaint],
     onError(e) {
       toastError(e, $("gamerules.fetch.error"), [
         [401, $("common.error.401")]
@@ -170,7 +172,11 @@ function GamerulesForm({
     }
   };
 
-  useKeydown("s", { ctrl: true }, () => form.handleSubmit(handleSubmit)());
+  useKeydown("s", { ctrl: true }, (e) => {
+    if(e.repeat || isSubmitting || readOnly || !isDirty) return;
+    
+    form.handleSubmit(handleSubmit)();
+  });
 
   return (
     <>

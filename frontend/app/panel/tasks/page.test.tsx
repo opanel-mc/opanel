@@ -122,6 +122,33 @@ describe("scheduled task operations", () => {
     expect(screen.getAllByRole("switch")[0]).not.toBeChecked();
   });
 
+  it("starts a new draft when the selected cached task disappears during refresh", async () => {
+    const user = userEvent.setup();
+    const reload = Promise.withResolvers<{ tasks: ScheduledTask[] }>();
+    const save = Promise.withResolvers<{ taskId: string }>();
+    api.sendPostRequest.mockReturnValueOnce(save.promise);
+    const { rerender } = renderWithSWR(<Tasks />);
+    await screen.findByText("Morning");
+    rerender(<></>);
+    api.sendGetRequest.mockReturnValueOnce(reload.promise);
+    rerender(<Tasks />);
+    await user.click(screen.getByText("Morning"));
+    expect(nameInput()).toHaveValue("Morning");
+    await act(async () => reload.resolve({ tasks: [evening] }));
+    expect(nameInput()).toHaveValue("");
+    const editor = await screen.findByTestId("monaco-editor");
+    change(nameInput(), "New task");
+    change(editor, "say new");
+    const create = screen.getByRole("button", { name: "[dialog.create]" });
+    await user.click(create);
+    expect(create).toBeDisabled();
+    await act(async () => save.resolve({ taskId: "new" }));
+    expect(nameInput()).toHaveValue("");
+    expect(editor).toHaveValue("");
+    await user.click(create);
+    expect(api.sendPostRequest).toHaveBeenCalledOnce();
+  });
+
   it("blocks creation during initial loading and re-enables it after a failed request", async () => {
     const load = Promise.withResolvers<never>();
     api.sendGetRequest.mockReturnValueOnce(load.promise);

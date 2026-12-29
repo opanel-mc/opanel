@@ -21,6 +21,7 @@ import * as globalInfo from "@/lib/global";
 import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
 import { stringToBase64 } from "@/lib/utils";
 import { Extensions } from "./extensions";
+import { LaunchCommandDialog } from "./launch-command-dialog";
 import Settings from "./page";
 
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? class {
@@ -78,6 +79,10 @@ vi.mock("@/lib/api", () => ({
   toastError: vi.fn()
 }));
 
+function launchCommandDialog(open: boolean) {
+  return <LaunchCommandDialog open={open} onOpenChange={vi.fn()}>Open</LaunchCommandDialog>;
+}
+
 describe("test settings page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -133,6 +138,30 @@ describe("test settings page", () => {
     expect(sendPostRequest).toHaveBeenCalledWith("/api/map?enabled=1");
     expect(toggle).toBeChecked();
     expect(sendGetRequest).toHaveBeenCalledExactlyOnceWith("/api/map");
+  });
+
+  it("requires a fresh launch command and an edit before saving on reopen", async () => {
+    const user = userEvent.setup();
+    const command = { code: 0, error: "", launchCommand: "java -Xmx2G -jar server.jar" };
+    const reload = Promise.withResolvers<typeof command>();
+    vi.mocked(sendGetRequest).mockResolvedValueOnce(command).mockReturnValueOnce(reload.promise);
+    const { rerender } = renderWithSWR(launchCommandDialog(true));
+    await screen.findByDisplayValue(command.launchCommand);
+    rerender(launchCommandDialog(false));
+    rerender(launchCommandDialog(true));
+    expect(sendGetRequest).toHaveBeenNthCalledWith(2, "/api/control/launch-command");
+    const editor = await screen.findByTestId("monaco-editor");
+    const save = screen.getByText("[dialog.save]");
+    expect(editor).toHaveAttribute("readonly");
+    expect(save).toBeDisabled();
+    const launchCommand = "java -Xmx8G -jar server.jar";
+    await act(async () => reload.resolve({ ...command, launchCommand }));
+    expect(editor).toHaveValue(launchCommand);
+    expect(editor).not.toHaveAttribute("readonly");
+    expect(save).toBeDisabled();
+    await user.type(editor, " nogui");
+    await user.click(save);
+    expect(sendPostRequest).toHaveBeenCalledExactlyOnceWith("/api/control/launch-command", launchCommand + " nogui");
   });
 
   it("invalidates extension actions after a write finishes on another tab", async () => {

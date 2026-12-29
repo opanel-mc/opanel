@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { sendPostRequest, toastError } from "@/lib/api";
 import { monacoSettingsOptions } from "@/lib/settings";
+import { revalidateBeforePaint } from "@/lib/swr";
 import { $ } from "@/lib/i18n";
 
 const MonacoEditor = dynamic(() => import("@/components/monaco-editor"), { ssr: false });
@@ -37,6 +38,7 @@ export function LaunchCommandDialog({
   const { data, error, isValidating, mutate } = useSWR<APIResponse<{ launchCommand: string | null }>, AxiosError>(
     open ? "/api/control/launch-command" : null,
     {
+      use: [revalidateBeforePaint],
       onError(e) {
         toastError(e, $("settings.server.launch-command.fetch.error"), [
           [401, $("common.error.401")],
@@ -45,10 +47,14 @@ export function LaunchCommandDialog({
       }
     }
   );
-  const launchCommand = draft ?? data?.launchCommand ?? "";
+  const original = data?.launchCommand ?? "";
+  const launchCommand = draft ?? original;
   const readOnly = !data || isValidating || !!error;
+  const canSave = !readOnly && launchCommand !== original;
 
   const handleSave = async () => {
+    if(!canSave) return;
+    
     try {
       await sendPostRequest("/api/control/launch-command", launchCommand);
       mutate((current) => current && { ...current, launchCommand }, { revalidate: false });
@@ -96,7 +102,7 @@ export function LaunchCommandDialog({
             <Button variant="outline">{$("dialog.cancel")}</Button>
           </DialogClose>
           <Button
-            disabled={readOnly}
+            disabled={!canSave}
             onClick={() => handleSave()}>
             {$("dialog.save")}
           </Button>

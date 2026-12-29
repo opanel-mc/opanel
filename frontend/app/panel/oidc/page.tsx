@@ -55,7 +55,10 @@ export default function OIDCConfiguration() {
       await sendPostRequest(ALLOWED_USERS_KEY, { userId: trimmed });
       setNewUserId("");
       toast.success($("oidc.add.success"));
-      mutate();
+      mutate((current) => {
+        if(!current || current.allowedUserIds.includes(trimmed)) return current;
+        return { ...current, allowedUserIds: [...current.allowedUserIds, trimmed] };
+      });
     } catch (e: any) {
       toastError(e, $("oidc.add.error"), [
         [400, $("common.error.400")],
@@ -69,7 +72,10 @@ export default function OIDCConfiguration() {
     try {
       await sendDeleteRequest(ALLOWED_USERS_KEY, { userId });
       toast.success($("oidc.remove.success"));
-      mutate();
+      mutate((current) => current && {
+        ...current,
+        allowedUserIds: current.allowedUserIds.filter((id) => id !== userId)
+      });
     } catch (e: any) {
       toastError(e, $("oidc.remove.error"), [
         [400, $("common.error.400")],
