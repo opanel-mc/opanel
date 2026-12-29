@@ -5,6 +5,7 @@ OPanel 是 Minecraft 服务端管理面板。插件或模组随服务端运行�
 ## 讨论与决策
 
 - 单独问「能不能这样改」「为什么」「看看这条 review」时，先解释现状、触发条件和影响，给出建议，保持代码不动。一次请求里既有修复也有讨论时，按条目区分范围。
+- **查看或处理 review 时，逐条评估触发难度和发生概率。** 按[审查意见取舍](.agents/skills/opanel-code-style/references/review.md)说明触发条件是否苛刻、日常使用中有多容易遇到，并结合实际后果和修复代价给出建议。
 - **发现前提有误，直接指出并给出依据。** 先核对调用链、实际版本或复现结果。证据不足时说明哪一点还不确定，不要顺着错误前提继续实现，也不要因为用户追问就改口。
 - **方案不合适或需要权衡时，在动手前说明。** 用具体场景说明收益、代价和受影响的行为，给出推荐方案和理由。需要用户取舍时，先等用户决定再改相关部分。已经明确的选择和不影响行为的常规实现细节无需反复确认。
 
@@ -14,7 +15,6 @@ OPanel 是 Minecraft 服务端管理面板。插件或模组随服务端运行�
 
 - Java 端的业务逻辑、平台适配和扩展 API 参见 [Java 与平台适配](.agents/skills/opanel-code-style/references/java.md)。
 - 前端参见 [前端写法](.agents/skills/opanel-code-style/references/frontend.md) 和 [Oxlint 配置](frontend/oxlint.config.ts)。
-- 处理审查意见时参见 [审查意见取舍](.agents/skills/opanel-code-style/references/review.md)。
 - 审查跨版本适配时，先对照被复制的实现。仅改目录或包名不算新增行为，不要将原有问题误报为本次引入。本次改动或新版 API 实际影响的行为仍需正常审查。
 
 除非另有说明，路径和命令均以仓库根目录为基准。Windows PowerShell 下可用 `npm.cmd` 调用 npm。
