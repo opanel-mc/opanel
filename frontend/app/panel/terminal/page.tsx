@@ -214,13 +214,16 @@ export default function Terminal() {
 
   const updateShortcut = (name: string, command?: string) => {
     mutate((current) => {
-      const shortcuts = { ...current?.shortcuts };
       if(command === undefined) {
+        const shortcuts = { ...current?.shortcuts };
         delete shortcuts[name];
-      } else {
-        shortcuts[name] = command;
+        return { ...current, shortcuts };
       }
-      return { ...current, shortcuts };
+
+      return {
+        ...current,
+        shortcuts: { ...current?.shortcuts, [name]: command }
+      };
     }, { revalidate: !data });
   };
 
