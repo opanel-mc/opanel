@@ -25,6 +25,8 @@ import Terminal from "./page";
 
 mockUseIsMobile();
 
+let shortcutName: string;
+
 const { wsRef, settingsRef, changeSettingsSpy } = vi.hoisted(() => ({
   wsRef: {
     current: null as ReturnType<typeof createMockTerminalWsClient> | null
@@ -95,7 +97,7 @@ vi.mock("./create-shortcut-dialog", () => ({
       {children}
       <button
         type="button"
-        onClick={() => onCreate?.({ name: "Hello Shortcut", command: "say hello" })}>
+        onClick={() => onCreate?.({ name: shortcutName, command: "say hello" })}>
         create-shortcut
       </button>
     </>
@@ -109,6 +111,7 @@ describe("test terminal page", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    shortcutName = "Hello Shortcut";
     wsRef.current = createMockTerminalWsClient();
     settingsRef.current = createTerminalSettingsState();
   });
@@ -397,6 +400,18 @@ describe("test terminal page", () => {
     expect(screen.getByRole("button", { name: "Hello Shortcut" })).toBeVisible();
     await act(async () => load.resolve({ code: 0, error: "", shortcuts: {} }));
     expect(screen.getByRole("button", { name: "Hello Shortcut" })).toBeVisible();
+  });
+
+  it("shows a newly created __proto__ shortcut without reloading the list", async () => {
+    shortcutName = "__proto__";
+    renderWithSWR(<Terminal />);
+    await screen.findByRole("button", { name: "List" });
+
+    fireEvent.click(screen.getByRole("button", { name: "create-shortcut" }));
+    fireEvent.click(await screen.findByRole("button", { name: "__proto__" }));
+    expect(screen.getByTestId("terminal-input")).toHaveValue("say hello");
+    expect(screen.getByRole("button", { name: "List" })).toBeVisible();
+    expect(sendGetRequest).toHaveBeenCalledOnce();
   });
 
   it("should create shortcut and execute it only on double click", async () => {
