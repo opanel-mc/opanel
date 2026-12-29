@@ -1,8 +1,10 @@
 "use client";
 
-import type { PaperServerConfigResponse } from "@/lib/types";
+import type { AxiosError } from "axios";
+import type { APIResponse, PaperServerConfigResponse } from "@/lib/types";
+import useSWR from "swr";
 import dynamic from "next/dynamic";
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { PaintBucket, RotateCw, Save } from "lucide-react";
@@ -17,10 +19,10 @@ import {
 } from "@/components/ui/files-editor";
 import { changeSettings, getSettings, monacoSettingsOptions } from "@/lib/settings";
 import { VersionContext } from "@/contexts/api-context";
-import { emitter } from "@/lib/emitter";
 import { base64ToString, stringToBase64 } from "@/lib/utils";
 import { isPaperSeries } from "@/lib/server-type";
-import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
+import { sendPostRequest, toastError } from "@/lib/api";
+import { useLoadingDone } from "@/hooks/use-loading-done";
 import { $ } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { ConfigItem } from "./config-item";
@@ -36,46 +38,46 @@ export default function PaperConfig() {
   const { push } = useRouter();
   const { theme } = useTheme();
   const versionCtx = useContext(VersionContext);
-  const [configs, setConfigs] = useState<Map<string, string> | null>(null);
-  const [currentEditing, setCurrentEditing] = useState<ConfigFile>("bukkit");
-  const [editorValue, setEditorValue] = useState<string>("");
-  const [saved, setSaved] = useState(true);
+  const [currentEditing, setCurrentEditing] = useState<ConfigFile>(getSettings("state.paper-config.current-editing"));
+  const [draft, setDraft] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
+  const supported = !!versionCtx && isPaperSeries(versionCtx.serverType);
 
-  const fetchServerConfigs = useCallback(async () => {
-    if(versionCtx && !isPaperSeries(versionCtx.serverType)) {
-      push("/panel/dashboard");
-      return;
-    }
-
-    try {
-      const res = await sendGetRequest<PaperServerConfigResponse>("/api/control/paper-config");
-      const parsedMap: Map<string, string> = new Map();
-      for(const [type, value] of Object.entries(res)) {
-        parsedMap.set(type, base64ToString(value));
+  const { data, error, isValidating, mutate } = useSWR<APIResponse<PaperServerConfigResponse>, AxiosError>(
+    supported ? "/api/control/paper-config" : null,
+    {
+      onSuccess() {
+        setDraft(undefined);
+      },
+      onError(e) {
+        toastError(e, $("paper-config.fetch.error"), [
+          [400, $("common.error.400")],
+          [401, $("common.error.401")],
+          [500, $("common.error.500")],
+          [503, $("paper-config.error.503")]
+        ]);
       }
-      setConfigs(parsedMap);
-      setCurrentEditing(getSettings("state.paper-config.current-editing"));
-      setSaved(true);
-    } catch (e: any) {
-      toastError(e, $("paper-config.fetch.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")],
-        [500, $("common.error.500")],
-        [503, $("paper-config.error.503")]
-      ]);
-    } finally {
-      emitter.emit("loading-done");
     }
-  }, [push, versionCtx]);
+  );
+  const original = useMemo(() => base64ToString(data?.[currentEditing] ?? ""), [data, currentEditing]);
+  const editorValue = draft ?? original;
+  const saved = editorValue === original;
+  const readOnly = !data || isValidating || !!error;
 
-  const handleSave = useCallback(async () => {
+  useLoadingDone(!!data || !!error);
+
+  useEffect(() => {
+    if(versionCtx && !supported) push("/panel/dashboard");
+  }, [versionCtx, supported, push]);
+
+  const handleSave = async () => {
+    if(readOnly || saved || isSaving) return;
+
     setIsSaving(true);
     try {
-      await sendPostRequest(`/api/control/paper-config?target=${currentEditing}`, stringToBase64(editorValue));
-      emitter.emit("refresh-data");
-      setIsSaving(false);
-      setSaved(true);
+      const content = stringToBase64(editorValue);
+      await sendPostRequest(`/api/control/paper-config?target=${currentEditing}`, content);
+      mutate((current) => current && { ...current, [currentEditing]: content }, { revalidate: false });
       toastRestartAlert();
     } catch (e: any) {
       toastError(e, $("paper-config.save.error", currentEditing), [
@@ -84,30 +86,17 @@ export default function PaperConfig() {
         [500, $("common.error.500")],
         [503, $("paper-config.error.503")]
       ]);
+    } finally {
+      setIsSaving(false);
     }
-  }, [currentEditing, editorValue]);
-
-  const handleSwitchFile = (file: ConfigFile) => {
-    setCurrentEditing(file);
-    setSaved(true);
-    changeSettings("state.paper-config.current-editing", file);
   };
 
-  useEffect(() => {
-    fetchServerConfigs();
-
-    emitter.on("refresh-data", () => fetchServerConfigs());
-    return () => {
-      emitter.removeAllListeners("refresh-data");
-    };
-  }, [fetchServerConfigs]);
-
-  // Update the editor value when the current editing file is changed
-  useEffect(() => {
-    if(!currentEditing || !configs) return;
-
-    setEditorValue(configs.get(currentEditing) ?? "");
-  }, [currentEditing, configs]);
+  const handleSwitchFile = (file: ConfigFile) => {
+    if(file === currentEditing) return;
+    setCurrentEditing(file);
+    setDraft(undefined);
+    changeSettings("state.paper-config.current-editing", file);
+  };
 
   useKeydown("s", { ctrl: true }, () => handleSave());
 
@@ -154,13 +143,14 @@ export default function PaperConfig() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => fetchServerConfigs()}>
+              disabled={isValidating || isSaving}
+              onClick={() => mutate()}>
               <RotateCw />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              disabled={saved}
+              disabled={saved || isSaving || readOnly}
               onClick={() => handleSave()}>
               <Save />
             </Button>
@@ -172,15 +162,13 @@ export default function PaperConfig() {
             value={editorValue}
             theme={theme === "dark" ? "opanel-theme-dark" : "opanel-theme"}
             options={{
+              readOnly,
               minimap: {
                 enabled: false
               },
               ...monacoSettingsOptions
             }}
-            onChange={(value) => {
-              setSaved(false);
-              setEditorValue(value ?? "");
-            }}/>
+            onChange={(value) => setDraft(value ?? "")}/>
           <FilesEditorStatusBar>
             <FilesEditorStatusBarItem side="right">
               {

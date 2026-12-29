@@ -1,3 +1,4 @@
+import { useSWRConfig } from "swr";
 import { useId, useState, type PropsWithChildren } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -18,9 +19,9 @@ import { Field, FieldLabel, FieldError } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { sendPostRequest, toastError } from "@/lib/api";
 import { purify } from "@/lib/formatting-codes/text";
-import { emitter } from "@/lib/emitter";
 import { stringToBase64 } from "@/lib/utils";
 import { $ } from "@/lib/i18n";
+import { SERVER_INFO_KEY } from "@/hooks/use-server-info";
 import { Text } from "@/components/i18n-text";
 
 const formSchema = z.object({
@@ -37,6 +38,7 @@ export function MotdEditor({
   motd: string
   asChild?: boolean
 }>) {
+  const { mutate } = useSWRConfig();
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const formId = useId();
@@ -48,7 +50,7 @@ export function MotdEditor({
   const handleSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       await sendPostRequest("/api/info/motd", stringToBase64(values.motd));
-      emitter.emit("refresh-data");
+      mutate(SERVER_INFO_KEY);
       setDialogOpen(false);
     } catch (e: any) {
       toastError(e, $("dashboard.motd.error"), [

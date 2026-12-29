@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { emitter } from "@/lib/emitter";
 
-export function useLoadingDone() {
+export function useLoadingDone(ready = true) {
   useEffect(() => {
-    emitter.emit("loading-done");
-  }, []);
+    if(ready) emitter.emit("loading-done");
+  }, [ready]);
 }

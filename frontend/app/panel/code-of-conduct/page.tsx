@@ -1,17 +1,25 @@
 "use client";
 
-import type { CodeOfConductResponse } from "@/lib/types";
+import type { AxiosError } from "axios";
+import type { APIResponse, CodeOfConductResponse } from "@/lib/types";
+import useSWR from "swr";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useContext, useEffect, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState
+} from "react";
 import { useTheme } from "next-themes";
 import { FilePlus2, HeartHandshake, Plus } from "lucide-react";
 import { compare } from "semver";
 import locale from "locale-codes";
 import { VersionContext } from "@/contexts/api-context";
 import { SubPage } from "../sub-page";
-import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
-import { base64ToString, getCurrentState, stringToBase64, validateLocaleCode } from "@/lib/utils";
+import { sendPostRequest, toastError } from "@/lib/api";
+import { base64ToString, stringToBase64, validateLocaleCode } from "@/lib/utils";
 import {
   Empty, 
   EmptyContent, 
@@ -21,12 +29,12 @@ import {
   EmptyTitle 
 } from "@/components/ui/empty";
 import { Button } from "@/components/ui/button";
-import { emitter } from "@/lib/emitter";
 import { changeSettings, getSettings, monacoSettingsOptions } from "@/lib/settings";
 import { CodeOfConductItem } from "./coc-item";
 import { CreateCodeOfConductDialog } from "./create-coc-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/i18n-text";
+import { useLoadingDone } from "@/hooks/use-loading-done";
 import { $ } from "@/lib/i18n";
 import {
   FilesEditor,
@@ -44,64 +52,57 @@ export default function CodeOfConduct() {
   const { push } = useRouter();
   const { theme } = useTheme();
   const versionCtx = useContext(VersionContext);
-  const [codeOfConducts, setCodeOfConducts] = useState<Map<string, string> | null>(null);
-  const [currentEditing, setCurrentEditing] = useState<string>();
-  const [editorValue, setEditorValue] = useState<string>("");
-  const [, setOriginalValue] = useState<string>(""); // to determine if the value is changed
-  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [selection, setSelection] = useState(getSettings("state.code-of-conduct.current-editing"));
+  const [draft, setDraft] = useState<{ lang: string, value: string }>();
+  const [isSaving, setIsSaving] = useState(false);
+  const supported = !!versionCtx && compare(versionCtx.version, "1.21.9") >= 0;
+  const enabled = supported && versionCtx.codeOfConduct;
 
-  const fetchCodeOfConducts = useCallback(async () => {
-    if(versionCtx && compare(versionCtx.version, "1.21.9") < 0) {
-      push("/panel/dashboard");
-      return;
-    }
-
-    if(!versionCtx?.codeOfConduct) {
-      emitter.emit("loading-done");
-      return;
-    }
-
-    try {
-      const res = await sendGetRequest<CodeOfConductResponse>("/api/control/code-of-conduct");
-      const parsedMap: Map<string, string> = new Map();
-      for(const [lang, value] of Object.entries(res.codeOfConducts)) {
-        if(validateLocaleCode(lang)) {
-          parsedMap.set(lang, base64ToString(value));
-        }
+  const { data, error, mutate } = useSWR<APIResponse<CodeOfConductResponse>, AxiosError>(
+    enabled ? "/api/control/code-of-conduct" : null,
+    {
+      onError(e) {
+        toastError(e, $("coc.fetch.error"), [
+          [400, $("common.error.400")],
+          [401, $("common.error.401")],
+          [500, $("common.error.500")],
+          [503, $("coc.error.503")]
+        ]);
       }
-      setCodeOfConducts(parsedMap);
-
-      if(parsedMap.size === 0) {
-        setCurrentEditing(undefined);
-        changeSettings("state.code-of-conduct.current-editing", undefined);
-        return;
-      }
-
-      const storedCurrentEditing = getSettings("state.code-of-conduct.current-editing");
-      if(!storedCurrentEditing || !parsedMap.has(storedCurrentEditing)) {
-        const firstOne = parsedMap.keys().next().value;
-        setCurrentEditing(firstOne);
-        changeSettings("state.code-of-conduct.current-editing", firstOne);
-        return;
-      }
-
-      setCurrentEditing(storedCurrentEditing);
-    } catch (e: any) {
-      toastError(e, $("coc.fetch.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")],
-        [500, $("common.error.500")],
-        [503, $("coc.error.503")]
-      ]);
-    } finally {
-      emitter.emit("loading-done");
     }
-  }, [push, versionCtx]);
+  );
+
+  const codeOfConducts = useMemo(() => {
+    const files = new Map<string, string>();
+    if(!data) return files;
+    for(const [lang, value] of Object.entries(data.codeOfConducts)) {
+      if(validateLocaleCode(lang)) files.set(lang, base64ToString(value));
+    }
+    return files;
+  }, [data]);
+  const currentEditing = (
+    selection && codeOfConducts.has(selection)
+    ? selection
+    : codeOfConducts.keys().next().value
+  );
+  const original = currentEditing ? codeOfConducts.get(currentEditing) ?? "" : "";
+  const editorValue = draft && draft.lang === currentEditing ? draft.value : original;
+
+  useLoadingDone(!!versionCtx && (!enabled || !!data || !!error));
+
+  useEffect(() => {
+    if(versionCtx && !supported) push("/panel/dashboard");
+  }, [versionCtx, supported, push]);
+
+  useEffect(() => {
+    if(!data) return;
+    changeSettings("state.code-of-conduct.current-editing", currentEditing);
+  }, [currentEditing, data]);
 
   const handleCreateCodeOfConduct = async (lang: string) => {
     try {
       await sendPostRequest(`/api/control/code-of-conduct?lang=${lang}`);
-      emitter.emit("refresh-data");
+      mutate();
     } catch (e: any) {
       toastError(e, $("coc.empty.create.error"), [
         [400, $("common.error.400")],
@@ -112,16 +113,18 @@ export default function CodeOfConduct() {
     }
   };
 
-  const handleSave = async () => {
-    const original = await getCurrentState(setOriginalValue);
-    const current = await getCurrentState(setEditorValue);
-    if(original === current) return;
+  const handleSave = useEffectEvent(async () => {
+    if(!currentEditing || isSaving || original === editorValue) return;
 
     setIsSaving(true);
-    const lang = await getCurrentState(setCurrentEditing);
     try {
-      await sendPostRequest(`/api/control/code-of-conduct?lang=${lang}`, stringToBase64(current));
-      emitter.emit("refresh-data");
+      const content = stringToBase64(editorValue);
+      await sendPostRequest(`/api/control/code-of-conduct?lang=${currentEditing}`, content);
+      mutate((current) => current && {
+        ...current,
+        codeOfConducts: { ...current.codeOfConducts, [currentEditing]: content }
+      });
+      setDraft((current) => current === draft ? undefined : current);
       toastRestartAlert();
     } catch (e: any) {
       toastError(e, $("coc.save.error"), [
@@ -133,28 +136,7 @@ export default function CodeOfConduct() {
     } finally {
       setTimeout(() => setIsSaving(false), 300);
     }
-  };
-
-  useEffect(() => {
-    fetchCodeOfConducts();
-
-    emitter.on("refresh-data", () => fetchCodeOfConducts());
-    return () => {
-      emitter.removeAllListeners("refresh-data");
-    };
-  }, [fetchCodeOfConducts]);
-
-  // Update the editor value when the current editing file is changed
-  useEffect(() => {
-    if(
-      !currentEditing
-      || !codeOfConducts
-      || !codeOfConducts.has(currentEditing)
-    ) return;
-
-    setEditorValue(codeOfConducts.get(currentEditing) ?? "");
-    setOriginalValue(codeOfConducts.get(currentEditing) ?? "");
-  }, [currentEditing, codeOfConducts]);
+  });
 
   // Auto-save the code-of-conduct content
   useEffect(() => {
@@ -165,11 +147,7 @@ export default function CodeOfConduct() {
     return () => clearInterval(timer);
   }, []);
 
-  /**
-   * To avoid the <Empty> content appearing for a very shord period time
-   * when the fetching request is awaiting response
-   */
-  if(!versionCtx || (versionCtx.codeOfConduct && !codeOfConducts)) return <></>;
+  if(!supported || (enabled && !data && !error)) return <></>;
 
   return (
     <SubPage
@@ -182,7 +160,7 @@ export default function CodeOfConduct() {
       className="flex-1 min-h-0">
       <FilesEditor>
         {
-          versionCtx?.codeOfConduct && codeOfConducts && codeOfConducts.size !== 0 && currentEditing
+          currentEditing
           ? (
             <>
               <FilesEditorSidebar>
@@ -192,8 +170,13 @@ export default function CodeOfConduct() {
                       lang={lang}
                       isActive={lang === currentEditing}
                       onClick={() => {
-                        setCurrentEditing(lang);
-                        changeSettings("state.code-of-conduct.current-editing", lang);
+                        if(currentEditing === lang) return;
+                        setSelection(lang);
+                        setDraft(undefined);
+                      }}
+                      onDelete={() => {
+                        if(lang === currentEditing) setDraft(undefined);
+                        mutate();
                       }}
                       key={lang}/>
                   ))}
@@ -220,7 +203,7 @@ export default function CodeOfConduct() {
                     },
                     ...monacoSettingsOptions
                   }}
-                  onChange={(value) => setEditorValue(value ?? "")}/>
+                  onChange={(value) => setDraft({ lang: currentEditing, value: value ?? "" })}/>
                 <FilesEditorStatusBar>
                   <FilesEditorStatusBarItem className="flex items-center gap-3">
                     <span>{locale.getByTag(currentEditing.toLowerCase().replaceAll("_", "-")).name}</span>
@@ -242,7 +225,9 @@ export default function CodeOfConduct() {
               </FilesEditorContent>
             </>
           )
-          : !versionCtx?.codeOfConduct
+          : error && !data
+          ? <Empty><EmptyTitle>{$("coc.fetch.error")}</EmptyTitle></Empty>
+          : !enabled
           ? (
             <Empty>
               <EmptyHeader>

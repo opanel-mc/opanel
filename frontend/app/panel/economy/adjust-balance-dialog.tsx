@@ -1,4 +1,5 @@
 import type { EconomyAccount } from "@/lib/types";
+import { useSWRConfig } from "swr";
 import { type PropsWithChildren, useContext, useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
@@ -19,10 +20,9 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { EconomyContext } from "@/contexts/api-context";
-import { emitter } from "@/lib/emitter";
 import { googleSansCode } from "@/lib/fonts";
 import { $ } from "@/lib/i18n";
-import { deposit, withdraw } from "./economy-utils";
+import { ECONOMY_KEY, deposit, withdraw } from "./economy-utils";
 import { cn } from "@/lib/utils";
 
 function isValidAmount(value: string) {
@@ -45,6 +45,7 @@ export function AdjustBalanceDialog({
   action: "deposit" | "withdraw"
   asChild?: boolean
 }) {
+  const { mutate } = useSWRConfig();
   const { currencyUnit, fractionalDigits } = useContext(EconomyContext)!;
   const [dialogOpen, setDialogOpen] = useState(false);
   const formId = useId();
@@ -79,7 +80,7 @@ export function AdjustBalanceDialog({
     if(!success) return;
     toast.success(action === "deposit" ? $("economy.deposit.success", name) : $("economy.withdraw.success", name));
     setDialogOpen(false);
-    emitter.emit("refresh-data");
+    mutate(ECONOMY_KEY);
   };
 
   return (

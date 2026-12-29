@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type PropsWithChildren } from "react";
+import { useState, type PropsWithChildren } from "react";
 import {
   Dialog,
   DialogClose,
@@ -14,13 +14,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { TextCopy } from "@/components/text-copy";
 import { sendPostRequest, toastError } from "@/lib/api";
-import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 
 export function GenerateTokenDialog({
   children,
+  onGenerated,
   asChild
 }: PropsWithChildren & {
+  onGenerated: () => void
   asChild?: boolean
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -32,7 +33,7 @@ export function GenerateTokenDialog({
       setGenerating(true);
       const { accessToken } = await sendPostRequest<{ accessToken: string }>("/api/mcp/token");
       setToken(accessToken);
-      emitter.emit("refresh-data");
+      onGenerated();
     } catch (e: any) {
       setToken(null);
       toastError(e, $("mcp.dialog.generate.error"), [
@@ -44,17 +45,14 @@ export function GenerateTokenDialog({
     }
   };
 
-  useEffect(() => {
-    if(dialogOpen) {
-      generateToken();
-    } else {
-      setToken(null);
-      setGenerating(false);
-    }
-  }, [dialogOpen]);
+  const handleOpenChange = (open: boolean) => {
+    setDialogOpen(open);
+    setToken(null);
+    if(open && !generating) generateToken();
+  };
 
   return (
-    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+    <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild={asChild}>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>

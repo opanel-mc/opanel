@@ -1,10 +1,9 @@
 "use client";
 
-import type { APIResponse, InfoResponse } from "@/lib/types";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext } from "react";
 import { Gauge, RotateCw, TriangleAlert } from "lucide-react";
 import { InfoContext, MonitorContext, VersionContext } from "@/contexts/api-context";
-import { sendGetRequest, toastError } from "@/lib/api";
+import { useServerInfo } from "@/hooks/use-server-info";
 import { cn } from "@/lib/utils";
 import { InfoCard } from "./info-card";
 import { TimeCard } from "./time-card";
@@ -12,7 +11,7 @@ import { PlayersCard } from "./players-card";
 import { MONITOR_BUFFER_SIZE, MonitorCard } from "./monitor-card";
 import { TerminalCard } from "./terminal-card";
 import { SubPage } from "../sub-page";
-import { emitter } from "@/lib/emitter";
+import { useLoadingDone } from "@/hooks/use-loading-done";
 import { $ } from "@/lib/i18n";
 import { SystemCard } from "./system-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,36 +36,9 @@ function CardSkeleton({ className }: { className?: string }) {
 export default function Dashboard() {
   const versionCtx = useContext(VersionContext);
   const monitorDataList = useMonitor(50 + MONITOR_BUFFER_SIZE);
-  const [info, setInfo] = useState<APIResponse<InfoResponse>>();
-  const [isError, setError] = useState(false);
-  const doneRef = useRef(false);
+  const { data: info, error } = useServerInfo();
 
-  const fetchServerInfo = async () => {
-    try {
-      const res = await sendGetRequest<InfoResponse>("/api/info");
-      setInfo(res);
-    } catch (e: any) {
-      setError(true);
-      toastError(e, $("dashboard.error"), [
-        [401, $("common.error.401")],
-        [500, $("common.error.500")]
-      ]);
-    }
-  };
-
-  useEffect(() => {
-    fetchServerInfo();
-
-    emitter.on("refresh-data", () => fetchServerInfo());
-  }, []);
-
-  useEffect(() => {
-    // oxlint-disable-next-line legibility/prefer-guard-clauses
-    if(info && monitorDataList && versionCtx && !doneRef.current) {
-      doneRef.current = true;
-      emitter.emit("loading-done");
-    }
-  }, [info, monitorDataList, versionCtx]);
+  useLoadingDone(!!error || (!!info && !!versionCtx));
 
   return (
     <SubPage
@@ -76,7 +48,7 @@ export default function Dashboard() {
       pageClassName="@container mx-auto w-full max-w-[calc(1600px+4rem)]"
       className="flex flex-col gap-3 @min-[960px]:grow">
       {
-        !isError
+        !error || info
         ? (
           <InfoContext.Provider value={info}>
             <MonitorContext.Provider value={monitorDataList}>

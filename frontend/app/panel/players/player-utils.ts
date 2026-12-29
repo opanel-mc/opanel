@@ -8,6 +8,10 @@ export type PlayerGroupMembership = Pick<LuckPermsNode, "contexts" | "expiry"> &
   group: string
 };
 
+export const PLAYERS_KEY = "/api/players";
+export const WHITELIST_KEY = "/api/whitelist";
+export const BANNED_IPS_KEY = "/api/banned-ips";
+
 export async function giveOp(uuid: string, level?: PermissionLevel, doToast = true) {
   try {
     const levelParam = level !== undefined ? `&level=${level}` : "";
@@ -166,30 +170,18 @@ export async function removePlayerData(uuid: string, doToast = true) {
   }
 }
 
-export async function setWhitelistEnabled(enabled: boolean, doToast = true) {
-  try {
-    await sendPostRequest(`/api/whitelist/${enabled ? "enable" : "disable"}`);
-    doToast && toast.success(
-      enabled ? $("players.enable-whitelist.success") : $("players.disable-whitelist.success")
-    );
-  } catch (e: any) {
-    toastError(e, enabled ? $("players.enable-whitelist.error") : $("players.disable-whitelist.error"), [
-      [401, "未登录"],
-      [500, "服务器内部错误"]
-    ]);
-  }
-}
-
 export async function addToWhitelist(name: string, uuid: string, doToast = true) {
   try {
     await sendPostRequest(`/api/whitelist/add?name=${name}&uuid=${uuid}`);
     doToast && toast.success($("players.action.add-to-whitelist.success"));
+    return true;
   } catch (e: any) {
     toastError(e, $("players.action.add-to-whitelist.error"), [
       [400, $("common.error.400")],
       [401, $("common.error.401")],
       [500, $("common.error.500")]
     ]);
+    return false;
   }
 }
 
@@ -197,29 +189,33 @@ export async function removeFromWhitelist(name: string, uuid: string, doToast = 
   try {
     await sendPostRequest(`/api/whitelist/remove?name=${name}&uuid=${uuid}`);
     doToast && toast.success($("players.action.remove-from-whitelist.success"));
+    return true;
   } catch (e: any) {
     toastError(e, $("players.action.remove-from-whitelist.error"), [
       [400, $("common.error.400")],
       [401, $("common.error.401")],
       [500, $("common.error.500")]
     ]);
+    return false;
   }
 }
 
 export async function banIp(ip: string, doToast = true) {
   if(ip === "" || !validateIpv4Address(ip)) {
     toast.error($("players.banned-ips.add.error"), { description: $("players.banned-ips.add.error.400") });
-    return;
+    return false;
   }
   
   try {
     await sendPostRequest(`/api/banned-ips/add?ip=${ip}`);
     doToast && toast.success($("players.banned-ips.add.success"));
+    return true;
   } catch (e: any) {
     toastError(e, $("players.banned-ips.add.error"), [
       [400, $("players.banned-ips.add.error.400")],
       [401, $("common.error.401")]
     ]);
+    return false;
   }
 };
 
@@ -227,10 +223,12 @@ export async function pardonIp(ip: string, doToast = true) {
   try {
     await sendPostRequest(`/api/banned-ips/remove?ip=${ip}`);
     doToast && toast.success($("players.banned-ips.pardon.success"));
+    return true;
   } catch (e: any) {
     toastError(e, $("players.banned-ips.pardon.error"), [
       [400, $("players.banned-ips.pardon.error.400")],
       [401, $("common.error.401")]
     ]);
+    return false;
   }
 };

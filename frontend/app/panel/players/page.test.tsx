@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import {
   act,
   cleanup,
-  render,
   screen,
   waitFor
 } from "@testing-library/react";
@@ -14,6 +13,10 @@ import {
   it,
   vi
 } from "vitest";
+import { VersionContext } from "@/contexts/api-context";
+import { useServerInfo } from "@/hooks/use-server-info";
+import { createMockVersionContext } from "@/test/contexts-helper";
+import { renderWithSWR } from "@/test/swr-helper";
 import { GameMode, type PermissionLevel, type Player } from "@/lib/types";
 import { changeSettings } from "@/lib/settings";
 import Players from "./page";
@@ -83,7 +86,7 @@ async function renderPlayers(players: Player[], defaultOpPermissionLevel?: Permi
     : { bannedIps: [] }
   ));
   const user = userEvent.setup();
-  render(<Players />);
+  renderWithSWR(<Players />);
   await act(async () => listeners.get("init")?.(players));
   return user;
 }
@@ -201,4 +204,83 @@ it("keeps the check and plain OP request on servers without permission levels", 
   expect(screen.queryByLabelText(levelLabel)).not.toBeInTheDocument();
   await user.click(confirm());
   await waitFor(() => expect(api.sendPostRequest).toHaveBeenCalledExactlyOnceWith(`/api/players/op?uuid=${player.uuid}`));
+});
+
+it("refreshes player groups after a partial save and retries only the failed changes", async () => {
+  const user = userEvent.setup();
+  const groups: string[] = [];
+  api.sendGetRequest.mockImplementation(async (path: string) => {
+    if(path === "/api/luckperms/groups") return { groups: [{ name: "vip" }, { name: "staff" }] };
+    if(path === "/api/luckperms/users?groupsOnly=1") return { users: [{ uuid: player.uuid, groups: [...groups] }] };
+    if(path === `/api/luckperms/users/${player.uuid}`) {
+      const nodes = groups.map((group) => ({ type: "inheritance", value: true, group, contexts: {} }));
+      return { user: { nodes } };
+    }
+    return { maxPlayerCount: 20, whitelist: false };
+  });
+  api.sendPostRequest
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce({ status: 500 })
+    .mockResolvedValueOnce(undefined);
+
+  renderWithSWR(
+    <VersionContext value={createMockVersionContext({ luckPerms: true })}>
+      <Players />
+    </VersionContext>
+  );
+  await act(async () => listeners.get("init")?.([player]));
+  const edit = () => screen.getByRole("button", { name: "[players.action.edit-permission-groups]" });
+  await user.click(edit());
+  await user.click(await screen.findByRole("switch", { name: "vip" }));
+  await user.click(screen.getByRole("switch", { name: "staff" }));
+  const save = screen.getByRole("button", { name: "[dialog.save]" });
+  groups.push("vip");
+  await user.click(save);
+  await waitFor(() => expect(api.toastError).toHaveBeenCalledWith(
+    { status: 500 },
+    "[players.action.edit-permission-groups.error.partial](1,2)",
+    expect.any(Array)
+  ));
+  expect(screen.getByRole("switch", { name: "staff" })).toBeChecked();
+  expect(save).toBeEnabled();
+
+  groups.push("staff");
+  await user.click(save);
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(api.sendPostRequest.mock.calls.map(([, body]) => body.group)).toEqual(["vip", "staff", "staff"]);
+  expect(await screen.findByText("+1")).toBeInTheDocument();
+  expect(send).not.toHaveBeenCalledWith("fetch", null);
+
+  groups.pop();
+  await user.click(edit());
+  await waitFor(() => expect(screen.getByRole("switch", { name: "staff" })).not.toBeChecked());
+  expect(screen.getByRole("switch", { name: "vip" })).toBeChecked();
+});
+
+it("updates the dashboard and player whitelist status together without reading the old server value", async () => {
+  function WhitelistStatus() {
+    const { data } = useServerInfo();
+
+    return <output>{String(data?.whitelist)}</output>;
+  }
+
+  api.sendGetRequest.mockImplementation(async (path: string) => (
+    path === "/api/whitelist" ? { whitelist: [] } : { whitelist: false, maxPlayerCount: 20 }
+  ));
+  const user = userEvent.setup();
+  renderWithSWR(
+    <>
+      <WhitelistStatus />
+      <Players />
+    </>
+  );
+  expect(await screen.findByText("false")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "[players.enable-whitelist]" }));
+  expect(await screen.findByText("true")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "[players.edit-whitelist]" }));
+  await user.click(await screen.findByRole("button", { name: "[players.disable-whitelist]" }));
+  expect(await screen.findByText("false")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "[players.enable-whitelist]" })).toBeInTheDocument();
+  expect(api.sendGetRequest).toHaveBeenCalledTimes(3);
+  expect(send.mock.calls).toEqual([["fetch", null], ["fetch", null]]);
 });

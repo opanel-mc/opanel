@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import {
   act, 
   cleanup, 
-  render, 
   screen, 
   waitFor 
 } from "@testing-library/react";
@@ -15,6 +14,7 @@ import {
   it, 
   vi 
 } from "vitest";
+import { renderWithSWR } from "@/test/swr-helper";
 import OpenAPI from "./page";
 
 const {
@@ -87,7 +87,7 @@ describe("Open API page", () => {
 
   it("copies a localized Markdown prompt containing only enabled interfaces", async () => {
     const user = userEvent.setup();
-    render(<OpenAPI />);
+    renderWithSWR(<OpenAPI />);
 
     const copyButton = await screen.findByRole("button", {
       name: "[open-api.prompt.copy]"
@@ -119,7 +119,7 @@ describe("Open API page", () => {
       return Promise.resolve({ enabled: true });
     });
 
-    render(<OpenAPI />);
+    renderWithSWR(<OpenAPI />);
 
     const copyButton = await screen.findByRole("button", {
       name: "[open-api.prompt.copy]"

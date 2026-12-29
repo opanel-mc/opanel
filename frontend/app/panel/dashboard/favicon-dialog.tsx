@@ -1,3 +1,4 @@
+import { useSWRConfig } from "swr";
 import { useContext, useEffect, useState, type PropsWithChildren } from "react";
 import {
   Dialog,
@@ -17,8 +18,8 @@ import { apiUrl, toastError, uploadFile } from "@/lib/api";
 import { fileToDataUrl } from "@/lib/utils";
 
 import PackIcon from "@/assets/images/pack.png";
-import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
+import { SERVER_INFO_KEY } from "@/hooks/use-server-info";
 
 export function FaviconDialog({
   children,
@@ -26,6 +27,7 @@ export function FaviconDialog({
 }: PropsWithChildren & {
   asChild?: boolean
 }) {
+  const { mutate } = useSWRConfig();
   const ctx = useContext(InfoContext);
   const [dialogOpen, setDialogOpen] = useState<boolean>(false);
   const [file, setFile] = useState<File | null>(null);
@@ -35,7 +37,7 @@ export function FaviconDialog({
   const handleUpload = async (file: File) => {
     try {
       await uploadFile("/api/icon", file);
-      emitter.emit("refresh-data");
+      mutate(SERVER_INFO_KEY);
       setDialogOpen(false);
     } catch (e: any) {
       toastError(e, $("dashboard.favicon.error"), [

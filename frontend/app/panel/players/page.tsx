@@ -1,12 +1,14 @@
 "use client";
 
+import type { AxiosError } from "axios";
 import type {
+  APIResponse,
   LuckPermsUserGroupsResponse,
-  PermissionLevel,
   Player,
   PlayersResponse,
   UnnamedPlayer
 } from "@/lib/types";
+import useSWR from "swr";
 import { useContext, useEffect, useMemo, useState } from "react";
 import {
   Ban, 
@@ -23,12 +25,14 @@ import { base64ToString } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable } from "@/components/data-table";
 import { VersionContext } from "@/contexts/api-context";
-import { sendGetRequest, toastError } from "@/lib/api";
+import { toastError } from "@/lib/api";
 import { bannedColumns, playerColumns } from "./columns";
 import { SubPage } from "../sub-page";
 import { Button } from "@/components/ui/button";
 import { WhitelistSheet } from "./whitelist-sheet";
-import { setWhitelistEnabled } from "./player-utils";
+import { PLAYERS_KEY } from "./player-utils";
+import { USER_GROUPS_KEY } from "@/hooks/use-permission-groups";
+import { useSetWhitelistEnabled } from "./use-set-whitelist-enabled";
 import { emitter } from "@/lib/emitter";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { changeSettings, getSettings, type SettingsStorageType } from "@/lib/settings";
@@ -54,51 +58,46 @@ export default function Players() {
   const versionCtx = useContext(VersionContext);
   const [players, setPlayers] = useState<Player[]>([]);
   const [unnamedPlayers, setUnnamedPlayers] = useState<UnnamedPlayer[]>([]);
-  const [permissionGroups, setPermissionGroups] = useState<Record<string, string[]>>({});
-  const [maxPlayerCount, setMaxPlayerCount] = useState<number>(0);
-  const [defaultOpPermissionLevel, setDefaultOpPermissionLevel] = useState<PermissionLevel>();
-  const [isWhitelistEnabled, setWhitelistEnabledState] = useState(false);
   const [currentTab, setCurrentTab] = useState<TabValueType>(getSettings("state.players.tab"));
   const [searchString, setSearchString] = useState<string>("");
   const playerCount = players.length + unnamedPlayers.length;
-  const sortedPlayers = useMemo(() => players.sort((a, b) => a.name.localeCompare(b.name)), [players]);
+  const sortedPlayers = useMemo(() => [...players].sort((a, b) => a.name.localeCompare(b.name)), [players]);
   const nonBannedPlayers = useMemo(() => sortedPlayers.filter(({ isBanned }) => !isBanned), [sortedPlayers]);
   const bannedPlayers = useMemo(() => sortedPlayers.filter(({ isBanned }) => isBanned), [sortedPlayers]);
   const client = useWebSocket(PlayersClient);
 
-  const toPlayerRow = (player: Player) => ({
-    ...player,
-    defaultOpPermissionLevel,
-    permissionGroups: versionCtx?.luckPerms ? permissionGroups[player.uuid] ?? [] : undefined
-  });
-
-  const fetchPlayerList = async () => {
-    try {
-      const res = await sendGetRequest<PlayersResponse>("/api/players");
-      setMaxPlayerCount(res.maxPlayerCount);
-      setDefaultOpPermissionLevel(res.defaultOpPermissionLevel);
-      setWhitelistEnabledState(res.whitelist);
-    } catch (e: any) {
+  const setWhitelistEnabled = useSetWhitelistEnabled();
+  const { data, mutate: refreshConfig } = useSWR<APIResponse<PlayersResponse>, AxiosError>(PLAYERS_KEY, {
+    onError(e) {
       toastError(e, $("players.error"), [
         [400, $("common.error.400")],
         [401, $("common.error.401")]
       ]);
     }
-  };
-
-  const fetchPermissionGroups = async () => {
-    try {
-      const res = await sendGetRequest<LuckPermsUserGroupsResponse>("/api/luckperms/users?groupsOnly=1");
-      setPermissionGroups(Object.fromEntries(res.users.map(({ uuid, groups }) => [uuid, groups])));
-    } catch (e: any) {
-      toastError(e, $("permissions.fetch.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")],
-        [503, $("permissions.error.503")],
-        [500, $("common.error.500")]
-      ]);
+  });
+  const { data: memberships, mutate: refreshGroups } = useSWR<APIResponse<LuckPermsUserGroupsResponse>, AxiosError>(
+    versionCtx?.luckPerms && playerCount ? USER_GROUPS_KEY : null,
+    {
+      onError(e) {
+        toastError(e, $("permissions.fetch.error"), [
+          [400, $("common.error.400")],
+          [401, $("common.error.401")],
+          [503, $("permissions.error.503")],
+          [500, $("common.error.500")]
+        ]);
+      }
     }
-  };
+  );
+  const isWhitelistEnabled = data?.whitelist ?? false;
+  const permissionGroups = useMemo(() => (
+    new Map(memberships?.users.map(({ uuid, groups }) => [uuid, groups]))
+  ), [memberships]);
+
+  const toPlayerRow = (player: Player) => ({
+    ...player,
+    defaultOpPermissionLevel: data?.defaultOpPermissionLevel,
+    permissionGroups: versionCtx?.luckPerms ? permissionGroups.get(player.uuid) ?? [] : undefined
+  });
 
   const handleExportList = () => {
     const exportPlayers: ExportPlayer[] = players
@@ -124,40 +123,10 @@ export default function Players() {
     download(JSON.stringify(exportPlayers, null, 2), "players.json", "application/json");
   };
 
-  const handleEnableWhitelist = async () => {
-    await setWhitelistEnabled(true, false);
-    await fetchPlayerList();
-    /**
-     * We need to set the state manually here
-     * because the whitelist state fetched from the server has a delay.
-     */
-    setWhitelistEnabledState(true);
-    emitter.emit("refresh-data");
+  const handleRefresh = () => {
+    refreshConfig();
+    client?.send("fetch", null);
   };
-
-  const handleDisableWhitelist = () => {
-    setWhitelistEnabledState(false);
-    emitter.emit("refresh-data");
-  };
-
-  useEffect(() => {
-    fetchPlayerList();
-
-    emitter.on("refresh-data", fetchPlayerList);
-    return () => {
-      emitter.off("refresh-data", fetchPlayerList);
-    };
-  }, []);
-
-  useEffect(() => {
-    if(!versionCtx?.luckPerms || !playerCount) return;
-
-    fetchPermissionGroups();
-    emitter.on("refresh-data", fetchPermissionGroups);
-    return () => {
-      emitter.off("refresh-data", fetchPermissionGroups);
-    };
-  }, [versionCtx?.luckPerms, playerCount]);
 
   useEffect(() => {
     if(!client) return;
@@ -175,10 +144,12 @@ export default function Players() {
         client.send("fetch-ping", null);
       }, getSettings("dashboard.ping-interval"));
 
+      refreshGroups();
       emitter.emit("loading-done");
     });
 
     client.subscribe("join", (player: Player) => {
+      refreshGroups();
       setPlayers((prev) => {
         const index = prev.findIndex((p) => p.uuid === player.uuid);
         if(index > -1) {
@@ -221,7 +192,7 @@ export default function Players() {
       clearInterval(pingTimer);
       emitter.off("refresh-data", refresh);
     };
-  }, [client]);
+  }, [client, refreshGroups]);
 
   useKeydown("ArrowRight", { ctrl: true }, () => setCurrentTab("banned-list"));
   useKeydown("ArrowLeft", { ctrl: true }, () => setCurrentTab("player-list"));
@@ -247,7 +218,7 @@ export default function Players() {
             <Button
               variant="ghost"
               title={$("players.action.refresh")}
-              onClick={() => emitter.emit("refresh-data")}>
+              onClick={handleRefresh}>
               <RotateCw />
             </Button>
             <DropdownMenu>
@@ -270,9 +241,7 @@ export default function Players() {
                   {
                     isWhitelistEnabled
                     ? (
-                      <WhitelistSheet
-                        onDisableWhitelist={() => handleDisableWhitelist()}
-                        asChild>
+                      <WhitelistSheet asChild>
                         <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                           <UserPen />
                           {$("players.edit-whitelist")}
@@ -280,7 +249,7 @@ export default function Players() {
                       </WhitelistSheet>
                     )
                     : (
-                      <DropdownMenuItem onClick={() => handleEnableWhitelist()}>
+                      <DropdownMenuItem disabled={!data} onClick={() => setWhitelistEnabled(true, false)}>
                         <Contact />
                         {$("players.enable-whitelist")}
                       </DropdownMenuItem>
@@ -312,7 +281,7 @@ export default function Players() {
             <TabsTrigger value="player-list">
               {$("players.player-list.title")}
               <Badge variant="outline">
-                {`${players.filter(({ isOnline }) => isOnline).length} / ${maxPlayerCount}`}
+                {`${players.filter(({ isOnline }) => isOnline).length} / ${data?.maxPlayerCount ?? 0}`}
               </Badge>
             </TabsTrigger>
             <TabsTrigger value="banned-list">
@@ -327,7 +296,7 @@ export default function Players() {
             <Button
               variant="ghost"
               title={$("players.action.refresh")}
-              onClick={() => emitter.emit("refresh-data")}>
+              onClick={handleRefresh}>
               <RotateCw />
             </Button>
             <InputGroup>
@@ -354,9 +323,7 @@ export default function Players() {
             {
               isWhitelistEnabled
               ? (
-                <WhitelistSheet
-                  onDisableWhitelist={() => handleDisableWhitelist()}
-                  asChild>
+                <WhitelistSheet asChild>
                   <Button variant="outline">
                     <UserPen />
                     {$("players.edit-whitelist")}
@@ -366,7 +333,8 @@ export default function Players() {
               : (
                 <Button
                   variant="outline"
-                  onClick={() => handleEnableWhitelist()}>
+                  disabled={!data}
+                  onClick={() => setWhitelistEnabled(true, false)}>
                   <Contact />
                   {$("players.enable-whitelist")}
                 </Button>

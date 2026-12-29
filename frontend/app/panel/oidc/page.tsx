@@ -1,10 +1,13 @@
 "use client";
 
-import type { OidcConfigResponse } from "@/lib/types";
-import { useEffect, useState } from "react";
+import type { AxiosError } from "axios";
+import type { APIResponse, OidcConfigResponse } from "@/lib/types";
+import useSWR from "swr";
+import { useState } from "react";
 import { ShieldCheck, Trash2, Plus, ShieldEllipsis } from "lucide-react";
 import { toast } from "sonner";
 import { SubPage } from "../sub-page";
+import { useLoadingDone } from "@/hooks/use-loading-done";
 import { $ } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,48 +20,42 @@ import {
   EmptyMedia,
   EmptyTitle
 } from "@/components/ui/empty";
-import { emitter } from "@/lib/emitter";
 import { googleSansCode } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 
-export default function OIDCConfiguration() {
-  const [config, setConfig] = useState<Partial<OidcConfigResponse>>({});
-  const [allowedUserIds, setAllowedUserIds] = useState<string[]>([]);
-  const [newUserId, setNewUserId] = useState("");
+const ALLOWED_USERS_KEY = "/api/auth/oidc/allowed-users";
 
-  const fetchOidcStatus = async () => {
-    try {
-      const res = await sendGetRequest<OidcConfigResponse>("/api/auth/oidc/config", false);
-      setConfig({
-        enabled: res.enabled,
-        displayName: res.displayName,
-        discoveryUrl: res.discoveryUrl,
-        clientId: res.clientId
-      });
-      if(res.enabled) {
-        const { allowedUserIds: ids } = await sendGetRequest<{ allowedUserIds: string[] }>("/api/auth/oidc/allowed-users");
-        setAllowedUserIds(ids ?? []);
-      }
-    } catch (e: any) {
-      toastError(e, $("oidc.fetch.error"), [
-        [401, $("common.error.401")],
-        [500, $("common.error.500")]
-      ]);
-      setConfig({ enabled: false });
-    } finally {
-      emitter.emit("loading-done");
-    }
-  };
+function onOidcError(e: AxiosError) {
+  toastError(e, $("oidc.fetch.error"), [
+    [401, $("common.error.401")],
+    [500, $("common.error.500")]
+  ]);
+}
+
+export default function OIDCConfiguration() {
+  const [newUserId, setNewUserId] = useState("");
+  const { data: config, error: configError } = useSWR<APIResponse<OidcConfigResponse>, AxiosError>(
+    "/api/auth/oidc/config",
+    (route: string) => sendGetRequest<OidcConfigResponse>(route, false),
+    { onError: onOidcError }
+  );
+  const { data, error, mutate } = useSWR<APIResponse<{ allowedUserIds: string[] }>, AxiosError>(
+    config?.enabled ? ALLOWED_USERS_KEY : null,
+    { onError: onOidcError }
+  );
+  const allowedUserIds = data?.allowedUserIds;
+
+  useLoadingDone(!!configError || (!!config && (!config.enabled || !!data || !!error)));
 
   const handleAdd = async () => {
     const trimmed = newUserId.trim();
     if(!trimmed) return;
 
     try {
-      await sendPostRequest("/api/auth/oidc/allowed-users", { userId: trimmed });
+      await sendPostRequest(ALLOWED_USERS_KEY, { userId: trimmed });
       setNewUserId("");
       toast.success($("oidc.add.success"));
-      await fetchOidcStatus();
+      mutate();
     } catch (e: any) {
       toastError(e, $("oidc.add.error"), [
         [400, $("common.error.400")],
@@ -70,9 +67,9 @@ export default function OIDCConfiguration() {
 
   const handleRemove = async (userId: string) => {
     try {
-      await sendDeleteRequest("/api/auth/oidc/allowed-users", { userId });
+      await sendDeleteRequest(ALLOWED_USERS_KEY, { userId });
       toast.success($("oidc.remove.success"));
-      await fetchOidcStatus();
+      mutate();
     } catch (e: any) {
       toastError(e, $("oidc.remove.error"), [
         [400, $("common.error.400")],
@@ -82,9 +79,7 @@ export default function OIDCConfiguration() {
     }
   };
 
-  useEffect(() => {
-    fetchOidcStatus();
-  }, []);
+  if(!config && !configError) return <></>;
 
   return (
     <SubPage
@@ -95,7 +90,7 @@ export default function OIDCConfiguration() {
       icon={<ShieldCheck />}
       pageClassName="min-xl:px-64!">
       {
-        config.enabled
+        config?.enabled
         ? (
           <>
             <h2 className="mb-3 text-lg font-semibold">{$("oidc.item.basic-info")}</h2>
@@ -120,10 +115,10 @@ export default function OIDCConfiguration() {
             <div className="max-h-[360px] rounded-md border flex flex-col overflow-hidden bg-background dark:bg-transparent">
               <div className="overflow-y-auto">
                 {
-                  allowedUserIds.length === 0
+                  !allowedUserIds || allowedUserIds.length === 0
                   ? (
                     <span className="px-4 py-3 block text-sm text-muted-foreground">
-                      {$("oidc.item.allowed-users.empty")}
+                      {allowedUserIds ? $("oidc.item.allowed-users.empty") : error && $("oidc.fetch.error")}
                     </span>
                   )
                   : (
@@ -146,12 +141,13 @@ export default function OIDCConfiguration() {
                 <Input
                   className="flex-1"
                   placeholder={$("oidc.item.allowed-users.placeholder")}
+                  disabled={!data}
                   value={newUserId}
                   onChange={(e) => setNewUserId(e.target.value)}
                   onKeyDown={(e) => { if(e.key === "Enter") handleAdd(); }}/>
                 <Button
                   className="cursor-pointer"
-                  disabled={!newUserId.trim()}
+                  disabled={!data || !newUserId.trim()}
                   onClick={handleAdd}>
                   <Plus />
                   {$("oidc.add")}
@@ -166,10 +162,8 @@ export default function OIDCConfiguration() {
               <EmptyMedia variant="icon">
                 <ShieldEllipsis />
               </EmptyMedia>
-              <EmptyTitle>{$("oidc.empty.title")}</EmptyTitle>
-              <EmptyDescription>
-                {$("oidc.empty.description")}
-              </EmptyDescription>
+              <EmptyTitle>{configError ? $("oidc.fetch.error") : $("oidc.empty.title")}</EmptyTitle>
+              {!configError && <EmptyDescription>{$("oidc.empty.description")}</EmptyDescription>}
             </EmptyHeader>
           </Empty>
         )

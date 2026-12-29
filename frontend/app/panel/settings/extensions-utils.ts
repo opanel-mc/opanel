@@ -1,6 +1,7 @@
 import { apiUrl, sendDeleteRequest, sendPostRequest, toastError } from "@/lib/api";
-import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
+
+export const EXTENSION_PAGES_KEY = "/api/extension-res";
 
 export function downloadExtension(fileName: string) {
   window.open(`${apiUrl}/api/extensions/${encodeURIComponent(fileName)}`, "_blank");
@@ -9,7 +10,7 @@ export function downloadExtension(fileName: string) {
 export async function toggleExtension(fileName: string, enabled: boolean) {
   try {
     await sendPostRequest(`/api/extensions/${encodeURIComponent(fileName)}?enabled=${enabled ? "1" : "0"}`);
-    emitter.emit("refresh-data");
+    return true;
   } catch (e: any) {
     toastError(
       e,
@@ -26,13 +27,14 @@ export async function toggleExtension(fileName: string, enabled: boolean) {
         [500, $("common.error.500")]
       ]
     );
+    return false;
   }
 }
 
 export async function deleteExtension(fileName: string) {
   try {
     await sendDeleteRequest(`/api/extensions/${encodeURIComponent(fileName)}`);
-    emitter.emit("refresh-data");
+    return true;
   } catch (e: any) {
     toastError(e, $("extensions.action.delete.error", fileName), [
       [400, $("common.error.400")],
@@ -41,5 +43,6 @@ export async function deleteExtension(fileName: string) {
       [404, $("extensions.action.delete.error.404", fileName)],
       [500, $("common.error.500")]
     ]);
+    return false;
   }
 }

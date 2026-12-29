@@ -1,7 +1,9 @@
 "use client";
 
-import type { APIResponse, ExtensionPage, ExtensionPagesResponse, VersionResponse } from "@/lib/types";
-import { useEffect, useState } from "react";
+import type { AxiosError } from "axios";
+import type { APIResponse, ExtensionPagesResponse, VersionResponse } from "@/lib/types";
+import { type PropsWithChildren, useEffect, useMemo, useState } from "react";
+import useSWR, { SWRConfig } from "swr";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Bulletin } from "@/components/bulletin";
 import {
@@ -9,45 +11,49 @@ import {
   SidebarProvider
 } from "@/components/ui/sidebar";
 import { ExtensionsContext, VersionContext } from "@/contexts/api-context";
-import { sendGetRequest } from "@/lib/api";
+import { EXTENSION_PAGES_KEY } from "./settings/extensions-utils";
+import { swrConfig } from "@/lib/swr";
 import { useKeydown } from "@/hooks/use-keydown";
 import { useCheckAuth } from "@/hooks/use-check-auth";
+import { useLoadingDone } from "@/hooks/use-loading-done";
+import { toastError } from "@/lib/api";
+import { $ } from "@/lib/i18n";
 import { changeSettings, getSettings } from "@/lib/settings";
 
-export default function PanelLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
-  const [mounted, setMounted] = useState(false);
+export default function PanelLayout({ children }: PropsWithChildren) {
+  return (
+    <SWRConfig value={swrConfig}>
+      <PanelContent>{children}</PanelContent>
+    </SWRConfig>
+  );
+}
+
+function PanelContent({ children }: PropsWithChildren) {
   const [authenticated, setAuthenticated] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [versionInfo, setVersionInfo] = useState<APIResponse<VersionResponse>>();
-  const [extensionPages, setExtensionPages] = useState<ExtensionPage[]>([]);
 
-  const fetchVersionInfo = async () => {
-    try {
-      const res = await sendGetRequest<VersionResponse>("/api/version");
-      if(res.version.split(".").length === 2) {
-        res.version += ".0";
+  const { data: version, error: versionError } = useSWR<APIResponse<VersionResponse>, AxiosError>(
+    authenticated ? "/api/version" : null,
+    {
+      onError(e) {
+        toastError(e, $("dashboard.error"), [
+          [401, $("common.error.401")],
+          [500, $("common.error.500")]
+        ]);
       }
-      setVersionInfo(res);
-    } catch (error) {
-      console.error("Error fetching version info:", error);
     }
-  };
-
-  const fetchExtensionPages = async () => {
-    try {
-      const res = await sendGetRequest<ExtensionPagesResponse>("/api/extension-res");
-      setExtensionPages(res.pages);
-    } catch (error) {
+  );
+  const { data: extensions } = useSWR<APIResponse<ExtensionPagesResponse>>(authenticated ? EXTENSION_PAGES_KEY : null, {
+    onError(error) {
       console.error("Error fetching extension pages:", error);
     }
-  };
+  });
+  const versionInfo = useMemo(() => {
+    if(!version || version.version.split(".").length !== 2) return version;
+    return { ...version, version: version.version + ".0" };
+  }, [version]);
 
   useEffect(() => {
-    setMounted(true);
     setSidebarOpen(getSettings("state.sidebar.open"));
   }, []);
 
@@ -55,11 +61,8 @@ export default function PanelLayout({
     changeSettings("state.sidebar.open", sidebarOpen);
   }, [sidebarOpen]);
 
-  useCheckAuth(() => {
-    setAuthenticated(true);
-    fetchVersionInfo();
-    fetchExtensionPages();
-  });
+  useCheckAuth(() => setAuthenticated(true));
+  useLoadingDone(!!versionError);
 
   useKeydown("a", { ctrl: true }, (e) => {
     if(
@@ -77,10 +80,10 @@ export default function PanelLayout({
       onOpenChange={setSidebarOpen}
       className="h-[100dvh] min-h-0 overflow-hidden">
       <VersionContext value={versionInfo}>
-        <ExtensionsContext value={extensionPages}>
+        <ExtensionsContext value={extensions?.pages ?? []}>
           <AppSidebar />
           <SidebarInset className="min-w-0" suppressHydrationWarning>
-            {mounted ? children : <></>}
+            {authenticated && children}
           </SidebarInset>
           <Bulletin enabled={authenticated}/>
         </ExtensionsContext>

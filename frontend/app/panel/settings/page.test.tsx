@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import {
   afterEach, 
   beforeEach, 
@@ -10,6 +10,7 @@ import {
 } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
+import { renderWithSWR } from "@/test/swr-helper";
 import * as globalInfo from "@/lib/global";
 import { sendGetRequest } from "@/lib/api";
 import Settings from "./page";
@@ -85,7 +86,7 @@ describe("test settings page", () => {
   });
 
   it("should show Paper features without waiting for the version response", () => {
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     expect(screen.getByRole("tab", { name: "[settings.extensions.title]" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "[settings.system.oidc.configure]" })).toBeInTheDocument();
@@ -95,7 +96,7 @@ describe("test settings page", () => {
   it("should hide unsupported Pumpkin features using the frontend platform", () => {
     vi.spyOn(globalInfo, "serverType", "get").mockReturnValue("Pumpkin");
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     expect(screen.queryByRole("tab", { name: "[settings.extensions.title]" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "[settings.system.oidc.configure]" })).not.toBeInTheDocument();
@@ -107,7 +108,7 @@ describe("test settings page", () => {
     mockTab = "server";
     mockQueryString = "tab=server";
 
-    const { container } = render(<Settings />);
+    const { container } = renderWithSWR(<Settings />);
 
     const mapSetting = container.querySelector<HTMLElement>("[id='server.map-feature']")!;
     expect(within(mapSetting).getByRole("switch")).toBeDisabled();
@@ -118,7 +119,7 @@ describe("test settings page", () => {
     mockTab = null;
     mockQueryString = "";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     const selectedTab = screen.getByRole("tab", { selected: true });
     expect(selectedTab).toHaveTextContent("[settings.general.title]");
@@ -128,7 +129,7 @@ describe("test settings page", () => {
     mockTab = "invalid-tab";
     mockQueryString = "tab=invalid-tab";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     const selectedTab = screen.getByRole("tab", { selected: true });
     expect(selectedTab).toHaveTextContent("[settings.general.title]");
@@ -138,7 +139,7 @@ describe("test settings page", () => {
     mockTab = "terminal";
     mockQueryString = "tab=terminal";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     const selectedTab = screen.getByRole("tab", { selected: true });
     expect(selectedTab).toHaveTextContent("[settings.terminal.title]");
@@ -148,7 +149,7 @@ describe("test settings page", () => {
     mockTab = null;
     mockQueryString = "";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     const terminalTab = screen.getByRole("tab", { name: "[settings.terminal.title]" });
     await userEvent.click(terminalTab);
@@ -160,7 +161,7 @@ describe("test settings page", () => {
     mockTab = "general";
     mockQueryString = "tab=general&foo=bar";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     const terminalTab = screen.getByRole("tab", { name: "[settings.terminal.title]" });
     await userEvent.click(terminalTab);
@@ -175,7 +176,7 @@ describe("test settings page", () => {
     mockTab = null;
     mockQueryString = "openLaunchCommand";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     expect(mockReplace).toHaveBeenCalledWith("/panel/settings?");
   });
@@ -185,7 +186,7 @@ describe("test settings page", () => {
     mockTab = null;
     mockQueryString = "openLaunchCommand";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith("[settings.server.launch-command.required]");
   });

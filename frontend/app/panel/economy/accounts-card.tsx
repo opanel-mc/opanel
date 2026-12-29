@@ -1,3 +1,4 @@
+import { useSWRConfig } from "swr";
 import { useContext, useMemo, useState } from "react";
 import { RotateCw, Search, Wallet } from "lucide-react";
 import { DataTable } from "@/components/data-table";
@@ -9,12 +10,13 @@ import {
   InputGroupInput
 } from "@/components/ui/input-group";
 import { EconomyContext } from "@/contexts/api-context";
-import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
+import { ECONOMY_KEY } from "./economy-utils";
 import { cn } from "@/lib/utils";
 import { columns } from "./columns";
 
 export function AccountsCard({ refreshing }: { refreshing: boolean }) {
+  const { mutate } = useSWRConfig();
   const { accounts } = useContext(EconomyContext)!;
   const [search, setSearch] = useState("");
   const filteredAccounts = useMemo(() => {
@@ -49,7 +51,7 @@ export function AccountsCard({ refreshing }: { refreshing: boolean }) {
             title={$("economy.action.refresh")}
             aria-label={$("economy.action.refresh")}
             disabled={refreshing}
-            onClick={() => emitter.emit("refresh-data")}>
+            onClick={() => mutate(ECONOMY_KEY)}>
             <RotateCw className={cn(refreshing && "animate-spin")}/>
           </Button>
         </div>

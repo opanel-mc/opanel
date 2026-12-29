@@ -1,11 +1,13 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { LuckPermsNode } from "@/lib/types";
+import { useSWRConfig } from "swr";
 import { format } from "date-format-parse";
 import { Pencil, Trash2 } from "lucide-react";
 import { Alert } from "@/components/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { $ } from "@/lib/i18n";
+import { isGroupKey } from "@/hooks/use-permission-groups";
 import { EditNodeDialog } from "./edit-node-dialog";
 import { editMeta, removeParent, removePermission } from "./permission-utils";
 import { googleSansCode } from "@/lib/fonts";
@@ -98,6 +100,8 @@ export const columns: ColumnDef<GroupNode>[] = [
     header: "",
     enableResizing: false,
     cell: ({ row }) => {
+      // oxlint-disable-next-line react-hooks/rules-of-hooks
+      const { mutate } = useSWRConfig();
       const node = row.original;
       const { groupName, type } = node;
       if(!groupName) return null;
@@ -125,7 +129,9 @@ export const columns: ColumnDef<GroupNode>[] = [
                 {$("permissions.nodes.remove.confirm", node.key, groupName)}
               </span>
             )}
-            onAction={() => handleRemoveNode(groupName, node)}
+            onAction={async () => {
+              if(await handleRemoveNode(groupName, node)) mutate(isGroupKey);
+            }}
             asChild>
             <Button
               variant="ghost"

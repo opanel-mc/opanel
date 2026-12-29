@@ -1,6 +1,8 @@
 "use client";
 
+import type { AxiosError } from "axios";
 import type { z } from "zod";
+import useSWR from "swr";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -8,8 +10,7 @@ import {
   useEffect, 
   useMemo, 
   useState, 
-  useContext, 
-  useCallback 
+  useContext
 } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,14 +26,12 @@ import {
 import {
   generateFormSchema,
   getGamerulePresets,
-  getGameruleWikiUrl,
-  type ServerGamerules
+  getGameruleWikiUrl
 } from "@/lib/gamerules";
-import { Dimension, type GamerulesResponse } from "@/lib/types";
-import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
+import { type APIResponse, Dimension, type GamerulesResponse } from "@/lib/types";
+import { sendPostRequest, toastError } from "@/lib/api";
 import {
   cn, 
-  getCurrentState, 
   getDimensionByName, 
   isNumeric, 
   objectToMap 
@@ -51,12 +50,12 @@ import {
 import { getSettings } from "@/lib/settings";
 import { SubPage } from "../sub-page";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { useLoadingDone } from "@/hooks/use-loading-done";
 import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 import { VersionContext } from "@/contexts/api-context";
 import { useKeydown } from "@/hooks/use-keydown";
 import { Skeleton } from "@/components/ui/skeleton";
-import { emitter } from "@/lib/emitter";
 import {
   Select, 
   SelectContent, 
@@ -81,47 +80,46 @@ export default function Gamerules() {
     ? getDimensionByName(dimFromUrl)
     : Dimension.OVERWORLD
   );
-  const [serverGamerules, setServerGamerules] = useState<ServerGamerules>({});
-  const [searchString, setSearchString] = useState<string>("");
-  const [hasChanged, setChanged] = useState<boolean>(false);
+  const [searchString, setSearchString] = useState("");
+  const key = `/api/gamerules/${dimension}`;
+  const { data, error, isValidating, mutate } = useSWR<APIResponse<GamerulesResponse>, AxiosError>(key, {
+    onError(e) {
+      toastError(e, $("gamerules.fetch.error"), [
+        [401, $("common.error.401")]
+      ]);
+    }
+  });
+  useLoadingDone(!!data || !!error);
+
+  const readOnly = !data || !!error || isValidating;
+  const serverGamerules = useMemo(() => data?.gamerules ?? {}, [data]);
   const gamerulesMap = useMemo(() => objectToMap(serverGamerules), [serverGamerules]);
   const formSchema = useMemo(() => generateFormSchema(serverGamerules), [serverGamerules]);
   const formId = useId();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    disabled: readOnly,
     values: serverGamerules
   });
 
-  const fetchServerGamerules = useCallback(async () => {
-    try {
-      const res = await sendGetRequest<GamerulesResponse>(`/api/gamerules/${dimension}`);
-      setServerGamerules(res.gamerules);
-      setChanged(false);
-    } catch (e: any) {
-      toastError(e, $("gamerules.fetch.error"), [
-        [401, $("common.error.401")]
-      ]);
-    } finally {
-      emitter.emit("loading-done");
-    }
-  }, [dimension]);
+  const { isDirty, isSubmitting } = form.formState;
 
-  const handleSubmit = async (data: z.infer<typeof formSchema>) => {
-    if(!(await getCurrentState(setChanged))) return;
-    const currentDim = await getCurrentState(setDimension);
+  const handleSubmit = async (values: z.infer<typeof formSchema>) => {
+    if(!isDirty || isSubmitting || readOnly) return;
 
     // Transform strings to numbers
-    for(const key in data) {
-      const value = data[key];
+    for(const key in values) {
+      const value = values[key];
       if(typeof value === "string" && isNumeric(value)) {
-        data[key] = parseFloat(value);
+        values[key] = parseFloat(value);
       }
     }
 
     try {
-      await sendPostRequest(`/api/gamerules/${currentDim}`, { gamerules: data });
+      await sendPostRequest(key, { gamerules: values });
+      form.reset(values);
       toast.success($("gamerules.save.success"));
-      setChanged(false);
+      mutate();
     } catch (e: any) {
       toastError(e, $("gamerules.save.error"), [
         [400, $("common.error.400")],
@@ -139,11 +137,7 @@ export default function Gamerules() {
     const next = new URLSearchParams(searchParams.toString());
     next.set("dim", dimension);
     replace(`${pathname}?${next.toString()}`);
-  }, [dimension, pathname, replace, searchParams, form]);
-
-  useEffect(() => {
-    fetchServerGamerules();
-  }, [fetchServerGamerules]);
+  }, [dimension, pathname, replace, searchParams]);
 
   useKeydown("s", { ctrl: true }, () => form.handleSubmit(handleSubmit)());
 
@@ -169,7 +163,11 @@ export default function Gamerules() {
         </InputGroup>
         <Select
           value={dimension}
-          onValueChange={(value) => setDimension(value as Dimension)}>
+          disabled={isSubmitting}
+          onValueChange={(value) => {
+            form.reset();
+            setDimension(value as Dimension);
+          }}>
           <SelectTrigger className="w-36">
             <SelectValue />
           </SelectTrigger>
@@ -238,12 +236,9 @@ export default function Gamerules() {
                               name={field.name}
                               ref={field.ref}
                               onBlur={field.onBlur}
-                              disabled={field.disabled}
+                              disabled={field.disabled || isSubmitting}
                               checked={field.value}
-                              onCheckedChange={(checked) => {
-                                field.onChange(checked);
-                                setChanged(true);
-                              }}
+                              onCheckedChange={field.onChange}
                               className="cursor-pointer"/>
                           )
                           : (
@@ -254,10 +249,7 @@ export default function Gamerules() {
                               {...field}
                               value={field.value}
                               type={typeof value === "number" ? "number" : "text"}
-                              onChange={(e) => {
-                                field.onChange(e);
-                                setChanged(true);
-                              }}
+                              disabled={field.disabled || isSubmitting}
                               className="w-28"
                               autoComplete="off"/>
                           )
@@ -268,6 +260,8 @@ export default function Gamerules() {
                   key={key}/>
               );
             })
+            : error
+            ? <p className="text-sm text-muted-foreground">{$("gamerules.fetch.error")}</p>
             : new Array(10).fill(null).map((_, i) => (
               <Skeleton className="h-11" key={i}/>
             ))
@@ -294,12 +288,16 @@ export default function Gamerules() {
               ]}
               className="mr-2 max-sm:hidden text-sm text-muted-foreground"/>
             <Button
-              type="reset"
+              type="button"
               variant="outline"
-              onClick={() => window.location.reload()}>
+              disabled={isSubmitting || isValidating}
+              onClick={() => {
+                form.reset();
+                mutate();
+              }}>
               {$("gamerules.reset")}
             </Button>
-            <Button type="submit" disabled={!hasChanged}>{$("dialog.save")}</Button>
+            <Button type="submit" disabled={!isDirty || isSubmitting || readOnly}>{$("dialog.save")}</Button>
           </div>
         </div>
       </form>

@@ -1,3 +1,4 @@
+import { useSWRConfig } from "swr";
 import Link from "next/link";
 import {
   useId, 
@@ -52,6 +53,8 @@ import { Switch } from "@/components/ui/switch";
 import { Prompt } from "@/components/prompt";
 import { EditPermissionGroupsDialog } from "./edit-permission-groups-dialog";
 import {
+  BANNED_IPS_KEY,
+  WHITELIST_KEY,
   addToWhitelist,
   ban,
   banIp,
@@ -91,6 +94,7 @@ export function PlayerSheet({
   permissionGroups?: string[]
   asChild?: boolean
 }) {
+  const { mutate } = useSWRConfig();
   const [open, setOpen] = useState(false);
   const [onlineTime, setOnlineTime] = useState<number | null>(
     player.joinTime ? Date.now() - player.joinTime : null
@@ -133,9 +137,13 @@ export function PlayerSheet({
       && player.isWhitelisted !== undefined
       && values.isWhitelisted !== player.isWhitelisted
     ) {
-      values.isWhitelisted
-      ? await addToWhitelist(player.name, player.uuid, false)
-      : await removeFromWhitelist(player.name, player.uuid, false);
+      const success = (
+        values.isWhitelisted
+        ? await addToWhitelist(player.name, player.uuid, false)
+        : await removeFromWhitelist(player.name, player.uuid, false)
+      );
+      if(!success) return;
+      mutate(WHITELIST_KEY, undefined);
     }
     setOpen(false);
     emitter.emit("refresh-data");
@@ -144,7 +152,7 @@ export function PlayerSheet({
   const handleBanIp = async () => {
     if(player.isBanned || !player.ip) return;
 
-    await banIp(player.ip);
+    if(await banIp(player.ip)) mutate(BANNED_IPS_KEY, undefined);
     await kick(player.uuid, undefined, false);
   };
 

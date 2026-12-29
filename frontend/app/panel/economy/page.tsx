@@ -1,15 +1,18 @@
 "use client";
 
+import type { AxiosError } from "axios";
 import type { APIResponse, EconomyResponse } from "@/lib/types";
-import { useContext, useEffect, useState } from "react";
+import useSWR from "swr";
+import { useContext } from "react";
 import { DollarSign, RotateCw, TriangleAlert } from "lucide-react";
 import { SubPage } from "../sub-page";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EconomyContext, VersionContext } from "@/contexts/api-context";
-import { sendGetRequest, toastError } from "@/lib/api";
-import { emitter } from "@/lib/emitter";
+import { toastError } from "@/lib/api";
+import { ECONOMY_KEY } from "./economy-utils";
+import { useLoadingDone } from "@/hooks/use-loading-done";
 import { $ } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { AccountsCard } from "./accounts-card";
@@ -18,40 +21,20 @@ import { OverviewCard } from "./overview-card";
 
 export default function Economy() {
   const versionCtx = useContext(VersionContext);
-  const [economy, setEconomy] = useState<APIResponse<EconomyResponse> | null>();
-  const [refreshing, setRefreshing] = useState(false);
-
-  const fetchEconomy = async () => {
-    setRefreshing(true);
-    try {
-      const res = await sendGetRequest<EconomyResponse>("/api/economy");
-      setEconomy(res);
-    } catch (e: any) {
-      setEconomy(null);
-      toastError(e, $("economy.fetch.error"), [
-        [401, $("common.error.401")],
-        [500, $("common.error.500")],
-        [503, $("economy.error.503")]
-      ]);
-    } finally {
-      setRefreshing(false);
-      emitter.emit("loading-done");
+  const { data: economy, error, isValidating, mutate } = useSWR<APIResponse<EconomyResponse>, AxiosError>(
+    versionCtx?.economy ? ECONOMY_KEY : null,
+    {
+      onError(e) {
+        toastError(e, $("economy.fetch.error"), [
+          [401, $("common.error.401")],
+          [500, $("common.error.500")],
+          [503, $("economy.error.503")]
+        ]);
+      }
     }
-  };
+  );
 
-  useEffect(() => {
-    if(!versionCtx) return;
-    if(!versionCtx.economy) {
-      emitter.emit("loading-done");
-      return;
-    }
-
-    fetchEconomy();
-    emitter.on("refresh-data", fetchEconomy);
-    return () => {
-      emitter.off("refresh-data", fetchEconomy);
-    };
-  }, [versionCtx]);
+  useLoadingDone(!!versionCtx && (!versionCtx.economy || !!economy || !!error));
 
   return (
     <SubPage
@@ -61,7 +44,7 @@ export default function Economy() {
       pageClassName="@container mx-auto w-full max-w-[calc(1600px+4rem)]"
       className="flex flex-col gap-3">
       {
-        !versionCtx || (versionCtx.economy && economy === undefined)
+        !versionCtx || (versionCtx.economy && !economy && !error)
         ? (
           <>
             <div className="grid grid-cols-1 gap-3 @min-[800px]:grid-cols-3 *:rounded-sm *:bg-background">
@@ -71,14 +54,14 @@ export default function Economy() {
             <Skeleton className="h-80 rounded-sm bg-background"/>
           </>
         )
-        : versionCtx.economy && economy
+        : versionCtx.economy && economy && !error
         ? (
           <EconomyContext value={economy}>
             <div className="grid grid-cols-1 gap-3 @min-[800px]:grid-cols-3 *:min-w-0">
               <OverviewCard />
               <BalanceChartCard />
             </div>
-            <AccountsCard refreshing={refreshing}/>
+            <AccountsCard refreshing={isValidating}/>
           </EconomyContext>
         )
         : (
@@ -88,8 +71,8 @@ export default function Economy() {
               <EmptyTitle>{versionCtx.economy ? $("economy.fetch.error") : $("economy.error.503")}</EmptyTitle>
             </EmptyHeader>
             {versionCtx.economy && (
-              <Button size="sm" className="cursor-pointer" disabled={refreshing} onClick={fetchEconomy}>
-                <RotateCw className={cn(refreshing && "animate-spin")}/>
+              <Button size="sm" className="cursor-pointer" disabled={isValidating} onClick={() => mutate()}>
+                <RotateCw className={cn(isValidating && "animate-spin")}/>
                 {$("economy.action.refresh")}
               </Button>
             )}

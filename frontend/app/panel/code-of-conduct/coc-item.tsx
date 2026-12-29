@@ -2,23 +2,24 @@ import { File, Trash } from "lucide-react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/ui/button";
 import { sendDeleteRequest, toastError } from "@/lib/api";
-import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { FilesEditorSidebarListItem } from "@/components/ui/files-editor";
 
 export function CodeOfConductItem({
   lang,
   isActive,
-  onClick
+  onClick,
+  onDelete
 }: {
   lang: string
   isActive: boolean
   onClick?: () => void
+  onDelete: () => void
 }) {
   const handleDelete = async () => {
     try {
       await sendDeleteRequest(`/api/control/code-of-conduct?lang=${lang}`);
-      emitter.emit("refresh-data");
+      onDelete();
     } catch (e: any) {
       toastError(e, $("coc.item.delete.error", lang), [
         [400, $("common.error.400")],

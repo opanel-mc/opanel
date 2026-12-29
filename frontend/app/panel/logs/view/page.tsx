@@ -6,10 +6,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CloudUpload, Download, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
+import { useSWRConfig } from "swr";
 import { SubPage } from "@/app/panel/sub-page";
 import { sendGetRequest, toastError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { deleteLog, downloadLog, uploadLogToMclogs } from "../log-utils";
+import { deleteLog, downloadLog, LOGS_KEY, uploadLogToMclogs } from "../log-utils";
 import { monacoSettingsOptions } from "@/lib/settings";
 import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
@@ -21,6 +22,7 @@ const MonacoEditor = dynamic(() => import("@/components/monaco-editor"), { ssr: 
 export default function LogView() {
   const searchParams = useSearchParams();
   const { push } = useRouter();
+  const { mutate } = useSWRConfig();
   const [content, setContent] = useState("");
   const { theme } = useTheme();
   const editorRef = useRef<EditorRefType>(null);
@@ -104,7 +106,11 @@ export default function LogView() {
             title={$("logs.action.delete")}
             disabled={log?.endsWith(".log")}
             onClick={async () => {
-              await deleteLog(log ?? "");
+              if(!log) return;
+              const success = await deleteLog(log);
+              if(!success) return;
+
+              mutate(LOGS_KEY, undefined);
               push("/panel/logs");
             }}>
             <Trash2 />

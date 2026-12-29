@@ -1,5 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { EconomyAccount } from "@/lib/types";
+import { useSWRConfig } from "swr";
 import { useState } from "react";
 import { Minus, Plus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -8,13 +9,13 @@ import { OnlineBadge } from "@/components/online-badge";
 import { PlayerAvatar } from "@/components/player-avatar";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 import { AdjustBalanceDialog } from "./adjust-balance-dialog";
-import { createAccount } from "./economy-utils";
+import { ECONOMY_KEY, createAccount } from "./economy-utils";
 import { googleSansCode } from "@/lib/fonts";
 
 function CreateAccountButton({ uuid, name }: { uuid: string, name: string }) {
+  const { mutate } = useSWRConfig();
   const [creating, setCreating] = useState(false);
 
   const handleCreate = async () => {
@@ -24,7 +25,7 @@ function CreateAccountButton({ uuid, name }: { uuid: string, name: string }) {
     if(!success) return;
 
     toast.success($("economy.create-account.success", name));
-    emitter.emit("refresh-data");
+    mutate(ECONOMY_KEY);
   };
 
   return (

@@ -4,7 +4,6 @@ import {
   act, 
   cleanup, 
   fireEvent, 
-  render, 
   screen, 
   waitFor 
 } from "@testing-library/react";
@@ -16,6 +15,7 @@ import {
   it, 
   vi 
 } from "vitest";
+import { renderWithSWR } from "@/test/swr-helper";
 import { stringToBase64 } from "@/lib/utils";
 import Tasks from "./page";
 
@@ -46,7 +46,7 @@ const change = (field: HTMLElement, value: string) => fireEvent.change(field, { 
 
 async function openTasks() {
   const user = userEvent.setup();
-  render(<Tasks />);
+  renderWithSWR(<Tasks />);
   await screen.findByText("Morning");
   const editor = await screen.findByTestId("monaco-editor");
   return { user, editor };
@@ -62,7 +62,7 @@ describe("scheduled task operations", () => {
     const load = Promise.withResolvers<never>();
     api.sendGetRequest.mockReturnValueOnce(load.promise);
     const user = userEvent.setup();
-    render(<Tasks />);
+    renderWithSWR(<Tasks />);
     const create = screen.getByRole("button", { name: "[dialog.create]" });
     expect(create).toBeDisabled();
     expect(nameInput()).toBeDisabled();

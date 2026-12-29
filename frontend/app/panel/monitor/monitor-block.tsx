@@ -1,10 +1,10 @@
-import type { ActivityData, ActivityResponse, MonitorData } from "@/lib/types";
+import type { AxiosError } from "axios";
+import type { APIResponse, ActivityResponse, MonitorData } from "@/lib/types";
+import useSWR from "swr";
 import {
   type ReactNode,
   type PropsWithChildren,
   useContext,
-  useState,
-  useEffect,
   memo
 } from "react";
 import { format } from "date-format-parse";
@@ -28,7 +28,7 @@ import { cn, formatDataSize } from "@/lib/utils";
 import { $ } from "@/lib/i18n";
 import { InfoContext, MonitorContext } from "@/contexts/api-context";
 import { googleSansCode } from "@/lib/fonts";
-import { sendGetRequest, toastError } from "@/lib/api";
+import { toastError } from "@/lib/api";
 import { fillActivityData, parseActivityDate } from "./activity-data";
 import {
   formatMonitorHistoryAxisTick,
@@ -149,25 +149,16 @@ export const ActivityMonitorBlock = memo(({ className }: {
   className?: string
 }) => {
   const info = useContext(InfoContext);
-  const [activities, setActivities] = useState<ActivityData[]>([]);
-
-  const fetchActivity = async () => {
-    try {
-      const { activities } = await sendGetRequest<ActivityResponse>("/api/monitor/activity");
-      setActivities(activities);
-    } catch (e: any) {
+  const { data } = useSWR<APIResponse<ActivityResponse>, AxiosError>("/api/monitor/activity", {
+    onError(e) {
       toastError(e, $("dashboard.error"), [
         [401, $("common.error.401")],
         [500, $("common.error.500")]
       ]);
     }
-  };
+  });
 
-  useEffect(() => {
-    fetchActivity();
-  }, []);
-
-  const activityChartData: ActivityChartData[] = fillActivityData(activities).map((activity) => {
+  const activityChartData: ActivityChartData[] = fillActivityData(data?.activities ?? []).map((activity) => {
     const date = parseActivityDate(activity.date);
     return {
       dateLabel: date ? format(date, "MM-DD") : "",

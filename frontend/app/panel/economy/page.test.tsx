@@ -3,7 +3,6 @@ import { type ReactElement, type ReactNode, cloneElement } from "react";
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within
@@ -18,6 +17,7 @@ import {
   it,
   vi
 } from "vitest";
+import { renderWithSWR } from "@/test/swr-helper";
 import { VersionContext } from "@/contexts/api-context";
 import { createMockVersionContext } from "@/test/contexts-helper";
 import { mockUseIsMobile } from "@/test/test-helper";
@@ -92,7 +92,7 @@ const economy: EconomyResponse = {
 };
 
 function renderPage(enabled = true) {
-  return render(
+  return renderWithSWR(
     <VersionContext value={createMockVersionContext({ economy: enabled })}>
       <Economy />
     </VersionContext>

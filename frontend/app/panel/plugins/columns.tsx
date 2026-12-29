@@ -1,5 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Plugin } from "@/lib/types";
+import { useSWRConfig } from "swr";
 import {
   Ban, 
   Check, 
@@ -11,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { base64ToString, cn, formatDataSize } from "@/lib/utils";
 import { googleSansCode } from "@/lib/fonts";
 import { Button } from "@/components/ui/button";
-import { deletePlugin, downloadPlugin, togglePlugin } from "./plugin-utils";
+import { PLUGINS_KEY, deletePlugin, downloadPlugin, togglePlugin } from "./plugin-utils";
 import { $ } from "@/lib/i18n";
 import { PluginDialog } from "./plugin-dialog";
 
@@ -83,6 +84,8 @@ export const enabledPluginColumns: ColumnDef<Plugin>[] = [
     header: "",
     enableResizing: false,
     cell: ({ row }) => {
+      // oxlint-disable-next-line react-hooks/rules-of-hooks
+      const { mutate } = useSWRConfig();
       const { fileName: rawFileName } = row.original;
       const fileName = base64ToString(rawFileName);
       return (
@@ -91,7 +94,9 @@ export const enabledPluginColumns: ColumnDef<Plugin>[] = [
             variant="ghost"
             size="icon"
             title={$("plugins.action.toggle.disable")}
-            onClick={() => togglePlugin(fileName, false)}>
+            onClick={async () => {
+              if(await togglePlugin(fileName, false)) mutate(PLUGINS_KEY);
+            }}>
             <Ban className="stroke-red-400"/>
           </Button>
           <Button
@@ -105,7 +110,9 @@ export const enabledPluginColumns: ColumnDef<Plugin>[] = [
             variant="ghost"
             size="icon"
             title={$("plugins.action.delete")}
-            onClick={() => deletePlugin(fileName)}>
+            onClick={async () => {
+              if(await deletePlugin(fileName)) mutate(PLUGINS_KEY);
+            }}>
             <Trash2 />
           </Button>
         </div>
@@ -143,6 +150,8 @@ export const disabledPluginColumns: ColumnDef<Plugin>[] = [
     header: "",
     enableResizing: false,
     cell: ({ row }) => {
+      // oxlint-disable-next-line react-hooks/rules-of-hooks
+      const { mutate } = useSWRConfig();
       const { fileName: rawFileName } = row.original;
       const fileName = base64ToString(rawFileName);
       return (
@@ -151,7 +160,9 @@ export const disabledPluginColumns: ColumnDef<Plugin>[] = [
             variant="ghost"
             size="icon"
             title={$("plugins.action.toggle.enable")}
-            onClick={() => togglePlugin(fileName, true)}>
+            onClick={async () => {
+              if(await togglePlugin(fileName, true)) mutate(PLUGINS_KEY);
+            }}>
             <PackagePlus className="stroke-green-600"/>
           </Button>
           <Button
@@ -165,7 +176,9 @@ export const disabledPluginColumns: ColumnDef<Plugin>[] = [
             variant="ghost"
             size="icon"
             title={$("plugins.action.delete")}
-            onClick={() => deletePlugin(fileName)}>
+            onClick={async () => {
+              if(await deletePlugin(fileName)) mutate(PLUGINS_KEY);
+            }}>
             <Trash2 />
           </Button>
         </div>

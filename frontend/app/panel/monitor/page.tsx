@@ -1,8 +1,7 @@
 "use client";
 
-import type { APIResponse, InfoResponse } from "@/lib/types";
 import type { PropsWithChildren } from "react";
-import { useContext, useEffect, useState } from "react";
+import { useContext } from "react";
 import { Activity } from "lucide-react";
 import { $ } from "@/lib/i18n";
 import { SubPage } from "../sub-page";
@@ -17,8 +16,8 @@ import {
   NetworkMonitorBlock,
   TpsMonitorBlock
 } from "./monitor-block";
-import { emitter } from "@/lib/emitter";
-import { sendGetRequest, toastError } from "@/lib/api";
+import { useLoadingDone } from "@/hooks/use-loading-done";
+import { useServerInfo } from "@/hooks/use-server-info";
 import { MonitorHistoryProvider } from "./monitor-history-context";
 import { cn } from "@/lib/utils";
 import { isPumpkin } from "@/lib/server-type";
@@ -31,28 +30,10 @@ function RealtimeMonitorProvider({ children }: PropsWithChildren) {
 }
 
 export default function Monitor() {
-  const [info, setInfo] = useState<APIResponse<InfoResponse>>();
   const versionCtx = useContext(VersionContext);
-  
-  const fetchServerInfo = async () => {
-    try {
-      const res = await sendGetRequest<InfoResponse>("/api/info");
-      setInfo(res);
-    } catch (e: any) {
-      toastError(e, $("dashboard.error"), [
-        [401, $("common.error.401")],
-        [500, $("common.error.500")]
-      ]);
-    } finally {
-      emitter.emit("loading-done");
-    }
-  };
+  const { data: info, error } = useServerInfo();
 
-  useEffect(() => {
-    fetchServerInfo();
-
-    emitter.on("refresh-data", () => fetchServerInfo());
-  }, []);
+  useLoadingDone(!!info || !!error);
 
   if(!versionCtx) return <></>;
 

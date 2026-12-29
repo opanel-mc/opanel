@@ -1,7 +1,9 @@
 "use client";
 
+import type { AxiosError } from "axios";
 import type { CreateTaskResponse, ScheduledTask, TasksResponse } from "@/lib/types";
-import { useEffect, useState } from "react";
+import useSWR from "swr";
+import { useState } from "react";
 import { ClockFading, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { SubPage } from "../sub-page";
@@ -13,7 +15,6 @@ import {
 } from "@/components/ui/files-editor";
 import {
   sendDeleteRequest, 
-  sendGetRequest, 
   sendPatchRequest, 
   sendPostRequest, 
   toastError 
@@ -21,7 +22,7 @@ import {
 import { TaskItem } from "./task-item";
 import { cn, stringToBase64 } from "@/lib/utils";
 import { TaskForm, type TaskFormValues } from "./task-form";
-import { emitter } from "@/lib/emitter";
+import { useLoadingDone } from "@/hooks/use-loading-done";
 import { $ } from "@/lib/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -39,9 +40,20 @@ function newDraft({ draftKey }: Selection): Selection {
 }
 
 export default function Tasks() {
-  const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
   const [selection, setSelection] = useState<Selection>({ taskId: null, draftKey: 0 });
   const [pendingOperations, setPendingOperations] = useState(() => new Map<TaskKey, Operation>());
+
+  const { data, error, mutate } = useSWR<TasksResponse, AxiosError>("/api/tasks", {
+    onError(e) {
+      toastError(e, $("tasks.fetch.error"), [
+        [400, $("common.error.400")],
+        [401, $("common.error.401")],
+        [500, $("common.error.500")]
+      ]);
+    }
+  });
+  const tasks = data?.tasks ?? (error ? [] : null);
+  useLoadingDone(tasks !== null);
 
   const currentTask = tasks?.find((task) => task.id === selection.taskId);
   const currentOperation = pendingOperations.get(selection.taskId ?? selection.draftKey);
@@ -61,27 +73,18 @@ export default function Tasks() {
     }
   };
 
-  const fetchTaskList = async () => {
-    try {
-      const { tasks } = await sendGetRequest<TasksResponse>("/api/tasks");
-      setTasks((current) => current ?? tasks);
-    } catch (e: any) {
-      setTasks((current) => current ?? []);
-      toastError(e, $("tasks.fetch.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")],
-        [500, $("common.error.500")]
-      ]);
-    } finally {
-      emitter.emit("loading-done");
-    }
+  const updateTasks = (update: (tasks: ScheduledTask[]) => ScheduledTask[]) => {
+    mutate((current) => ({
+      ...current,
+      tasks: update(current?.tasks ?? [])
+    }), { revalidate: false });
   };
 
   const createTask = (data: TaskFormValues) => runOperation(selection.draftKey, { type: "save", data }, async () => {
     try {
       const definition = { ...data, name: stringToBase64(data.name) };
       const { taskId } = await sendPostRequest<CreateTaskResponse>("/api/tasks", definition);
-      setTasks((tasks) => [...(tasks ?? []), { ...definition, id: taskId, enabled: true }]);
+      updateTasks((tasks) => [...tasks, { ...definition, id: taskId, enabled: true }]);
       setSelection((current) => (
         current.taskId === null && current.draftKey === selection.draftKey ? newDraft(current) : current
       ));
@@ -99,7 +102,7 @@ export default function Tasks() {
     try {
       const definition = { ...data, name: stringToBase64(data.name) };
       await sendPostRequest(`/api/tasks/${id}`, data);
-      setTasks((tasks) => tasks?.map((task) => task.id === id ? { ...task, ...definition } : task) ?? null);
+      updateTasks((tasks) => tasks.map((task) => task.id === id ? { ...task, ...definition } : task));
       toast.success($("tasks.edit.success"));
     } catch (e: any) {
       toastError(e, $("tasks.edit.error"), [
@@ -114,7 +117,7 @@ export default function Tasks() {
   const deleteTask = (id: string) => runOperation(id, { type: "delete" }, async () => {
     try {
       await sendDeleteRequest(`/api/tasks/${id}`);
-      setTasks((tasks) => tasks?.filter((task) => task.id !== id) ?? null);
+      updateTasks((tasks) => tasks.filter((task) => task.id !== id));
       setSelection((current) => current.taskId === id ? newDraft(current) : current);
     } catch (e: any) {
       toastError(e, $("tasks.delete.error"), [
@@ -129,7 +132,7 @@ export default function Tasks() {
   const toggleTask = (id: string, enabled: boolean) => runOperation(id, { type: "toggle" }, async () => {
     try {
       await sendPatchRequest(`/api/tasks/${id}?enabled=${enabled ? "1" : "0"}`);
-      setTasks((tasks) => tasks?.map((task) => task.id === id ? { ...task, enabled } : task) ?? null);
+      updateTasks((tasks) => tasks.map((task) => task.id === id ? { ...task, enabled } : task));
     } catch (e: any) {
       const error = e.response?.data?.error;
       const detail = typeof error === "string" ? error.trim() : "";
@@ -141,10 +144,6 @@ export default function Tasks() {
       ]);
     }
   });
-
-  useEffect(() => {
-    fetchTaskList();
-  }, []);
 
   return (
     <SubPage

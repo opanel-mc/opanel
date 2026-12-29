@@ -1,4 +1,5 @@
 import type { LuckPermsNode } from "@/lib/types";
+import { useSWRConfig } from "swr";
 import { type PropsWithChildren, useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-format-parse";
@@ -26,6 +27,7 @@ import {
   SelectValue 
 } from "@/components/ui/select";
 import { $ } from "@/lib/i18n";
+import { isGroupKey } from "@/hooks/use-permission-groups";
 import {
   editMeta,
   editPermission,
@@ -64,6 +66,7 @@ function EditNodeForm({
 }: EditNodeDialogProps & {
   onSaved: () => void
 }) {
+  const { mutate } = useSWRConfig();
   const formId = useId();
   const type = node.type;
 
@@ -121,7 +124,9 @@ function EditNodeForm({
       );
       saved = await editMeta(groupName, node, { ...data, key, value: node.value });
     }
-    if(saved) onSaved();
+    if(!saved) return;
+    onSaved();
+    mutate(isGroupKey);
   };
 
   return (

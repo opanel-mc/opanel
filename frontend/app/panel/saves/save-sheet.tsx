@@ -1,4 +1,5 @@
 import type { PropsWithChildren } from "react";
+import { useSWRConfig } from "swr";
 import { useId } from "react";
 import { z } from "zod";
 import { Controller, useForm } from "react-hook-form";
@@ -26,9 +27,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { MinecraftText } from "@/components/mc-text";
 import { sendPostRequest, toastError } from "@/lib/api";
-import { emitter } from "@/lib/emitter";
 import { base64ToString, stringToBase64 } from "@/lib/utils";
 import { $ } from "@/lib/i18n";
+import { SAVES_KEY } from "@/hooks/use-saves";
 import { Switch } from "@/components/ui/switch";
 import { useTrigger } from "@/hooks/use-trigger";
 import { serverType } from "@/lib/global";
@@ -49,6 +50,7 @@ export function SaveSheet({
   save: Save
   asChild?: boolean
 }) {
+  const { mutate } = useSWRConfig();
   const formId = useId();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -72,7 +74,7 @@ export function SaveSheet({
         && values.isDifficultyLocked === save.isDifficultyLocked
         && values.isHardcore === save.isHardcore;
       await sendPostRequest(`/api/saves/${save.name}`, nameOnly ? { ...values, nameOnly } : values);
-      emitter.emit("refresh-data");
+      mutate(SAVES_KEY);
     } catch (e: any) {
       toastError(e, $("saves.edit.error"), [
         [401, $("common.error.401")],
