@@ -1,7 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { EconomyAccount } from "@/lib/types";
 import { useSWRConfig } from "swr";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Minus, Plus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Alert } from "@/components/alert";
@@ -12,6 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { $ } from "@/lib/i18n";
 import { AdjustBalanceDialog } from "./adjust-balance-dialog";
 import { ECONOMY_KEY, createAccount } from "./economy-utils";
+import { EconomyContext } from "@/contexts/api-context";
 import { googleSansCode } from "@/lib/fonts";
 
 function CreateAccountButton({ uuid, name }: { uuid: string, name: string }) {
@@ -97,6 +98,8 @@ export const columns: ColumnDef<EconomyAccount>[] = [
     header: "",
     enableResizing: false,
     cell: ({ row }) => {
+      // oxlint-disable-next-line react-hooks/rules-of-hooks
+      const { refreshing } = useContext(EconomyContext)!;
       const account = row.original;
       return (
         <div className="flex justify-end *:h-4 *:cursor-pointer *:hover:bg-transparent!">
@@ -112,6 +115,7 @@ export const columns: ColumnDef<EconomyAccount>[] = [
                   <Button
                     variant="ghost"
                     size="icon"
+                    disabled={refreshing}
                     title={$("economy.deposit")}
                     aria-label={$("economy.deposit")}>
                     <Plus />
@@ -124,6 +128,7 @@ export const columns: ColumnDef<EconomyAccount>[] = [
                   <Button
                     variant="ghost"
                     size="icon"
+                    disabled={refreshing}
                     title={$("economy.withdraw")}
                     aria-label={$("economy.withdraw")}>
                     <Minus />

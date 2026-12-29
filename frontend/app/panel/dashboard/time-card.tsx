@@ -14,15 +14,15 @@ export function TimeCard({
   className?: string
 }>) {
   const ctx = useContext(InfoContext);
-  const [uptime, setUptime] = useState(ctx?.uptime ?? 0);
-  const [ingameTime, setIngameTime] = useState(ctx?.ingameTime.current ?? 0);
+  const serverUptime = ctx?.uptime ?? 0;
+  const serverTime = ctx?.ingameTime.current ?? 0;
+  const [uptime, setUptime] = useState(serverUptime);
+  const [ingameTime, setIngameTime] = useState(serverTime);
 
   useEffect(() => {
-    if(!ctx) return;
-
-    setUptime(ctx.uptime);
-    setIngameTime(ctx.ingameTime.current);
-  }, [ctx]);
+    setUptime(serverUptime);
+    setIngameTime(serverTime);
+  }, [serverUptime, serverTime]);
 
   useEffect(() => {
     const timer = setInterval(() => {

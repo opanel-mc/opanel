@@ -107,6 +107,23 @@ describe("Open API page", () => {
     expect(prompt).not.toContain("/open-api/logs");
   });
 
+  it("does not copy cached interface states while refreshing or after a failed refresh", async () => {
+    const { rerender } = renderWithSWR(<OpenAPI />);
+    const copy = () => screen.getByRole("button", { name: "[open-api.prompt.copy]" });
+    await waitFor(() => expect(copy()).toBeEnabled());
+    rerender(<></>);
+    const logs = Promise.withResolvers<never>();
+    sendGetRequestMock.mockImplementation(async (path: string) => (
+      path === "/api/open-api/logs" ? logs.promise : { enabled: true }
+    ));
+    rerender(<OpenAPI />);
+    expect(copy()).toBeDisabled();
+    await act(async () => logs.reject({ status: 500 }));
+    expect(toastErrorMock).toHaveBeenCalledOnce();
+    expect(copy()).toBeDisabled();
+    expect(copyToClipboardMock).not.toHaveBeenCalled();
+  });
+
   it("keeps copying disabled until every interface status is loaded", async () => {
     let resolveLogs: (value: { enabled: boolean }) => void = () => {};
     sendGetRequestMock.mockImplementation((route: string) => {

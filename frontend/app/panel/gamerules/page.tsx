@@ -69,18 +69,60 @@ export default function Gamerules() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const dimFromUrl = searchParams.get("dim");
-  const versionCtx = useContext(VersionContext);
-  const language = getSettings("system.language");
-  const gamerulePresets = useMemo(() => getGamerulePresets(
-    language,
-    !!versionCtx && compare(versionCtx.version, "1.21.11") < 0
-  ), [language, versionCtx]);
   const [dimension, setDimension] = useState<Dimension>(
     dimFromUrl
     ? getDimensionByName(dimFromUrl)
     : Dimension.OVERWORLD
   );
   const [searchString, setSearchString] = useState("");
+
+  useEffect(() => {
+    if(
+      searchParams.get("dim") === dimension
+      || !pathname.startsWith("/panel/gamerules")
+    ) return;
+
+    const next = new URLSearchParams(searchParams.toString());
+    next.set("dim", dimension);
+    replace(`${pathname}?${next.toString()}`);
+  }, [dimension, pathname, replace, searchParams]);
+
+  return (
+    <SubPage
+      title={$("gamerules.title")}
+      description={$("gamerules.description")}
+      category={$("sidebar.management")}
+      icon={<PencilRuler />}
+      outerClassName="max-h-[100dvh] overflow-y-hidden"
+      pageClassName="min-h-0 min-xl:px-64!"
+      className="flex-1 min-h-0 flex flex-col gap-3">
+      <GamerulesForm
+        key={dimension}
+        dimension={dimension}
+        onDimensionChange={setDimension}
+        searchString={searchString}
+        onSearchChange={setSearchString}/>
+    </SubPage>
+  );
+}
+
+function GamerulesForm({
+  dimension,
+  onDimensionChange,
+  searchString,
+  onSearchChange
+}: {
+  dimension: Dimension
+  onDimensionChange: (dimension: Dimension) => void
+  searchString: string
+  onSearchChange: (value: string) => void
+}) {
+  const versionCtx = useContext(VersionContext);
+  const language = getSettings("system.language");
+  const gamerulePresets = useMemo(() => getGamerulePresets(
+    language,
+    !!versionCtx && compare(versionCtx.version, "1.21.11") < 0
+  ), [language, versionCtx]);
   const key = `/api/gamerules/${dimension}`;
   const { data, error, isValidating, mutate } = useSWR<APIResponse<GamerulesResponse>, AxiosError>(key, {
     onError(e) {
@@ -128,28 +170,10 @@ export default function Gamerules() {
     }
   };
 
-  useEffect(() => {
-    if(
-      searchParams.get("dim") === dimension
-      || !pathname.startsWith("/panel/gamerules")
-    ) return;
-
-    const next = new URLSearchParams(searchParams.toString());
-    next.set("dim", dimension);
-    replace(`${pathname}?${next.toString()}`);
-  }, [dimension, pathname, replace, searchParams]);
-
   useKeydown("s", { ctrl: true }, () => form.handleSubmit(handleSubmit)());
 
   return (
-    <SubPage
-      title={$("gamerules.title")}
-      description={$("gamerules.description")}
-      category={$("sidebar.management")}
-      icon={<PencilRuler />}
-      outerClassName="max-h-[100dvh] overflow-y-hidden"
-      pageClassName="min-h-0 min-xl:px-64!"
-      className="flex-1 min-h-0 flex flex-col gap-3">
+    <>
       <div className="flex max-sm:flex-col-reverse justify-between items-center max-sm:items-end gap-3">
         <InputGroup className="flex-1">
           <InputGroupAddon>
@@ -159,15 +183,12 @@ export default function Gamerules() {
             value={searchString}
             placeholder={$("gamerules.search.placeholder")}
             autoFocus
-            onChange={(e) => setSearchString(e.target.value)}/>
+            onChange={(e) => onSearchChange(e.target.value)}/>
         </InputGroup>
         <Select
           value={dimension}
           disabled={isSubmitting}
-          onValueChange={(value) => {
-            form.reset();
-            setDimension(value as Dimension);
-          }}>
+          onValueChange={(value) => onDimensionChange(value as Dimension)}>
           <SelectTrigger className="w-36">
             <SelectValue />
           </SelectTrigger>
@@ -301,6 +322,6 @@ export default function Gamerules() {
           </div>
         </div>
       </form>
-    </SubPage>
+    </>
   );
 }

@@ -13,6 +13,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Backpack } from "lucide-react";
 import { SubPage } from "../../sub-page";
+import { VersionError } from "../../version-error";
 import { InventoryContent } from "./inventory-content";
 import { ItemExplorer } from "./item-explorer";
 import { VersionContext } from "@/contexts/api-context";
@@ -157,6 +158,7 @@ export default function Inventory() {
     return <></>;
   }
 
+  if(versionCtx === null) return <VersionError />;
   if(!versionCtx || !textures) return <></>;
 
   return (

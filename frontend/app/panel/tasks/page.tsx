@@ -23,6 +23,7 @@ import { TaskItem } from "./task-item";
 import { cn, stringToBase64 } from "@/lib/utils";
 import { TaskForm, type TaskFormValues } from "./task-form";
 import { useLoadingDone } from "@/hooks/use-loading-done";
+import { revalidateBeforePaint } from "@/lib/swr";
 import { $ } from "@/lib/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -43,7 +44,8 @@ export default function Tasks() {
   const [selection, setSelection] = useState<Selection>({ taskId: null, draftKey: 0 });
   const [pendingOperations, setPendingOperations] = useState(() => new Map<TaskKey, Operation>());
 
-  const { data, error, mutate } = useSWR<TasksResponse, AxiosError>("/api/tasks", {
+  const { data, error, isValidating, mutate } = useSWR<TasksResponse, AxiosError>("/api/tasks", {
+    use: [revalidateBeforePaint],
     onError(e) {
       toastError(e, $("tasks.fetch.error"), [
         [400, $("common.error.400")],
@@ -53,13 +55,14 @@ export default function Tasks() {
     }
   });
   const tasks = data?.tasks ?? (error ? [] : null);
+  const readOnly = tasks === null || isValidating || (!!error && !!data);
   useLoadingDone(tasks !== null);
 
   const currentTask = tasks?.find((task) => task.id === selection.taskId);
   const currentOperation = pendingOperations.get(selection.taskId ?? selection.draftKey);
 
   const runOperation = async (key: TaskKey, operation: Operation, action: () => Promise<void>) => {
-    if(tasks === null || pendingOperations.has(key)) return;
+    if(readOnly || pendingOperations.has(key)) return;
 
     setPendingOperations((current) => new Map(current).set(key, operation));
     try {
@@ -84,7 +87,11 @@ export default function Tasks() {
     try {
       const definition = { ...data, name: stringToBase64(data.name) };
       const { taskId } = await sendPostRequest<CreateTaskResponse>("/api/tasks", definition);
-      updateTasks((tasks) => [...tasks, { ...definition, id: taskId, enabled: true }]);
+      updateTasks((tasks) => (
+        tasks.some((task) => task.id === taskId)
+        ? tasks
+        : [...tasks, { ...definition, id: taskId, enabled: true }]
+      ));
       setSelection((current) => (
         current.taskId === null && current.draftKey === selection.draftKey ? newDraft(current) : current
       ));
@@ -174,7 +181,7 @@ export default function Tasks() {
                     <TaskItem
                       task={task}
                       isActive={selection.taskId === task.id}
-                      disabled={pendingOperations.has(task.id)}
+                      disabled={readOnly || pendingOperations.has(task.id)}
                       onToggle={(enabled) => toggleTask(task.id, enabled)}
                       onClick={() => {
                         if(pendingOperations.get(task.id)?.type !== "delete") {
@@ -204,7 +211,7 @@ export default function Tasks() {
             task={currentTask}
             draftKey={selection.draftKey}
             pendingSave={currentOperation?.type === "save" ? currentOperation.data : undefined}
-            disabled={tasks === null || !!currentOperation}
+            disabled={readOnly || !!currentOperation}
             onSave={(data) => currentTask ? editTask(currentTask.id, data) : createTask(data)}/>
         </FilesEditorContent>
       </FilesEditor>

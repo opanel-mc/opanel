@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { PaintBucket, RotateCw, Save } from "lucide-react";
 import { SubPage } from "../sub-page";
+import { VersionError } from "../version-error";
 import {
   FilesEditor,
   FilesEditorContent,
@@ -64,7 +65,7 @@ export default function PaperConfig() {
   const saved = editorValue === original;
   const readOnly = !data || isValidating || !!error;
 
-  useLoadingDone(!!data || !!error);
+  useLoadingDone(!!versionCtx && (!supported || !!data || !!error));
 
   useEffect(() => {
     if(versionCtx && !supported) push("/panel/dashboard");
@@ -99,6 +100,8 @@ export default function PaperConfig() {
   };
 
   useKeydown("s", { ctrl: true }, () => handleSave());
+
+  if(versionCtx === null) return <VersionError />;
 
   return (
     <SubPage

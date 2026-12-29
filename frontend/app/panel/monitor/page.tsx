@@ -5,6 +5,7 @@ import { useContext } from "react";
 import { Activity } from "lucide-react";
 import { $ } from "@/lib/i18n";
 import { SubPage } from "../sub-page";
+import { VersionError } from "../version-error";
 import { InfoContext, MonitorContext, VersionContext } from "@/contexts/api-context";
 import { useMonitor } from "@/hooks/use-monitor";
 import {
@@ -33,8 +34,9 @@ export default function Monitor() {
   const versionCtx = useContext(VersionContext);
   const { data: info, error } = useServerInfo();
 
-  useLoadingDone(!!info || !!error);
+  useLoadingDone(!!versionCtx && (!!info || !!error));
 
+  if(versionCtx === null) return <VersionError />;
   if(!versionCtx) return <></>;
 
   return (

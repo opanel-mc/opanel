@@ -1,6 +1,7 @@
 import type { EconomyAccount, EconomyResponse } from "@/lib/types";
 import { type ReactElement, type ReactNode, cloneElement } from "react";
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -125,6 +126,29 @@ describe("economy page", () => {
     renderPage(false);
     expect(screen.getByText("[economy.error.503]")).toBeVisible();
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it("shows cached balances but prevents adjustments until the current request succeeds", async () => {
+    const { rerender } = renderPage();
+    await screen.findByText("12.00 coins");
+    rerender(<></>);
+    const load = Promise.withResolvers<EconomyResponse>();
+    get.mockReturnValueOnce(load.promise);
+    rerender(
+      <VersionContext value={createMockVersionContext({ economy: true })}>
+        <Economy />
+      </VersionContext>
+    );
+    expect(get).toHaveBeenCalledTimes(2);
+    const row = within(screen.getByRole("row", { name: /Alex/ }));
+    expect(row.getByText("12.00 coins")).toBeVisible();
+    expect(row.getByRole("button", { name: "[economy.deposit]" })).toBeDisabled();
+    expect(row.getByRole("button", { name: "[economy.withdraw]" })).toBeDisabled();
+    fireEvent.click(row.getByRole("button", { name: "[economy.deposit]" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await act(async () => load.resolve(economy));
+    expect(row.getByRole("button", { name: "[economy.deposit]" })).toBeEnabled();
+    expect(row.getByRole("button", { name: "[economy.withdraw]" })).toBeEnabled();
   });
 
   it("sorts players without accounts last and only offers to create an account for them", async () => {

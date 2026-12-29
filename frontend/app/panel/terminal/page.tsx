@@ -1,7 +1,7 @@
 "use client";
 
 import type { AxiosError } from "axios";
-import type { APIResponse, CommandShortcut, TerminalShortcutsResponse } from "@/lib/types";
+import type { CommandShortcut, TerminalShortcutsResponse } from "@/lib/types";
 import useSWR from "swr";
 import {
   type KeyboardEvent,
@@ -95,7 +95,7 @@ export default function Terminal() {
   const [searchRegexMode, setSearchRegexMode] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const { data, mutate } = useSWR<APIResponse<TerminalShortcutsResponse>, AxiosError>("/api/terminal/shortcuts", {
+  const { data, mutate } = useSWR<TerminalShortcutsResponse, AxiosError>("/api/terminal/shortcuts", {
     onError(e) {
       toastError(e, $("terminal.shortcut.fetch.error"), [
         [401, $("common.error.401")],
@@ -213,21 +213,15 @@ export default function Terminal() {
   };
 
   const updateShortcut = (name: string, command?: string) => {
-    if(!data) {
-      mutate();
-      return;
-    }
-
     mutate((current) => {
-      if(!current) return;
-      const shortcuts = { ...current.shortcuts };
+      const shortcuts = { ...current?.shortcuts };
       if(command === undefined) {
         delete shortcuts[name];
       } else {
         shortcuts[name] = command;
       }
       return { ...current, shortcuts };
-    }, { revalidate: false });
+    }, { revalidate: !data });
   };
 
   const handleCreateShortcut = async (shortcut: CommandShortcut) => {

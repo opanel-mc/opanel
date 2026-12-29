@@ -44,8 +44,14 @@ export function MotdEditor({
   const formId = useId();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    values: { motd: purify(motd) }
+    values: { motd: purify(motd) },
+    resetOptions: { keepDirtyValues: true }
   });
+
+  const handleOpenChange = (open: boolean) => {
+    if(open) form.reset({ motd: purify(motd) });
+    setDialogOpen(open);
+  };
 
   const handleSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
@@ -62,7 +68,7 @@ export function MotdEditor({
   };
 
   return (
-    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+    <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild={asChild}>
         {children}
       </DialogTrigger>
@@ -103,7 +109,7 @@ export function MotdEditor({
                 variant="outline"
                 size="icon"
                 className="cursor-pointer"
-                onClick={() => form.setValue("motd", form.getValues().motd + "§")}>
+                onClick={() => form.setValue("motd", form.getValues().motd + "§", { shouldDirty: true })}>
                 §
               </Button>
               <Text
@@ -115,9 +121,7 @@ export function MotdEditor({
             </div>
             <div className="space-x-2">
               <DialogClose asChild>
-                <Button
-                  variant="outline"
-                  onClick={() => form.reset()}>
+                <Button type="button" variant="outline">
                   {$("dialog.cancel")}
                 </Button>
               </DialogClose>

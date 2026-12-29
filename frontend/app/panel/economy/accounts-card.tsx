@@ -15,9 +15,9 @@ import { ECONOMY_KEY } from "./economy-utils";
 import { cn } from "@/lib/utils";
 import { columns } from "./columns";
 
-export function AccountsCard({ refreshing }: { refreshing: boolean }) {
+export function AccountsCard() {
   const { mutate } = useSWRConfig();
-  const { accounts } = useContext(EconomyContext)!;
+  const { accounts, refreshing } = useContext(EconomyContext)!;
   const [search, setSearch] = useState("");
   const filteredAccounts = useMemo(() => {
     const keyword = search.trim().toLowerCase();

@@ -15,7 +15,7 @@ import { EXTENSION_PAGES_KEY } from "./settings/extensions-utils";
 import { swrConfig } from "@/lib/swr";
 import { useKeydown } from "@/hooks/use-keydown";
 import { useCheckAuth } from "@/hooks/use-check-auth";
-import { useLoadingDone } from "@/hooks/use-loading-done";
+import { VERSION_KEY } from "./version-error";
 import { toastError } from "@/lib/api";
 import { $ } from "@/lib/i18n";
 import { changeSettings, getSettings } from "@/lib/settings";
@@ -33,10 +33,10 @@ function PanelContent({ children }: PropsWithChildren) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const { data: version, error: versionError } = useSWR<APIResponse<VersionResponse>, AxiosError>(
-    authenticated ? "/api/version" : null,
+    authenticated ? VERSION_KEY : null,
     {
       onError(e) {
-        toastError(e, $("dashboard.error"), [
+        toastError(e, $("common.error.version"), [
           [401, $("common.error.401")],
           [500, $("common.error.500")]
         ]);
@@ -62,7 +62,6 @@ function PanelContent({ children }: PropsWithChildren) {
   }, [sidebarOpen]);
 
   useCheckAuth(() => setAuthenticated(true));
-  useLoadingDone(!!versionError);
 
   useKeydown("a", { ctrl: true }, (e) => {
     if(
@@ -79,7 +78,7 @@ function PanelContent({ children }: PropsWithChildren) {
       open={sidebarOpen}
       onOpenChange={setSidebarOpen}
       className="h-[100dvh] min-h-0 overflow-hidden">
-      <VersionContext value={versionInfo}>
+      <VersionContext value={versionInfo ?? (versionError ? null : undefined)}>
         <ExtensionsContext value={extensions?.pages ?? []}>
           <AppSidebar />
           <SidebarInset className="min-w-0" suppressHydrationWarning>

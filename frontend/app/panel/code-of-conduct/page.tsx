@@ -18,6 +18,7 @@ import { compare } from "semver";
 import locale from "locale-codes";
 import { VersionContext } from "@/contexts/api-context";
 import { SubPage } from "../sub-page";
+import { VersionError } from "../version-error";
 import { sendPostRequest, toastError } from "@/lib/api";
 import { base64ToString, stringToBase64, validateLocaleCode } from "@/lib/utils";
 import {
@@ -147,6 +148,7 @@ export default function CodeOfConduct() {
     return () => clearInterval(timer);
   }, []);
 
+  if(versionCtx === null) return <VersionError />;
   if(!supported || (enabled && !data && !error)) return <></>;
 
   return (

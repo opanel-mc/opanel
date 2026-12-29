@@ -107,8 +107,7 @@ export default function LogView() {
             disabled={log?.endsWith(".log")}
             onClick={async () => {
               if(!log) return;
-              const success = await deleteLog(log);
-              if(!success) return;
+              if(await deleteLog(log) !== "deleted") return;
 
               mutate(LOGS_KEY, undefined);
               push("/panel/logs");

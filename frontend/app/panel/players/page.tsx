@@ -125,6 +125,7 @@ export default function Players() {
 
   const handleRefresh = () => {
     refreshConfig();
+    refreshGroups();
     client?.send("fetch", null);
   };
 
@@ -144,7 +145,6 @@ export default function Players() {
         client.send("fetch-ping", null);
       }, getSettings("dashboard.ping-interval"));
 
-      refreshGroups();
       emitter.emit("loading-done");
     });
 

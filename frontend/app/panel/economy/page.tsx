@@ -6,6 +6,7 @@ import useSWR from "swr";
 import { useContext } from "react";
 import { DollarSign, RotateCw, TriangleAlert } from "lucide-react";
 import { SubPage } from "../sub-page";
+import { VersionError } from "../version-error";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,6 +14,7 @@ import { EconomyContext, VersionContext } from "@/contexts/api-context";
 import { toastError } from "@/lib/api";
 import { ECONOMY_KEY } from "./economy-utils";
 import { useLoadingDone } from "@/hooks/use-loading-done";
+import { revalidateBeforePaint } from "@/lib/swr";
 import { $ } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { AccountsCard } from "./accounts-card";
@@ -24,6 +26,7 @@ export default function Economy() {
   const { data: economy, error, isValidating, mutate } = useSWR<APIResponse<EconomyResponse>, AxiosError>(
     versionCtx?.economy ? ECONOMY_KEY : null,
     {
+      use: [revalidateBeforePaint],
       onError(e) {
         toastError(e, $("economy.fetch.error"), [
           [401, $("common.error.401")],
@@ -35,6 +38,8 @@ export default function Economy() {
   );
 
   useLoadingDone(!!versionCtx && (!versionCtx.economy || !!economy || !!error));
+
+  if(versionCtx === null) return <VersionError />;
 
   return (
     <SubPage
@@ -56,12 +61,12 @@ export default function Economy() {
         )
         : versionCtx.economy && economy && !error
         ? (
-          <EconomyContext value={economy}>
+          <EconomyContext value={{ ...economy, refreshing: isValidating }}>
             <div className="grid grid-cols-1 gap-3 @min-[800px]:grid-cols-3 *:min-w-0">
               <OverviewCard />
               <BalanceChartCard />
             </div>
-            <AccountsCard refreshing={isValidating}/>
+            <AccountsCard />
           </EconomyContext>
         )
         : (

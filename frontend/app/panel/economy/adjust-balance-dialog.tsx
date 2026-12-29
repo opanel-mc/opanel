@@ -46,7 +46,7 @@ export function AdjustBalanceDialog({
   asChild?: boolean
 }) {
   const { mutate } = useSWRConfig();
-  const { currencyUnit, fractionalDigits } = useContext(EconomyContext)!;
+  const { currencyUnit, fractionalDigits, refreshing } = useContext(EconomyContext)!;
   const [dialogOpen, setDialogOpen] = useState(false);
   const formId = useId();
   const unitId = currencyUnit ? `${formId}-unit` : undefined;
@@ -72,6 +72,7 @@ export function AdjustBalanceDialog({
   };
 
   const handleSubmit = async ({ amount }: z.infer<typeof formSchema>) => {
+    if(refreshing) return;
     const success = (
       action === "deposit"
       ? await deposit(account.uuid, Number(amount))
@@ -130,7 +131,7 @@ export function AdjustBalanceDialog({
             <DialogClose asChild>
               <Button type="button" variant="outline" disabled={isSubmitting}>{$("dialog.cancel")}</Button>
             </DialogClose>
-            <Button type="submit" variant={action === "deposit" ? "default" : "destructive"} disabled={isSubmitting}>
+            <Button type="submit" variant={action === "deposit" ? "default" : "destructive"} disabled={isSubmitting || refreshing}>
               {isSubmitting && <Spinner />}
               {title}
             </Button>

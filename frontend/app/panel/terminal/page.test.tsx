@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  act,
   cleanup, 
   fireEvent, 
   screen, 
@@ -19,7 +20,7 @@ import { createMockTerminalWsClient, createTerminalSettingsState } from "@/test/
 import { createMockVersionContext } from "@/test/contexts-helper";
 import { mockUseIsMobile, setMockUseIsMobile } from "@/test/test-helper";
 import { VersionContext } from "@/contexts/api-context";
-import { sendGetRequest, sendPostRequest } from "@/lib/api";
+import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
 import Terminal from "./page";
 
 mockUseIsMobile();
@@ -385,6 +386,17 @@ describe("test terminal page", () => {
       const fullscreenButton = screen.getByTitle("[terminal.fullscreen]");
       expect(fullscreenButton).toHaveClass("hidden");
     });
+  });
+
+  it("keeps shortcuts created before the initial load when the follow-up read fails", async () => {
+    const load = Promise.withResolvers<{ code: number, error: string, shortcuts: Record<string, string> }>();
+    vi.mocked(sendGetRequest).mockReturnValueOnce(load.promise).mockRejectedValueOnce({ status: 500 });
+    renderWithSWR(<Terminal />);
+    fireEvent.click(screen.getByRole("button", { name: "create-shortcut" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
+    expect(screen.getByRole("button", { name: "Hello Shortcut" })).toBeVisible();
+    await act(async () => load.resolve({ code: 0, error: "", shortcuts: {} }));
+    expect(screen.getByRole("button", { name: "Hello Shortcut" })).toBeVisible();
   });
 
   it("should create shortcut and execute it only on double click", async () => {

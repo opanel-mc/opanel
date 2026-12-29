@@ -157,7 +157,7 @@ export default function Settings() {
   const handleToggleMap = async (enabled: boolean) => {
     try {
       await sendPostRequest(`/api/map?enabled=${enabled ? "1" : "0"}`);
-      mutate();
+      mutate((current) => current && { ...current, enabled }, { revalidate: false });
       toastRestartAlert();
     } catch (e: any) {
       toastError(e, enabled ? $("map.toggle.enable.error") : $("map.toggle.disable.error"), [

@@ -5,7 +5,6 @@ import type { APIResponse, Plugin, PluginsResponse } from "@/lib/types";
 import useSWR from "swr";
 import {
   type DragEvent, 
-  useContext, 
   useMemo, 
   useRef, 
   useState 
@@ -31,7 +30,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Button } from "@/components/ui/button";
 import { PLUGINS_KEY } from "./plugin-utils";
 import { toastError, uploadFile } from "@/lib/api";
-import { VersionContext } from "@/contexts/api-context";
 import { DataTable } from "@/components/data-table";
 import { disabledPluginColumns, enabledPluginColumns } from "./columns";
 import { base64ToString, cn } from "@/lib/utils";
@@ -85,7 +83,6 @@ function PluginUploadDialog({
 export default function Plugins() {
   type TabValueType = SettingsStorageType["state.plugins.tab"];
 
-  const versionCtx = useContext(VersionContext);
   const [currentTab, setCurrentTab] = useState<TabValueType>(getSettings("state.plugins.tab"));
   const [searchString, setSearchString] = useState("");
   const [uploadVisible, setUploadVisible] = useState(false);
@@ -94,7 +91,7 @@ export default function Plugins() {
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const dragDepthRef = useRef(0);
 
-  const { data, error, mutate } = useSWR<APIResponse<PluginsResponse>, AxiosError>(versionCtx ? PLUGINS_KEY : null, {
+  const { data, error, mutate } = useSWR<APIResponse<PluginsResponse>, AxiosError>(PLUGINS_KEY, {
     onError(e) {
       toastError(e, $("plugins.fetch.error"), [
         [400, $("common.error.400")],

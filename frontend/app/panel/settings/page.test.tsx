@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { cleanup, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  screen,
+  waitFor,
+  within
+} from "@testing-library/react";
 import {
   afterEach, 
   beforeEach, 
@@ -12,7 +18,9 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { renderWithSWR } from "@/test/swr-helper";
 import * as globalInfo from "@/lib/global";
-import { sendGetRequest } from "@/lib/api";
+import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
+import { stringToBase64 } from "@/lib/utils";
+import { Extensions } from "./extensions";
 import Settings from "./page";
 
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? class {
@@ -113,6 +121,45 @@ describe("test settings page", () => {
     const mapSetting = container.querySelector<HTMLElement>("[id='server.map-feature']")!;
     expect(within(mapSetting).getByRole("switch")).toBeDisabled();
     expect(sendGetRequest).not.toHaveBeenCalledWith("/api/map");
+  });
+
+  it("reflects the confirmed map switch without a second read", async () => {
+    mockTab = "server";
+    const { container } = renderWithSWR(<Settings />);
+    const setting = container.querySelector<HTMLElement>("[id='server.map-feature']")!;
+    const toggle = within(setting).getByRole("switch");
+    await waitFor(() => expect(toggle).toBeEnabled());
+    await userEvent.click(toggle);
+    expect(sendPostRequest).toHaveBeenCalledWith("/api/map?enabled=1");
+    expect(toggle).toBeChecked();
+    expect(sendGetRequest).toHaveBeenCalledExactlyOnceWith("/api/map");
+  });
+
+  it("invalidates extension actions after a write finishes on another tab", async () => {
+    const user = userEvent.setup();
+    const pending = Promise.withResolvers<{ code: number, error: string }>();
+    const extension = {
+      name: "Example",
+      extId: "example",
+      enabled: true,
+      fileName: stringToBase64("example.jar"),
+      description: stringToBase64("Example extension"),
+      author: "OPanel",
+      size: 1024,
+      version: "1.0",
+      hasWebIndex: false
+    };
+    const list = { code: 0, error: "", extensions: [extension] };
+    vi.mocked(sendGetRequest).mockResolvedValueOnce(list).mockRejectedValueOnce({ status: 500 });
+    vi.mocked(sendPostRequest).mockReturnValueOnce(pending.promise);
+    const { rerender } = renderWithSWR(<Extensions />);
+    await user.click(await screen.findByTitle("[extensions.action.toggle.disable]"));
+    expect(sendPostRequest).toHaveBeenCalledWith("/api/extensions/example.jar?enabled=0");
+    rerender(<></>);
+    await act(async () => pending.resolve({ code: 0, error: "" }));
+    rerender(<Extensions />);
+    await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
+    expect(screen.queryByTitle("[extensions.action.toggle.disable]")).not.toBeInTheDocument();
   });
 
   it("should select general tab when URL has no tab query", () => {

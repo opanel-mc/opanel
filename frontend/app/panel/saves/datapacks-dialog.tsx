@@ -1,5 +1,5 @@
 import { useSWRConfig } from "swr";
-import { useRef, useState, type PropsWithChildren } from "react";
+import { useState, type PropsWithChildren } from "react";
 import {
   Dialog,
   DialogClose,
@@ -30,13 +30,11 @@ export function DatapacksDialog({
 }) {
   const { mutate } = useSWRConfig();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const datapackMapRef = useRef(new Map(Object.entries(datapacks)));
-  const datapackList = Array.from(datapackMapRef.current);
+  const datapackList = Object.entries(datapacks);
 
   const toggleDatapack = async (datapack: string, enabled: boolean) => {
     try {
       await sendPatchRequest(`/api/saves/${saveName}?datapack=${datapack}&enabled=${enabled ? "1" : "0"}`);
-      datapackMapRef.current.set(datapack, enabled);
       mutate(SAVES_KEY);
     } catch (e: any) {
       toastError(e, enabled ? $("saves.datapacks.toggle.enable.error", datapack) : $("saves.datapacks.toggle.disable.error", datapack), [
@@ -68,9 +66,9 @@ export function DatapacksDialog({
                 && !datapack.startsWith("mod:")
                 && datapack !== "vanilla"
               )), // built-in datapacks
-              datapackList.find(([datapack]) => datapack === "vanilla")!, // vanilla datapack
-            ].map(([datapack, enabled], i) => (
-              <div className="flex justify-between items-center" key={i}>
+              ...datapackList.filter(([datapack]) => datapack === "vanilla"), // vanilla datapack
+            ].map(([datapack, enabled]) => (
+              <div className="flex justify-between items-center" key={datapack}>
                 <span className={cn("text-sm", googleSansCode.className)}>{datapack}</span>
                 <Switch
                   checked={enabled}

@@ -111,7 +111,8 @@ export function PlayerSheet({
       isOp: player.isOp,
       permissionLevel: player.isOp ? player.permissionLevel : undefined,
       isWhitelisted: player.isWhitelisted ?? false
-    }
+    },
+    resetOptions: { keepDirtyValues: true }
   });
   const isOp = form.watch("isOp");
 
@@ -142,7 +143,10 @@ export function PlayerSheet({
         ? await addToWhitelist(player.name, player.uuid, false)
         : await removeFromWhitelist(player.name, player.uuid, false)
       );
-      if(!success) return;
+      if(!success) {
+        emitter.emit("refresh-data");
+        return;
+      }
       mutate(WHITELIST_KEY, undefined);
     }
     setOpen(false);

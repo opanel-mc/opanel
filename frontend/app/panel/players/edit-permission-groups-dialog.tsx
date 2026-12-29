@@ -24,6 +24,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { toastError } from "@/lib/api";
 import { USER_GROUPS_KEY, usePermissionGroups } from "@/hooks/use-permission-groups";
+import { revalidateBeforePaint } from "@/lib/swr";
 import { $ } from "@/lib/i18n";
 import { addPlayerGroup, removePlayerGroup, type PlayerGroupMembership } from "./player-utils";
 
@@ -47,7 +48,7 @@ export function EditPermissionGroupsDialog({
       <DialogContent className="max-h-[calc(100dvh-2rem)] flex flex-col">
         <DialogHeader>
           <DialogTitle>{$("players.action.edit-permission-groups")}</DialogTitle>
-          <DialogDescription className="break-words">
+          <DialogDescription className="wrap-break-word">
             {$("players.action.edit-permission-groups.description", player.name ?? player.uuid)}
           </DialogDescription>
         </DialogHeader>
@@ -68,11 +69,11 @@ function PermissionGroupsForm({
   const formId = useId();
 
   const { mutate } = useSWRConfig();
-  const { data: groups, error: groupsError } = usePermissionGroups();
-  const { data, error, mutate: refreshUser } = useSWR<APIResponse<LuckPermsUserResponse>, AxiosError>(
+  const { data: groups, error: groupsError, isValidating: loadingGroups } = usePermissionGroups();
+  const { data, error, isValidating: loadingUser, mutate: refreshUser } = useSWR<APIResponse<LuckPermsUserResponse>, AxiosError>(
     `/api/luckperms/users/${player.uuid}`,
     {
-      dedupingInterval: 0,
+      use: [revalidateBeforePaint],
       onError(e) {
         toastError(e, $("permissions.fetch.error"), [
           [400, $("common.error.400")],
@@ -91,10 +92,22 @@ function PermissionGroupsForm({
   });
   const { dirtyFields, isDirty, isSubmitting } = form.formState;
   const isLoading = !options && !groupsError && !error;
+  const readOnly = (
+    loadingGroups
+    || loadingUser
+    || !!groupsError
+    || (!!error && !isDirty)
+  );
 
   useEffect(() => {
     // Keep the order of the switches stable while editing or retrying a partial save.
-    if(!groups || !data || isDirty || isSubmitting) return;
+    if(
+      !groups
+      || !data
+      || readOnly
+      || isDirty
+      || isSubmitting
+    ) return;
     const memberships: PlayerGroupMembership[] = [];
     for(const node of data.user.nodes) {
       if(node.type !== "inheritance" || !node.value || !node.group) continue;
@@ -104,15 +117,22 @@ function PermissionGroupsForm({
 
     const assigned = new Set(memberships.map(({ group }) => group));
     const available = groups.groups.filter(({ name }) => !assigned.has(name));
-    const choices = [...memberships, ...available.map(({ name }) => ({ group: name, contexts: {} }))];
+    const choices = [
+      ...memberships,
+      ...available.map(({ name }) => ({ group: name, contexts: {} }))
+    ];
     setOptions(choices);
     form.reset({ groups: choices.map(({ group }) => assigned.has(group)) });
-  }, [groups, data, isDirty, isSubmitting, form]);
+  }, [groups, data, readOnly, isDirty, isSubmitting, form]);
 
   const handleSubmit = async (values: z.infer<typeof formSchema>) => {
-    if(!options) return;
+    if(!options || readOnly) return;
 
-    const changes = options.map((membership, index) => ({ membership, index, checked: values.groups[index] }))
+    const changes = options.map((membership, index) => ({
+      membership,
+      index,
+      checked: values.groups[index]
+    }))
       .filter(({ index }) => dirtyFields.groups?.[index])
       .sort((a, b) => Number(b.checked) - Number(a.checked));
     let saved = 0;
@@ -179,7 +199,7 @@ function PermissionGroupsForm({
                   id={`${formId}-${field.name}`}
                   ref={field.ref}
                   checked={field.value}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || readOnly}
                   onCheckedChange={field.onChange}/>
               </Field>
             )}/>
@@ -189,7 +209,7 @@ function PermissionGroupsForm({
         <DialogClose asChild>
           <Button type="button" variant="outline" disabled={isSubmitting}>{$("dialog.cancel")}</Button>
         </DialogClose>
-        <Button type="submit" disabled={!isDirty || isSubmitting}>{$("dialog.save")}</Button>
+        <Button type="submit" disabled={!isDirty || isSubmitting || readOnly}>{$("dialog.save")}</Button>
       </DialogFooter>
     </form>
   );

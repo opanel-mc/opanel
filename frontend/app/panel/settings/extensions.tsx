@@ -219,8 +219,8 @@ export function Extensions() {
     }
   });
 
-  const refreshExtensions = () => {
-    refreshList();
+  const handleExtensionsChange = () => {
+    refreshList(undefined);
     mutate(EXTENSION_PAGES_KEY);
   };
 
@@ -238,7 +238,7 @@ export function Extensions() {
     setUploadProgress(0);
     try {
       await uploadFile("/api/extensions", file, setUploadProgress);
-      refreshExtensions();
+      handleExtensionsChange();
     } catch (e: any) {
       toastError(e, $("extensions.action.upload.error"), [
         [400, $("extensions.action.upload.error.400")],
@@ -332,7 +332,10 @@ export function Extensions() {
           variant="ghost"
           size="icon"
           title={$("extensions.action.refresh")}
-          onClick={refreshExtensions}>
+          onClick={() => {
+            refreshList();
+            mutate(EXTENSION_PAGES_KEY);
+          }}>
           <RotateCw />
         </Button>
         <ExtensionUploadDialog
@@ -356,8 +359,8 @@ export function Extensions() {
       <div className="max-h-[calc(100dvh-26rem)] max-sm:max-h-[calc(100dvh-18rem)] rounded-md flex flex-col border overflow-y-auto bg-background dark:bg-transparent o-scrollbar">
         {
           visibleExtensions.length > 0
-          ? visibleExtensions.map((extension, i) => (
-            <ExtensionItem extension={extension} key={i} onChange={refreshExtensions}/>
+          ? visibleExtensions.map((extension) => (
+            <ExtensionItem extension={extension} key={extension.fileName} onChange={handleExtensionsChange}/>
           ))
           : (
             <Empty>

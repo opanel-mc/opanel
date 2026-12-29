@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Bot, Unplug } from "lucide-react";
 import { SubPage } from "../sub-page";
+import { revalidateBeforePaint } from "@/lib/swr";
 import { $ } from "@/lib/i18n";
 import { ConfigItem, ConfigSection } from "@/components/config-item";
 import { Switch } from "@/components/ui/switch";
@@ -32,6 +33,7 @@ type EnabledResponse = APIResponse<{ enabled: boolean }>;
 
 function useInterface(name: OpenAPIInterfaceName, enabled: boolean) {
   return useSWR<EnabledResponse, AxiosError>(enabled ? `/api/open-api/${name}` : null, {
+    use: [revalidateBeforePaint],
     onError(e) {
       toastError(e, `${$("open-api.fetch.error")} (${name})`, [
         [400, $("common.error.400")],
@@ -43,7 +45,8 @@ function useInterface(name: OpenAPIInterfaceName, enabled: boolean) {
 }
 
 export default function OpenAPI() {
-  const { data, error, mutate } = useSWR<EnabledResponse, AxiosError>("/api/open-api", {
+  const { data, error, isValidating, mutate } = useSWR<EnabledResponse, AxiosError>("/api/open-api", {
+    use: [revalidateBeforePaint],
     onError(e) {
       toastError(e, $("open-api.fetch.error"), [
         [401, $("common.error.401")],
@@ -110,8 +113,8 @@ export default function OpenAPI() {
   const interfaceStates = Object.fromEntries(
     OPEN_API_INTERFACES.map(({ name }) => [name, interfaces[name].data?.enabled])
   );
-  const interfaceStatesLoaded = OPEN_API_INTERFACES.every(
-    ({ name }) => interfaceStates[name] !== undefined
+  const interfaceStatesLoaded = !isValidating && !error && OPEN_API_INTERFACES.every(
+    ({ name }) => interfaceStates[name] !== undefined && !interfaces[name].isValidating && !interfaces[name].error
   );
 
   const handleCopyPrompt = () => {

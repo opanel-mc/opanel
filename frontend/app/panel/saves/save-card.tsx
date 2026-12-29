@@ -26,9 +26,11 @@ import { toastRestartAlert } from "@/components/restart-alert";
 
 export function SaveCard({
   save,
+  readOnly,
   className
 }: {
   save: Save
+  readOnly: boolean
   className?: string
 }) {
   const { mutate } = useSWRConfig();
@@ -134,10 +136,11 @@ export function SaveCard({
               </Button>
             )
           }
-          <SaveSheet save={save} asChild>
+          <SaveSheet save={save} readOnly={readOnly} asChild>
             <Button
               variant="ghost"
               size="icon"
+              disabled={readOnly}
               title={$("saves.list.item.edit")}>
               <FolderPen />
             </Button>

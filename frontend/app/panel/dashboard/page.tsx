@@ -11,6 +11,7 @@ import { PlayersCard } from "./players-card";
 import { MONITOR_BUFFER_SIZE, MonitorCard } from "./monitor-card";
 import { TerminalCard } from "./terminal-card";
 import { SubPage } from "../sub-page";
+import { VersionError } from "../version-error";
 import { useLoadingDone } from "@/hooks/use-loading-done";
 import { $ } from "@/lib/i18n";
 import { SystemCard } from "./system-card";
@@ -38,7 +39,9 @@ export default function Dashboard() {
   const monitorDataList = useMonitor(50 + MONITOR_BUFFER_SIZE);
   const { data: info, error } = useServerInfo();
 
-  useLoadingDone(!!error || (!!info && !!versionCtx));
+  useLoadingDone(!!versionCtx && (!!error || !!info));
+
+  if(versionCtx === null) return <VersionError />;
 
   return (
     <SubPage
@@ -55,7 +58,7 @@ export default function Dashboard() {
               <div className="grid grid-cols-1 gap-3 @min-[960px]:grid-cols-3 *:min-w-0">
                 {
                   info && versionCtx
-                  ? <InfoCard className="@min-[960px]:col-span-2"/>
+                  ? <InfoCard className="@min-[960px]:col-span-2" statusUnavailable={!!error}/>
                   : <CardSkeleton className="h-36 max-lg:h-52 @min-[960px]:col-span-2"/>
                 }
                 {info ? <TimeCard /> : <CardSkeleton className="h-36"/>}

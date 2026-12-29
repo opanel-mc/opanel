@@ -152,8 +152,10 @@ function ControlButtonGroup({
 }
 
 export function InfoCard({
+  statusUnavailable,
   className,
 }: Readonly<{
+  statusUnavailable: boolean
   className?: string
 }>) {
   const versionCtx = useContext(VersionContext);
@@ -162,7 +164,15 @@ export function InfoCard({
   const [showingJavaVersion, setShowingJavaVersion] = useState(false);
   const faviconRef = useRef<HTMLImageElement>(null);
   const latest = monitorCtx.at(-1);
-  const warningState = latest && (latest.cpu >= 80 || latest.tps <= 16);
+  const status = (
+    statusUnavailable
+    ? "unknown"
+    : !ctx
+    ? "stopped"
+    : latest && (latest.cpu >= 80 || latest.tps <= 16)
+    ? "warning"
+    : "running"
+  );
 
   return (
     <Card className={cn(className, "lg:h-36 p-0 max-lg:p-4 rounded-sm gap-3 overflow-hidden shadow-none")}>
@@ -224,18 +234,15 @@ export function InfoCard({
           )}
           <Badge
             variant="outline"
-            title={warningState ? $("dashboard.info.status.warning.title") : ""}
+            title={status === "warning" ? $("dashboard.info.status.warning.title") : ""}
             className="cursor-help">
-            <div className={cn("w-2 h-2 rounded-full", ctx ? (warningState ? "bg-yellow-600" : "bg-green-600") : "bg-red-700")}/>
-            {
-              ctx
-              ? (
-                warningState
-                ? $("dashboard.info.status.warning")
-                : $("dashboard.info.status.running")
-              )
-              : $("dashboard.info.status.stopped")
-            }
+            <div className={cn("w-2 h-2 rounded-full", {
+              "bg-muted-foreground": status === "unknown",
+              "bg-red-700": status === "stopped",
+              "bg-yellow-600": status === "warning",
+              "bg-green-600": status === "running"
+            })}/>
+            {$(`dashboard.info.status.${status}`)}
           </Badge>
         </div>
         <ControlButtonGroup className="max-lg:col-span-full max-lg:pt-3 lg:pb-4 lg:pr-4 max-lg:border-t max-lg:flex-row-reverse lg:self-end max-lg:justify-end lg:justify-self-end"/>

@@ -20,6 +20,7 @@ import { WHITELIST_KEY } from "./player-utils";
 import { useSetWhitelistEnabled } from "./use-set-whitelist-enabled";
 import { emitter } from "@/lib/emitter";
 import { monacoSettingsOptions } from "@/lib/settings";
+import { revalidateBeforePaint } from "@/lib/swr";
 import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 
@@ -33,10 +34,11 @@ export function WhitelistSheet({
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string>();
+  const [isSaving, setIsSaving] = useState(false);
   const { theme } = useTheme();
   const setWhitelistEnabled = useSetWhitelistEnabled();
   const { data, error, isValidating, mutate } = useSWR<APIResponse<WhitelistResponse>, AxiosError>(open ? WHITELIST_KEY : null, {
-    dedupingInterval: 0,
+    use: [revalidateBeforePaint],
     onError(e) {
       toastError(e, $("players.edit-whitelist.fetch.error"), [
         [401, $("common.error.401")],
@@ -45,7 +47,7 @@ export function WhitelistSheet({
     }
   });
   const value = draft ?? (data && JSON.stringify(data.whitelist, undefined, 2));
-  const readOnly = isValidating || !!error;
+  const readOnly = isValidating || isSaving || !!error;
 
   const handleOpenChange = (open: boolean) => {
     setOpen(open);
@@ -54,6 +56,7 @@ export function WhitelistSheet({
 
   const saveServerWhitelist = async () => {
     if(!value || readOnly) return;
+    setIsSaving(true);
     try {
       await sendPostRequest("/api/whitelist/write", JSON.parse(value));
       mutate(undefined, { revalidate: false });
@@ -65,11 +68,13 @@ export function WhitelistSheet({
         [401, $("common.error.401")],
         [500, $("common.error.500")]
       ]);
+    } finally {
+      setIsSaving(false);
     }
   };
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
+    <Sheet open={open} onOpenChange={(open) => !isSaving && handleOpenChange(open)}>
       <SheetTrigger asChild={asChild}>{children}</SheetTrigger>
       <SheetContent>
         <SheetHeader>
@@ -102,6 +107,7 @@ export function WhitelistSheet({
           <Button
             variant="destructive"
             className="cursor-pointer"
+            disabled={isSaving}
             onClick={() => setWhitelistEnabled(false)}>
             {$("players.disable-whitelist")}
           </Button>

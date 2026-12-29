@@ -76,3 +76,43 @@ it("keeps loads, saves and resets scoped to the selected dimension", async () =>
   expect(api.sendGetRequest).toHaveBeenLastCalledWith("/api/gamerules/nether");
   expect(api.sendPostRequest).toHaveBeenCalledOnce();
 });
+
+it("initializes a cached dimension independently while the saved dimension is reloading", async () => {
+  const user = userEvent.setup();
+  const reload = Promise.withResolvers<void>();
+  const switchTo = async (dimension: string) => {
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: `[gamerules.dimension.${dimension}]` }));
+    await waitFor(() => expect(screen.getByRole("spinbutton")).toBeEnabled());
+  };
+  api.sendPostRequest.mockClear();
+  api.sendGetRequest.mockImplementation(async (path: string) => {
+    if(
+      path === "/api/gamerules/overworld"
+      && api.sendPostRequest.mock.calls.length
+    ) {
+      await reload.promise;
+      return { gamerules: { randomTickSpeed: 7, keepInventory: false } };
+    }
+    return { gamerules: { randomTickSpeed: 3, keepInventory: false } };
+  });
+  renderWithSWR(<Gamerules />);
+  await screen.findByRole("spinbutton");
+  await switchTo("nether");
+  await switchTo("overworld");
+  const input = screen.getByRole("spinbutton");
+  await user.clear(input);
+  await user.type(input, "7");
+  await user.click(screen.getByText("[dialog.save]"));
+  await waitFor(() => expect(input).toBeDisabled());
+
+  await switchTo("nether");
+  expect(screen.getByRole("spinbutton")).toHaveValue(3);
+  await user.click(screen.getByRole("switch"));
+  await user.click(screen.getByText("[dialog.save]"));
+  expect(api.sendPostRequest).toHaveBeenLastCalledWith(
+    "/api/gamerules/nether",
+    { gamerules: { randomTickSpeed: 3, keepInventory: true } }
+  );
+  await act(async () => reload.resolve());
+});

@@ -64,7 +64,7 @@ export const columns: ColumnDef<Log>[] = [
             title={$("logs.action.delete")}
             disabled={name.endsWith(".log")}
             onClick={async () => {
-              if(await deleteLog(name)) mutate(LOGS_KEY);
+              if(await deleteLog(name) !== "failed") mutate(LOGS_KEY);
             }}>
             <Trash2 />
           </Button>

@@ -13,6 +13,7 @@ import {
   Trash2 
 } from "lucide-react";
 import { SubPage } from "../sub-page";
+import { VersionError } from "../version-error";
 import { Alert } from "@/components/alert";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
@@ -96,6 +97,7 @@ export default function PermissionGroups() {
     mutate(USER_GROUPS_KEY, undefined);
   };
 
+  if(versionCtx === null) return <VersionError />;
   if(!versionCtx || (versionCtx.luckPerms && groups === undefined)) return <></>;
 
   return (

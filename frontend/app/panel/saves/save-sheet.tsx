@@ -44,10 +44,12 @@ const formSchema = z.object({
 
 export function SaveSheet({
   save,
+  readOnly,
   children,
   asChild
 }: PropsWithChildren & {
   save: Save
+  readOnly: boolean
   asChild?: boolean
 }) {
   const { mutate } = useSWRConfig();
@@ -65,6 +67,7 @@ export function SaveSheet({
   const { trigger } = useTrigger();
 
   const handleSubmit = async (values: z.infer<typeof formSchema>) => {
+    if(readOnly) return;
     try {
       values.displayName = stringToBase64(values.displayName); // Use base64 to avoid encoding issue
       const nameOnly = serverType === "Pumpkin"
@@ -252,6 +255,7 @@ export function SaveSheet({
             <SheetClose asChild>
               <Button
                 type="submit"
+                disabled={readOnly}
                 className="cursor-pointer">
                 {$("dialog.save")}
               </Button>

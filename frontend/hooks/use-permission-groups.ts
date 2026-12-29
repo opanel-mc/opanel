@@ -2,6 +2,7 @@ import type { AxiosError } from "axios";
 import type { APIResponse, LuckPermsGroupsResponse } from "@/lib/types";
 import useSWR from "swr";
 import { toastError } from "@/lib/api";
+import { revalidateBeforePaint } from "@/lib/swr";
 import { $ } from "@/lib/i18n";
 
 export const GROUPS_KEY = "/api/luckperms/groups";
@@ -22,6 +23,7 @@ export function onGroupError(e: AxiosError) {
 
 export function usePermissionGroups(enabled = true) {
   return useSWR<APIResponse<LuckPermsGroupsResponse>, AxiosError>(enabled ? GROUPS_KEY : null, {
+    use: [revalidateBeforePaint],
     onError: onGroupError
   });
 }

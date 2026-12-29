@@ -27,7 +27,7 @@ import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 
 export default function Saves() {
-  const { data, error, mutate } = useSaves();
+  const { data, error, isValidating, mutate } = useSaves();
   const [uploadVisible, setUploadVisible] = useState(false);
   const [uploadName, setUploadName] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -129,7 +129,9 @@ export default function Saves() {
           </AlertDialog>
         </div>
         <div className="pt-2 max-lg:flex grid flex-col grid-cols-3 max-xl:grid-cols-2 gap-4">
-          {data?.saves.map((save) => <SaveCard save={save} key={save.name}/>)}
+          {data?.saves.map((save) => (
+            <SaveCard save={save} readOnly={isValidating || !!error} key={save.name}/>
+          ))}
         </div>
       </div>
     </SubPage>

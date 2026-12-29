@@ -94,7 +94,7 @@ export async function deleteLog(name: string) {
   try {
     await sendDeleteRequest(`${LOGS_KEY}/${name}`);
     toast.success($("logs.action.delete.success"));
-    return true;
+    return "deleted";
   } catch (e: any) {
     toastError(e, $("logs.action.delete.error"), [
       [400, $("common.error.400")],
@@ -102,6 +102,6 @@ export async function deleteLog(name: string) {
       [403, $("logs.action.delete.error.403")],
       [404, $("logs.action.delete.error.404")]
     ]);
-    return false;
+    return e.status === 404 ? "missing" : "failed";
   }
 }
