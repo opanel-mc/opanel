@@ -1,4 +1,5 @@
 import type { LuckPermsGroup } from "@/lib/types";
+import { useSWRConfig } from "swr";
 import { type PropsWithChildren, useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, X } from "lucide-react";
@@ -25,6 +26,7 @@ import {
   SelectValue 
 } from "@/components/ui/select";
 import { $ } from "@/lib/i18n";
+import { isGroupKey } from "@/hooks/use-permission-groups";
 import {
   addParent,
   addPermission,
@@ -86,6 +88,7 @@ function CreateNodeForm({
 }: CreateNodeDialogProps & {
   onSaved: () => void
 }) {
+  const { mutate } = useSWRConfig();
   const formId = useId();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -127,7 +130,9 @@ function CreateNodeForm({
       );
       saved = await editMeta(groupName, undefined, { ...data, key, value: true });
     }
-    if(saved) onSaved();
+    if(!saved) return;
+    onSaved();
+    mutate(isGroupKey);
   };
 
   return (

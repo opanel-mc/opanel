@@ -2,7 +2,6 @@ import type { LuckPermsNode } from "@/lib/types";
 import { format, parse } from "date-format-parse";
 import { toast } from "sonner";
 import { sendDeleteRequest, sendPatchRequest, sendPostRequest, toastError } from "@/lib/api";
-import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
 
 type NodeData = Pick<LuckPermsNode, "key" | "value" | "contexts" | "expiry">;
@@ -47,7 +46,6 @@ export async function createGroup(name: string) {
   try {
     await sendPostRequest("/api/luckperms/groups", { name });
     toast.success($("permissions.groups.created", name));
-    emitter.emit("refresh-data");
     return true;
   } catch (e: any) {
     toastError(e, $("permissions.write.error"), [
@@ -66,7 +64,6 @@ export async function deleteGroup(name: string) {
   try {
     await sendDeleteRequest(`/api/luckperms/groups/${encodeURIComponent(name)}`);
     toast.success($("permissions.groups.deleted", name));
-    emitter.emit("refresh-data");
     return true;
   } catch (e: any) {
     toastError(e, $("permissions.write.error"), [
@@ -92,7 +89,6 @@ export async function addPermission(groupName: string, node: NodeData) {
       expiry: node.expiry
     });
     toast.success($("permissions.nodes.saved"));
-    emitter.emit("refresh-data");
     return true;
   } catch (e: any) {
     toastError(e, $("permissions.write.error"), [
@@ -119,7 +115,6 @@ export async function editPermission(groupName: string, previous: LuckPermsNode,
       previous: getNodeData(previous)
     });
     toast.success($("permissions.nodes.saved"));
-    emitter.emit("refresh-data");
     return true;
   } catch (e: any) {
     toastError(e, $("permissions.write.error"), [
@@ -145,7 +140,7 @@ export async function removePermission(groupName: string, node: LuckPermsNode) {
       expiry: node.expiry
     });
     toast.success($("permissions.nodes.removed"));
-    emitter.emit("refresh-data");
+    return true;
   } catch (e: any) {
     toastError(e, $("permissions.write.error"), [
       [400, $("common.error.400")],
@@ -155,6 +150,7 @@ export async function removePermission(groupName: string, node: LuckPermsNode) {
       [500, $("common.error.500")],
       [503, $("permissions.error.503")]
     ]);
+    return false;
   }
 }
 
@@ -168,7 +164,6 @@ export async function addParent(groupName: string, parent: string, contexts: Nod
       expiry
     });
     toast.success($("permissions.nodes.saved"));
-    emitter.emit("refresh-data");
     return true;
   } catch (e: any) {
     toastError(e, $("permissions.write.error"), [
@@ -194,7 +189,7 @@ export async function removeParent(groupName: string, node: LuckPermsNode) {
       expiry: node.expiry
     });
     toast.success($("permissions.nodes.removed"));
-    emitter.emit("refresh-data");
+    return true;
   } catch (e: any) {
     toastError(e, $("permissions.write.error"), [
       [400, $("common.error.400")],
@@ -204,6 +199,7 @@ export async function removeParent(groupName: string, node: LuckPermsNode) {
       [500, $("common.error.500")],
       [503, $("permissions.error.503")]
     ]);
+    return false;
   }
 }
 
@@ -216,7 +212,6 @@ export async function editMeta(groupName: string, previous?: LuckPermsNode, node
       node
     });
     toast.success(node ? $("permissions.nodes.saved") : $("permissions.nodes.removed"));
-    emitter.emit("refresh-data");
     return true;
   } catch (e: any) {
     toastError(e, $("permissions.write.error"), [

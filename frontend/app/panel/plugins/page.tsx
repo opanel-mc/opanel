@@ -1,10 +1,10 @@
 "use client";
 
-import type { Plugin, PluginsResponse } from "@/lib/types";
+import type { AxiosError } from "axios";
+import type { APIResponse, Plugin, PluginsResponse } from "@/lib/types";
+import useSWR from "swr";
 import {
   type DragEvent, 
-  useContext, 
-  useEffect, 
   useMemo, 
   useRef, 
   useState 
@@ -22,14 +22,14 @@ import { toast } from "sonner";
 import download from "downloadjs";
 import { SubPage } from "../sub-page";
 import { changeSettings, getSettings, type SettingsStorageType } from "@/lib/settings";
+import { useLoadingDone } from "@/hooks/use-loading-done";
 import { $ } from "@/lib/i18n";
 import { useKeydown } from "@/hooks/use-keydown";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Button } from "@/components/ui/button";
-import { emitter } from "@/lib/emitter";
-import { sendGetRequest, toastError, uploadFile } from "@/lib/api";
-import { VersionContext } from "@/contexts/api-context";
+import { PLUGINS_KEY } from "./plugin-utils";
+import { toastError, uploadFile } from "@/lib/api";
 import { DataTable } from "@/components/data-table";
 import { disabledPluginColumns, enabledPluginColumns } from "./columns";
 import { base64ToString, cn } from "@/lib/utils";
@@ -83,9 +83,6 @@ function PluginUploadDialog({
 export default function Plugins() {
   type TabValueType = SettingsStorageType["state.plugins.tab"];
 
-  const versionCtx = useContext(VersionContext);
-  const [plugins, setPlugins] = useState<Plugin[]>([]);
-  const [folderPath, setFolderPath] = useState("");
   const [currentTab, setCurrentTab] = useState<TabValueType>(getSettings("state.plugins.tab"));
   const [searchString, setSearchString] = useState("");
   const [uploadVisible, setUploadVisible] = useState(false);
@@ -93,6 +90,20 @@ export default function Plugins() {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const dragDepthRef = useRef(0);
+
+  const { data, error, mutate } = useSWR<APIResponse<PluginsResponse>, AxiosError>(PLUGINS_KEY, {
+    onError(e) {
+      toastError(e, $("plugins.fetch.error"), [
+        [400, $("common.error.400")],
+        [401, $("common.error.401")]
+      ]);
+    }
+  });
+  useLoadingDone(!!data || !!error);
+
+  const plugins = useMemo(() => (
+    [...(data?.plugins ?? [])].sort((a, b) => a.name.localeCompare(b.name))
+  ), [data]);
   const enabledPlugins = useMemo(() => [
     ...plugins.filter(({ name, fileName, enabled }) => (
       (
@@ -117,23 +128,6 @@ export default function Plugins() {
   const resetDragState = () => {
     dragDepthRef.current = 0;
     setUploadVisible(false);
-  };
-
-  const fetchPluginList = async () => {
-    if(!versionCtx) return;
-
-    try {
-      const res = await sendGetRequest<PluginsResponse>("/api/plugins");
-      setPlugins(res.plugins.sort((a, b) => a.name.localeCompare(b.name)));
-      setFolderPath(res.folderPath);
-    } catch (e: any) {
-      toastError(e, $("plugins.fetch.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")]
-      ]);
-    } finally {
-      emitter.emit("loading-done");
-    }
   };
 
   const handleExportList = () => {
@@ -167,10 +161,10 @@ export default function Plugins() {
 
     setUploadName(file.name);
     try {
-      await uploadFile("/api/plugins", file, (progress) => {
+      await uploadFile(PLUGINS_KEY, file, (progress) => {
         setUploadProgress(progress < 1 ? progress : null);
       });
-      fetchPluginList();
+      mutate();
     } catch (e: any) {
       toastError(e, $("plugins.action.upload.error"), [
         [400, $("plugins.action.upload.error.400")],
@@ -185,16 +179,6 @@ export default function Plugins() {
     fileList && handleUpload(fileList[0]);
     setUploadDialogOpen(false);
   };
-
-  useEffect(() => {
-    fetchPluginList();
-
-    emitter.on("refresh-data", () => fetchPluginList());
-    return () => {
-      emitter.removeAllListeners("refresh-data");
-    };
-  // oxlint-disable-next-line react/exhaustive-deps
-  }, [versionCtx]);
 
   useKeydown("ArrowRight", { ctrl: true }, () => setCurrentTab("enabled-list"));
   useKeydown("ArrowLeft", { ctrl: true }, () => setCurrentTab("disabled-list"));
@@ -241,7 +225,7 @@ export default function Plugins() {
 
       <div className="flex flex-col gap-3">
         <div className="flex max-lg:flex-col justify-between items-end max-lg:gap-4">
-          <span className="text-sm text-muted-foreground">{$("plugins.hint", folderPath)}</span>
+          <span className="text-sm text-muted-foreground">{$("plugins.hint", data?.folderPath ?? "")}</span>
           {uploadProgress && (
             <div className="w-72 self-end max-md:w-full flex flex-col justify-end items-end gap-2">
               {$("plugins.progress.label", uploadName)}
@@ -261,7 +245,7 @@ export default function Plugins() {
               <Button
                 variant="ghost"
                 title={$("plugins.action.refresh")}
-                onClick={() => emitter.emit("refresh-data")}>
+                onClick={() => mutate()}>
                 <RotateCw />
               </Button>
               <Button
@@ -310,7 +294,7 @@ export default function Plugins() {
               <Button
                 variant="ghost"
                 title={$("plugins.action.refresh")}
-                onClick={() => emitter.emit("refresh-data")}>
+                onClick={() => mutate()}>
                 <RotateCw />
               </Button>
               <InputGroup>

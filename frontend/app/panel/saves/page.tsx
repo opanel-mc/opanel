@@ -1,15 +1,15 @@
 "use client";
 
-import type { Save, SavesResponse } from "@/lib/types";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Earth, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { SubPage } from "../sub-page";
 import { SaveCard } from "./save-card";
-import { sendGetRequest, toastError, uploadFile } from "@/lib/api";
+import { toastError, uploadFile } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
-import { emitter } from "@/lib/emitter";
+import { useLoadingDone } from "@/hooks/use-loading-done";
+import { SAVES_KEY, useSaves } from "@/hooks/use-saves";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -27,25 +27,13 @@ import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 
 export default function Saves() {
-  const [saves, setSaves] = useState<Save[]>([]);
+  const { data, error, isValidating, mutate } = useSaves();
   const [uploadVisible, setUploadVisible] = useState(false);
   const [uploadName, setUploadName] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
 
-  const fetchServerWorlds = async () => {
-    try {
-      const res = await sendGetRequest<SavesResponse>("/api/saves");
-      setSaves(res.saves);
-    } catch (e: any) {
-      toastError(e, $("saves.fetch.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")]
-      ]);
-    } finally {
-      emitter.emit("loading-done");
-    }
-  };
+  useLoadingDone(!!data || !!error);
 
   const handleUpload = async (file: File) => {
     setUploadVisible(false);
@@ -57,10 +45,10 @@ export default function Saves() {
 
     setUploadName(file.name);
     try {
-      await uploadFile("/api/saves", file, (progress) => {
+      await uploadFile(SAVES_KEY, file, (progress) => {
         setUploadProgress(progress < 1 ? progress : null);
       });
-      fetchServerWorlds();
+      mutate();
     } catch (e: any) {
       toastError(e, $("saves.upload.error"), [
         [400, $("saves.upload.error.400")],
@@ -71,15 +59,6 @@ export default function Saves() {
       ]);
     }
   };
-
-  useEffect(() => {
-    fetchServerWorlds();
-
-    emitter.on("refresh-data", () => fetchServerWorlds());
-    return () => {
-      emitter.removeAllListeners("refresh-data");
-    };
-  }, []);
 
   return (
     <SubPage
@@ -150,7 +129,9 @@ export default function Saves() {
           </AlertDialog>
         </div>
         <div className="pt-2 max-lg:flex grid flex-col grid-cols-3 max-xl:grid-cols-2 gap-4">
-          {saves.map((save, i) => <SaveCard save={save} key={i}/>)}
+          {data?.saves.map((save) => (
+            <SaveCard save={save} readOnly={isValidating || !!error} key={save.name}/>
+          ))}
         </div>
       </div>
     </SubPage>

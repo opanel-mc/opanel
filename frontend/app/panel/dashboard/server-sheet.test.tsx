@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach, 
@@ -8,7 +8,8 @@ import {
   it, 
   vi 
 } from "vitest";
-import { sendGetRequest, sendPostRequest } from "@/lib/api";
+import { renderWithSWR } from "@/test/swr-helper";
+import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
 import { base64ToString, stringToBase64 } from "@/lib/utils";
 import { ServerSheet } from "./server-sheet";
 
@@ -49,7 +50,7 @@ describe("server sheet", () => {
 
   it("submits edited values for properties whose keys contain dots", async () => {
     const user = userEvent.setup();
-    render(
+    renderWithSWR(
       <ServerSheet asChild>
         <button type="button">open properties</button>
       </ServerSheet>
@@ -100,7 +101,7 @@ describe("server sheet", () => {
       properties: stringToBase64(firstOrder)
     } as never);
 
-    render(
+    renderWithSWR(
       <ServerSheet asChild>
         <button type="button">open properties</button>
       </ServerSheet>
@@ -134,6 +135,33 @@ describe("server sheet", () => {
     expect(submitted).not.toContain("query.port=25566");
   });
 
+  it("blocks a stale properties rewrite when refetching the file fails", async () => {
+    const user = userEvent.setup();
+    renderWithSWR(
+      <ServerSheet asChild>
+        <button type="button">open properties</button>
+      </ServerSheet>
+    );
+
+    const open = screen.getByRole("button", { name: "open properties" });
+    await user.click(open);
+    const port = await screen.findByLabelText("server-port");
+    await user.clear(port);
+    await user.type(port, "25566");
+    await user.keyboard("{Escape}");
+
+    vi.mocked(sendGetRequest).mockRejectedValueOnce({ status: 500 });
+    await user.click(open);
+    await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
+    expect(screen.getByRole("button", { name: "[dialog.save]" })).toBeDisabled();
+    expect(sendPostRequest).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    await user.click(open);
+    await waitFor(() => expect(screen.getByRole("button", { name: "[dialog.save]" })).toBeEnabled());
+    expect(screen.getByLabelText("server-port")).toHaveValue(25566);
+  });
+
   it("keeps edits to custom keys containing apostrophes", async () => {
     const user = userEvent.setup();
     vi.mocked(sendGetRequest).mockResolvedValueOnce({
@@ -143,7 +171,7 @@ describe("server sheet", () => {
       ].join("\n"))
     } as never);
 
-    render(
+    renderWithSWR(
       <ServerSheet asChild>
         <button type="button">open properties</button>
       </ServerSheet>
@@ -175,7 +203,7 @@ describe("server sheet", () => {
       ].join("\n"))
     } as never);
 
-    render(
+    renderWithSWR(
       <ServerSheet asChild>
         <button type="button">open properties</button>
       </ServerSheet>
@@ -204,7 +232,7 @@ describe("server sheet", () => {
       ].join("\n"))
     } as never);
 
-    render(
+    renderWithSWR(
       <ServerSheet asChild>
         <button type="button">open properties</button>
       </ServerSheet>
@@ -232,7 +260,7 @@ describe("server sheet", () => {
       properties: stringToBase64("=orphan")
     } as never);
 
-    render(
+    renderWithSWR(
       <ServerSheet asChild>
         <button type="button">open properties</button>
       </ServerSheet>
@@ -262,7 +290,7 @@ describe("server sheet", () => {
       ].join("\n"))
     } as never);
 
-    render(
+    renderWithSWR(
       <ServerSheet asChild>
         <button type="button">open properties</button>
       </ServerSheet>
@@ -310,7 +338,7 @@ describe("server sheet", () => {
       ].join("\n"))
     } as never);
 
-    render(
+    renderWithSWR(
       <ServerSheet asChild>
         <button type="button">open properties</button>
       </ServerSheet>
@@ -344,7 +372,7 @@ describe("server sheet", () => {
       ].join("\n"))
     } as never);
 
-    render(
+    renderWithSWR(
       <ServerSheet asChild>
         <button type="button">open properties</button>
       </ServerSheet>
@@ -381,7 +409,7 @@ describe("server sheet", () => {
       ].join("\n"))
     } as never);
 
-    render(
+    renderWithSWR(
       <ServerSheet asChild>
         <button type="button">open properties</button>
       </ServerSheet>

@@ -1,11 +1,17 @@
 "use client";
 
-import type { Player, Save, SavesResponse } from "@/lib/types";
+import type { Player } from "@/lib/types";
 import type { MapCanvasHandle } from "./map-canvas";
 import type { RenderSettings } from "@/lib/map/tile-worker-protocol";
 import type { PlayerMoveData } from "@/lib/ws/players";
 import dynamic from "next/dynamic";
-import { type PropsWithChildren, useEffect, useRef, useState } from "react";
+import {
+  type PropsWithChildren,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from "react";
 import {
   House, 
   MapPinned, 
@@ -41,10 +47,12 @@ import {
 } from "@/components/ui/popover";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
-import { sendGetRequest, toastError } from "@/lib/api";
+import { toastError } from "@/lib/api";
 import { $ } from "@/lib/i18n";
 import { changeSettings, getSettings } from "@/lib/settings";
 import { DEFAULT_ZOOM } from "@/hooks/use-map-tiles";
+import { useSaves } from "@/hooks/use-saves";
+import { useLoadingDone } from "@/hooks/use-loading-done";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PlayersClient } from "@/lib/ws/players";
 import { emitter } from "@/lib/emitter";
@@ -174,8 +182,10 @@ function MapPlayerList({
 }
 
 export default function ServerMap() {
-  const [saves, setSaves] = useState<Save[]>([]);
-  const [save, setSave] = useState<string>("");
+  const { data, error } = useSaves();
+  const [selectedSave, setSelectedSave] = useState("");
+  const saves = useMemo(() => data?.saves.filter((item) => item.isPrimaryWorld) ?? [], [data]);
+  const save = saves.find(({ name }) => name === selectedSave)?.name ?? saves[0]?.name ?? "";
   const [coord, setCoord] = useState<{ x: number, z: number } | null>(null);
   const [settings, setSettings] = useState<RenderSettings>(getSettings("map.render-settings"));
   const [fps, setFps] = useState(0);
@@ -187,28 +197,12 @@ export default function ServerMap() {
   const showPlayers = !isPumpkin(serverType) && settings.showPlayers;
   const mapPlayers = showPlayers && save ? players?.filter(({ position }) => position.save === save) : undefined;
 
-  const fetchServerWorlds = async () => {
-    try {
-      const { saves } = await sendGetRequest<SavesResponse>("/api/saves");
-      const filteredSaves = saves.filter((item) => item.isPrimaryWorld);
-      setSaves(filteredSaves);
-      setSave(filteredSaves[0]?.name ?? "");
-    } catch (e: any) {
-      toastError(e, $("saves.fetch.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")]
-      ]);
-    }
-  };
+  useLoadingDone(!!error || (!!data && !save));
 
   const handleSettingsChange = (newSettings: RenderSettings) => {
     setSettings(newSettings);
     changeSettings("map.render-settings", newSettings);
   };
-
-  useEffect(() => {
-    fetchServerWorlds();
-  }, []);
 
   useEffect(() => {
     if(!settings.debugMode) setFps(0);
@@ -323,7 +317,7 @@ export default function ServerMap() {
         )}
 
         <div className="absolute bottom-6 left-6 min-w-xs border max-sm:min-w-40 h-10 rounded-lg flex max-sm:flex-row-reverse items-center bg-accent shadow-xl">
-          <Select value={save} onValueChange={setSave}>
+          <Select value={save} onValueChange={setSelectedSave}>
             <SelectTrigger className="w-38 shrink-0 px-4 border-0 outline-none ring-0! max-sm:hidden bg-transparent! cursor-pointer">
               <SelectValue>
                 <span className="truncate">{save}</span>

@@ -1,7 +1,9 @@
 "use client";
 
+import type { AxiosError } from "axios";
+import type { APIResponse } from "@/lib/types";
+import useSWR from "swr";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { SiModelcontextprotocol } from "@icons-pack/react-simple-icons";
 import { Copy } from "lucide-react";
@@ -12,9 +14,8 @@ import { cn, copyToClipboard } from "@/lib/utils";
 import { googleSansCode } from "@/lib/fonts";
 import { Button } from "@/components/ui/button";
 import { monacoSettingsOptions } from "@/lib/settings";
-import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
+import { sendPostRequest, toastError } from "@/lib/api";
 import { Input } from "@/components/ui/input";
-import { emitter } from "@/lib/emitter";
 import { GenerateTokenDialog } from "./generate-token-dialog";
 import { ConfigItem, ConfigSection } from "@/components/config-item";
 import { useLoadingDone } from "@/hooks/use-loading-done";
@@ -37,43 +38,36 @@ const mcpConfigJsonTemplate = `{
 
 export default function MCPConfiguration() {
   const { theme } = useTheme();
-  const [enabled, setEnabled] = useState(false);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
 
   const mcpConfigJson = mcpConfigJsonTemplate
     .replace("{0}", typeof window === "undefined" ? "" : window.location.origin)
     .replace("{1}", `{${$("mcp.config.access-token-placeholder")}}`);
 
-  const fetchMcpEnabled = async () => {
-    try {
-      const { enabled: mcpEnabled } = await sendGetRequest<{ enabled: boolean }>("/api/mcp");
-      setEnabled(mcpEnabled);
-    } catch (e: any) {
+  const { data, error, mutate } = useSWR<APIResponse<{ enabled: boolean }>, AxiosError>("/api/mcp", {
+    onError(e) {
       toastError(e, $("mcp.fetch-enabled.error"), [
         [401, $("common.error.401")],
         [500, $("common.error.500")]
       ]);
     }
-  };
-
-  const fetchMaskedAccessToken = async () => {
-    try {
-      const { maskedAccessToken } = await sendGetRequest<{
-        maskedAccessToken: string | null
-      }>("/api/mcp/token");
-      setAccessToken(maskedAccessToken);
-    } catch (e: any) {
+  });
+  const { data: token, error: tokenError, mutate: refreshToken } = useSWR<
+    APIResponse<{ maskedAccessToken: string | null }>,
+    AxiosError
+  >("/api/mcp/token", {
+    onError(e) {
       toastError(e, $("mcp.fetch-token.error"), [
         [401, $("common.error.401")],
         [500, $("common.error.500")]
       ]);
     }
-  };
+  });
+  const enabled = data?.enabled ?? false;
 
   const handleToggleMcp = async (enabled: boolean) => {
     try {
       await sendPostRequest(`/api/mcp?enabled=${enabled ? "1" : "0"}`);
-      setEnabled(enabled);
+      mutate((current) => current && { ...current, enabled }, { revalidate: false });
     } catch (e: any) {
       toastError(e, enabled ? $("mcp.toggle.enable.error") : $("mcp.toggle.disable.error"), [
         [400, $("common.error.400")],
@@ -84,14 +78,7 @@ export default function MCPConfiguration() {
     }
   };
 
-  useEffect(() => {
-    fetchMcpEnabled();
-    fetchMaskedAccessToken();
-
-    emitter.on("refresh-data", () => fetchMaskedAccessToken());
-  }, []);
-
-  useLoadingDone();
+  useLoadingDone((!!data || !!error) && (!!token || !!tokenError));
 
   return (
     <SubPage
@@ -106,10 +93,13 @@ export default function MCPConfiguration() {
           description={$("mcp.item.enabled.description")}>
           <Switch
             disabled={
-              process.env.NODE_ENV !== "development"
-              && window.location.protocol !== "https:"
-              && window.location.hostname !== "localhost"
-              && !window.location.hostname.startsWith("192.168.")
+              !data
+              || (
+                process.env.NODE_ENV !== "development"
+                && window.location.protocol !== "https:"
+                && window.location.hostname !== "localhost"
+                && !window.location.hostname.startsWith("192.168.")
+              )
             }
             checked={enabled}
             onCheckedChange={(enabled) => handleToggleMcp(enabled)}/>
@@ -120,9 +110,10 @@ export default function MCPConfiguration() {
           <div className="w-full flex gap-2">
             <Input
               className={cn("flex-1 disabled:opacity-100", googleSansCode.className)}
-              value={accessToken ?? $("mcp.token.not-generated")}
+              value={token ? token.maskedAccessToken ?? $("mcp.token.not-generated") : ""}
+              placeholder={tokenError ? $("mcp.fetch-token.error") : undefined}
               disabled/>
-            <GenerateTokenDialog asChild>
+            <GenerateTokenDialog onGenerated={() => refreshToken()} asChild>
               <Button className="cursor-pointer">
                 {$("mcp.token.generate")}
               </Button>

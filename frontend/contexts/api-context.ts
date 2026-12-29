@@ -14,9 +14,10 @@ function getAPIContext<R>() {
   return ctx;
 }
 
-export const VersionContext = getAPIContext<VersionResponse>();
+// Undefined while loading, null if the version request failed.
+export const VersionContext = React.createContext<APIResponse<VersionResponse> | null | undefined>(undefined);
 export const InfoContext = getAPIContext<InfoResponse>();
-export const EconomyContext = getAPIContext<EconomyResponse>();
+export const EconomyContext = getAPIContext<EconomyResponse & { refreshing: boolean }>();
 
 export const ExtensionsContext = React.createContext<ExtensionPage[]>([]);
 ExtensionsContext.displayName = "ExtensionsContext";

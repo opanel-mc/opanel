@@ -1,4 +1,3 @@
-import type { ServerPropertiesResponse } from "@/lib/types";
 import dynamic from "next/dynamic";
 import { useState, type PropsWithChildren } from "react";
 import { useTheme } from "next-themes";
@@ -15,12 +14,13 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
-import { base64ToString, stringToBase64 } from "@/lib/utils";
+import { sendPostRequest, toastError } from "@/lib/api";
+import { stringToBase64 } from "@/lib/utils";
 import { monacoSettingsOptions } from "@/lib/settings";
 import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 import { useRestartAlert } from "@/hooks/use-restart-alert";
+import { useServerProperties } from "./use-server-properties";
 
 const MonacoEditor = dynamic(() => import("@/components/monaco-editor"), { ssr: false });
 
@@ -33,34 +33,18 @@ export function PumpkinServerSheet({
   const { theme } = useTheme();
   const { restartAlert, openRestartAlert } = useRestartAlert();
   const [open, setOpen] = useState(false);
-  const [configuration, setConfiguration] = useState("");
-  const [hasChanged, setChanged] = useState(false);
-  const [isLoading, setLoading] = useState(false);
+  const [draft, setDraft] = useState<string>();
   const [isSaving, setSaving] = useState(false);
-
-  const fetchConfiguration = async () => {
-    setLoading(true);
-    setChanged(false);
-    try {
-      const response = await sendGetRequest<ServerPropertiesResponse>("/api/control/properties");
-      setConfiguration(base64ToString(response.properties));
-    } catch (e: any) {
-      setConfiguration("");
-      toastError(e, $("dashboard.pumpkin-server.fetch.error"), [
-        [401, $("common.error.401")],
-        [500, $("common.error.500")]
-      ]);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data, error, isValidating, mutate } = useServerProperties($("dashboard.pumpkin-server.fetch.error"));
+  const readOnly = data === undefined || !!error || isValidating;
+  const configuration = draft ?? data ?? "";
 
   const saveConfiguration = async () => {
     setSaving(true);
     try {
       await sendPostRequest("/api/control/properties", stringToBase64(configuration));
       toast.success($("dashboard.pumpkin-server.save.success"));
-      setChanged(false);
+      mutate(configuration, { revalidate: false });
       setOpen(false);
       openRestartAlert();
     } catch (e: any) {
@@ -80,7 +64,9 @@ export function PumpkinServerSheet({
         open={open}
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen);
-          if(nextOpen) fetchConfiguration();
+          if(!nextOpen) return;
+          setDraft(undefined);
+          mutate();
         }}>
         <SheetTrigger asChild={asChild}>{children}</SheetTrigger>
         <SheetContent>
@@ -96,7 +82,7 @@ export function PumpkinServerSheet({
           </SheetHeader>
           <div className="h-full flex flex-col">
             {
-              isLoading
+              isValidating
               ? (
                 <div className="size-full flex justify-center items-center">
                   <Spinner />
@@ -108,15 +94,13 @@ export function PumpkinServerSheet({
                   value={configuration}
                   theme={theme === "dark" ? "opanel-theme-dark" : "opanel-theme"}
                   options={{
+                    readOnly,
                     minimap: { enabled: false },
                     automaticLayout: true,
                     tabSize: 2,
                     ...monacoSettingsOptions
                   }}
-                  onChange={(value) => {
-                    setConfiguration(value ?? "");
-                    setChanged(true);
-                  }}/>
+                  onChange={(value) => setDraft(value ?? "")}/>
               )
             }
           </div>
@@ -129,7 +113,7 @@ export function PumpkinServerSheet({
             </SheetClose>
             <Button
               className="cursor-pointer"
-              disabled={!hasChanged || isLoading || isSaving}
+              disabled={configuration === data || readOnly || isSaving}
               onClick={() => saveConfiguration()}>
               {isSaving && <Spinner />}
               {$("dialog.save")}

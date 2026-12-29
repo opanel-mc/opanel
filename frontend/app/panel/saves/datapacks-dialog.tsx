@@ -1,4 +1,5 @@
-import { useRef, useState, type PropsWithChildren } from "react";
+import { useSWRConfig } from "swr";
+import { useState, type PropsWithChildren } from "react";
 import {
   Dialog,
   DialogClose,
@@ -11,11 +12,11 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { $ } from "@/lib/i18n";
+import { SAVES_KEY } from "@/hooks/use-saves";
 import { Switch } from "@/components/ui/switch";
 import { googleSansCode } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 import { sendPatchRequest, toastError } from "@/lib/api";
-import { emitter } from "@/lib/emitter";
 
 export function DatapacksDialog({
   saveName,
@@ -27,15 +28,14 @@ export function DatapacksDialog({
   datapacks: Record<string, boolean>
   asChild?: boolean
 }) {
+  const { mutate } = useSWRConfig();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const datapackMapRef = useRef(new Map(Object.entries(datapacks)));
-  const datapackList = Array.from(datapackMapRef.current);
+  const datapackList = Object.entries(datapacks);
 
   const toggleDatapack = async (datapack: string, enabled: boolean) => {
     try {
       await sendPatchRequest(`/api/saves/${saveName}?datapack=${datapack}&enabled=${enabled ? "1" : "0"}`);
-      datapackMapRef.current.set(datapack, enabled);
-      emitter.emit("refresh-data");
+      mutate(SAVES_KEY);
     } catch (e: any) {
       toastError(e, enabled ? $("saves.datapacks.toggle.enable.error", datapack) : $("saves.datapacks.toggle.disable.error", datapack), [
         [401, $("common.error.401")],
@@ -66,9 +66,9 @@ export function DatapacksDialog({
                 && !datapack.startsWith("mod:")
                 && datapack !== "vanilla"
               )), // built-in datapacks
-              datapackList.find(([datapack]) => datapack === "vanilla")!, // vanilla datapack
-            ].map(([datapack, enabled], i) => (
-              <div className="flex justify-between items-center" key={i}>
+              ...datapackList.filter(([datapack]) => datapack === "vanilla"), // vanilla datapack
+            ].map(([datapack, enabled]) => (
+              <div className="flex justify-between items-center" key={datapack}>
                 <span className={cn("text-sm", googleSansCode.className)}>{datapack}</span>
                 <Switch
                   checked={enabled}

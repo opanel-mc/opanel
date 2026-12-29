@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import {
   act, 
   cleanup, 
-  render, 
   screen, 
   waitFor 
 } from "@testing-library/react";
@@ -15,6 +14,7 @@ import {
   it, 
   vi 
 } from "vitest";
+import { renderWithSWR } from "@/test/swr-helper";
 import OpenAPI from "./page";
 
 const {
@@ -87,7 +87,7 @@ describe("Open API page", () => {
 
   it("copies a localized Markdown prompt containing only enabled interfaces", async () => {
     const user = userEvent.setup();
-    render(<OpenAPI />);
+    renderWithSWR(<OpenAPI />);
 
     const copyButton = await screen.findByRole("button", {
       name: "[open-api.prompt.copy]"
@@ -107,6 +107,23 @@ describe("Open API page", () => {
     expect(prompt).not.toContain("/open-api/logs");
   });
 
+  it("does not copy cached interface states while refreshing or after a failed refresh", async () => {
+    const { rerender } = renderWithSWR(<OpenAPI />);
+    const copy = () => screen.getByRole("button", { name: "[open-api.prompt.copy]" });
+    await waitFor(() => expect(copy()).toBeEnabled());
+    rerender(<></>);
+    const logs = Promise.withResolvers<never>();
+    sendGetRequestMock.mockImplementation(async (path: string) => (
+      path === "/api/open-api/logs" ? logs.promise : { enabled: true }
+    ));
+    rerender(<OpenAPI />);
+    expect(copy()).toBeDisabled();
+    await act(async () => logs.reject({ status: 500 }));
+    expect(toastErrorMock).toHaveBeenCalledOnce();
+    expect(copy()).toBeDisabled();
+    expect(copyToClipboardMock).not.toHaveBeenCalled();
+  });
+
   it("keeps copying disabled until every interface status is loaded", async () => {
     let resolveLogs: (value: { enabled: boolean }) => void = () => {};
     sendGetRequestMock.mockImplementation((route: string) => {
@@ -119,7 +136,7 @@ describe("Open API page", () => {
       return Promise.resolve({ enabled: true });
     });
 
-    render(<OpenAPI />);
+    renderWithSWR(<OpenAPI />);
 
     const copyButton = await screen.findByRole("button", {
       name: "[open-api.prompt.copy]"

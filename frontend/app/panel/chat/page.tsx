@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { v7 as uuidv7 } from "uuid";
 import { SubPage } from "../sub-page";
+import { VersionError } from "../version-error";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -249,6 +250,7 @@ export default function ChatPage() {
     }
   }, [push, versionCtx]);
 
+  if(versionCtx === null) return <VersionError />;
   if(!versionCtx || isPumpkin(versionCtx.serverType)) return <></>;
 
   return <ChatView />;

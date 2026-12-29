@@ -1,6 +1,8 @@
 import { sendPostRequest, toastError } from "@/lib/api";
 import { $ } from "@/lib/i18n";
 
+export const ECONOMY_KEY = "/api/economy";
+
 interface AmountRequestBody {
   amount: number
 }

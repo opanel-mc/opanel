@@ -1,13 +1,17 @@
 ﻿"use client";
 
+import type { AxiosError } from "axios";
+import type { APIResponse } from "@/lib/types";
+import useSWR from "swr";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Bot, Unplug } from "lucide-react";
 import { SubPage } from "../sub-page";
+import { revalidateBeforePaint } from "@/lib/swr";
 import { $ } from "@/lib/i18n";
 import { ConfigItem, ConfigSection } from "@/components/config-item";
 import { Switch } from "@/components/ui/switch";
-import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
+import { sendPostRequest, toastError } from "@/lib/api";
 import {
   Interface, 
   InterfaceDescription, 
@@ -22,50 +26,50 @@ import { copyToClipboard } from "@/lib/utils";
 import {
   generateOpenAPIPrompt,
   OPEN_API_INTERFACES,
-  type OpenAPIInterfaceName,
-  type OpenAPIInterfaceState
+  type OpenAPIInterfaceName
 } from "./interface-data";
 
-export default function OpenAPI() {
-  const [enabled, setEnabled] = useState(false);
-  const [interfaceStates, setInterfaceStates] = useState<OpenAPIInterfaceState>({});
-  const [updatingInterfaces, setUpdatingInterfaces] = useState<Set<OpenAPIInterfaceName>>(
-    () => new Set()
-  );
+type EnabledResponse = APIResponse<{ enabled: boolean }>;
 
-  const fetchOpenAPIEnabled = async () => {
-    try {
-      const { enabled: openAPIEnabled } = await sendGetRequest<{ enabled: boolean }>("/api/open-api");
-      setEnabled(openAPIEnabled);
-    } catch (e: any) {
-      toastError(e, $("open-api.fetch.error"), [
-        [401, $("common.error.401")],
-        [500, $("common.error.500")]
-      ]);
-    }
-  };
-
-  const fetchOpenAPIInterfaceEnabled = async (name: string) => {
-    try {
-      const { enabled: interfaceEnabled } = await sendGetRequest<{ enabled: boolean }>(`/api/open-api/${name}`);
-
-      setInterfaceStates((current) => ({
-        ...current,
-        [name]: interfaceEnabled
-      }));
-    } catch (e: any) {
+function useInterface(name: OpenAPIInterfaceName, enabled: boolean) {
+  return useSWR<EnabledResponse, AxiosError>(enabled ? `/api/open-api/${name}` : null, {
+    use: [revalidateBeforePaint],
+    onError(e) {
       toastError(e, `${$("open-api.fetch.error")} (${name})`, [
         [400, $("common.error.400")],
         [401, $("common.error.401")],
         [500, $("common.error.500")]
       ]);
     }
+  });
+}
+
+export default function OpenAPI() {
+  const { data, error, isValidating, mutate } = useSWR<EnabledResponse, AxiosError>("/api/open-api", {
+    use: [revalidateBeforePaint],
+    onError(e) {
+      toastError(e, $("open-api.fetch.error"), [
+        [401, $("common.error.401")],
+        [500, $("common.error.500")]
+      ]);
+    }
+  });
+  const enabled = data?.enabled ?? false;
+  const interfaces = {
+    info: useInterface("info", enabled),
+    monitor: useInterface("monitor", enabled),
+    plugins: useInterface("plugins", enabled),
+    players: useInterface("players", enabled),
+    logs: useInterface("logs", enabled)
   };
+  const [updatingInterfaces, setUpdatingInterfaces] = useState<Set<OpenAPIInterfaceName>>(
+    () => new Set()
+  );
 
   const handleToggleOpenAPI = async (enabled: boolean) => {
     try {
       await sendPostRequest(`/api/open-api?enabled=${enabled ? "1" : "0"}`);
-      setEnabled(enabled);
+      mutate((current) => current && { ...current, enabled }, { revalidate: false });
     } catch (e: any) {
       toastError(e, enabled ? $("open-api.toggle.enable.error") : $("open-api.toggle.disable.error"), [
         [400, $("common.error.400")],
@@ -83,10 +87,10 @@ export default function OpenAPI() {
 
     try {
       await sendPostRequest(`/api/open-api/${interfaceName}?enabled=${interfaceEnabled ? "1" : "0"}`);
-      setInterfaceStates((current) => ({
+      interfaces[interfaceName].mutate((current) => current && {
         ...current,
-        [interfaceName]: interfaceEnabled
-      }));
+        enabled: interfaceEnabled
+      }, { revalidate: false });
     } catch (e: any) {
       toastError(
         e,
@@ -106,22 +110,11 @@ export default function OpenAPI() {
     }
   };
 
-  useEffect(() => {
-    fetchOpenAPIEnabled();
-  }, []);
-
-  useEffect(() => {
-    setInterfaceStates({});
-
-    if(enabled) {
-      for(const { name } of OPEN_API_INTERFACES) {
-        fetchOpenAPIInterfaceEnabled(name);
-      }
-    }
-  }, [enabled]);
-
-  const interfaceStatesLoaded = OPEN_API_INTERFACES.every(
-    ({ name }) => interfaceStates[name] !== undefined
+  const interfaceStates = Object.fromEntries(
+    OPEN_API_INTERFACES.map(({ name }) => [name, interfaces[name].data?.enabled])
+  );
+  const interfaceStatesLoaded = !isValidating && !error && OPEN_API_INTERFACES.every(
+    ({ name }) => interfaceStates[name] !== undefined && !interfaces[name].isValidating && !interfaces[name].error
   );
 
   const handleCopyPrompt = () => {
@@ -130,7 +123,7 @@ export default function OpenAPI() {
     copyToClipboard(generateOpenAPIPrompt(interfaceStates, window.location.origin));
   };
 
-  useLoadingDone();
+  useLoadingDone(!!data || !!error);
 
   return (
     <SubPage
@@ -142,6 +135,7 @@ export default function OpenAPI() {
       <ConfigSection>
         <ConfigItem name={$("open-api.item.enabled")}>
           <Switch
+            disabled={!data || updatingInterfaces.size > 0}
             checked={enabled}
             onCheckedChange={(enabled) => handleToggleOpenAPI(enabled)}/>
         </ConfigItem>

@@ -1,5 +1,4 @@
 import type { z } from "zod";
-import type { ServerPropertiesResponse } from "@/lib/types";
 import Link from "next/link";
 import {
   Fragment, 
@@ -29,8 +28,8 @@ import {
   getServerPropertiesWikiUrl,
   type ServerProperties
 } from "@/lib/server-config";
-import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
-import { base64ToString, objectToMap, stringToBase64 } from "@/lib/utils";
+import { sendPostRequest, toastError } from "@/lib/api";
+import { objectToMap, stringToBase64 } from "@/lib/utils";
 import {
   Field,
   FieldContent,
@@ -44,6 +43,7 @@ import { Input } from "@/components/ui/input";
 import { $ } from "@/lib/i18n";
 import { Text } from "@/components/i18n-text";
 import { useRestartAlert } from "@/hooks/use-restart-alert";
+import { useServerProperties } from "./use-server-properties";
 
 // RHF strips quotes/brackets from field paths and treats dots as nesting, so turn
 // the original key into an injective name without path-significant characters.
@@ -61,9 +61,32 @@ export function ServerSheet({
   const { restartAlert, openRestartAlert } = useRestartAlert();
   const language = getSettings("system.language");
   const serverPropertiesPresets = useMemo(() => getServerPropertiesPresets(language), [language]);
-  const [properties, setProperties] = useState<ServerProperties>({});
-  const [hasChanged, setChanged] = useState<boolean>(false);
-  const fieldEntries = useMemo(() => Array.from(objectToMap(properties).entries()), [properties]);
+  const { data: rawProperties, error, isValidating, mutate } = useServerProperties($("dashboard.properties.fetch.error"));
+  const readOnly = !rawProperties || isValidating || !!error;
+  const [hasChanged, setChanged] = useState(false);
+  const fieldEntries = useMemo(() => {
+    if(!rawProperties) return [];
+    const propertiesObj: ServerProperties = new Properties(rawProperties).toObject();
+    for(const key in propertiesObj) {
+      const value = propertiesObj[key] as string;
+      // Only convert values whose preset declares a non-string type, and only
+      // when the conversion round-trips, so long numbers and leading zeros
+      // survive the full rewrite on save
+      const type = serverPropertiesPresets.find(({ id }) => id === key)?.type;
+      if(type === "boolean" && (value === "true" || value === "false")) {
+        propertiesObj[key] = value === "true";
+      } else if(
+        type === "number"
+        && Number.isFinite(Number(value))
+        && String(Number(value)) === value
+      ) {
+        propertiesObj[key] = Number(value);
+      } else {
+        propertiesObj[key] = value.replaceAll("\n", "\\n");
+      }
+    }
+    return Array.from(objectToMap(propertiesObj).entries());
+  }, [rawProperties, serverPropertiesPresets]);
   const formValues = useMemo(
     () => Object.fromEntries(fieldEntries.map(([key, value]) => [fieldNameOf(key), value])),
     [fieldEntries]
@@ -72,59 +95,29 @@ export function ServerSheet({
   const formId = useId();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    disabled: readOnly,
     values: formValues
   });
 
-  const fetchConfigFile = async () => {
-    try {
-      const res = await sendGetRequest<ServerPropertiesResponse>("/api/control/properties");
-      const rawProperties = base64ToString(res.properties);
-      const propertiesObj: ServerProperties = new Properties(rawProperties).toObject();
-      for(const key in propertiesObj) {
-        const value = propertiesObj[key] as string;
-        // Only convert values whose preset declares a non-string type, and only
-        // when the conversion round-trips, so long numbers and leading zeros
-        // survive the full rewrite on save
-        const type = serverPropertiesPresets.find(({ id }) => id === key)?.type;
-        if(type === "boolean" && (value === "true" || value === "false")) {
-          propertiesObj[key] = value === "true";
-        } else if(
-          type === "number"
-          && Number.isFinite(Number(value))
-          && String(Number(value)) === value
-        ) {
-          propertiesObj[key] = Number(value);
-        } else {
-          propertiesObj[key] = value.replaceAll("\n", "\\n");
-        }
-      }
-
-      setProperties(propertiesObj);
-    } catch (e: any) {
-      toastError(e, $("dashboard.properties.fetch.error"), [
-        [401, $("common.error.401")],
-        [500, $("common.error.500")]
-      ]);
-    }
-  };
-
   const handleSubmit = async (data: z.infer<typeof formSchema>) => {
+    if(readOnly || !hasChanged) return;
+
     // Map the dot-free form field names back to the original property keys
-    let rawProperties = "";
+    let content = "";
     fieldEntries.forEach(([key]) => {
       const value = data[fieldNameOf(key)];
       if(typeof value === "string") {
-        rawProperties += `${key}=${value.replaceAll("\n", "\\n")}\n`;
+        content += `${key}=${value.replaceAll("\n", "\\n")}\n`;
       } else {
-        rawProperties += `${key}=${value}\n`;
+        content += `${key}=${value}\n`;
       }
     });
 
     try {
-      await sendPostRequest("/api/control/properties", stringToBase64(rawProperties));
+      await sendPostRequest("/api/control/properties", stringToBase64(content));
       toast.success($("dashboard.properties.save.success"));
       setChanged(false);
-      setProperties({});
+      mutate(undefined, { revalidate: false });
       openRestartAlert();
     } catch (e: any) {
       toastError(e, $("dashboard.properties.save.error"), [
@@ -135,7 +128,7 @@ export function ServerSheet({
   };
 
   return (
-    <Sheet onOpenChange={(open) => open && fetchConfigFile()}>
+    <Sheet onOpenChange={(open) => open && mutate()}>
       <SheetTrigger asChild={asChild}>{children}</SheetTrigger>
       <SheetContent className="max-sm:w-full min-md:min-w-[450px]">
         <form className="min-h-0 flex flex-col gap-4" onSubmit={form.handleSubmit(handleSubmit)} onChange={() => setChanged(true)}>
@@ -235,7 +228,7 @@ export function ServerSheet({
               <Button
                 type="submit"
                 className="cursor-pointer"
-                disabled={!hasChanged}>
+                disabled={!hasChanged || readOnly}>
                 {$("dialog.save")}
               </Button>
             </SheetClose>

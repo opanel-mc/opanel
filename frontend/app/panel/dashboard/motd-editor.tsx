@@ -1,3 +1,4 @@
+import { useSWRConfig } from "swr";
 import { useId, useState, type PropsWithChildren } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -18,9 +19,9 @@ import { Field, FieldLabel, FieldError } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { sendPostRequest, toastError } from "@/lib/api";
 import { purify } from "@/lib/formatting-codes/text";
-import { emitter } from "@/lib/emitter";
 import { stringToBase64 } from "@/lib/utils";
 import { $ } from "@/lib/i18n";
+import { SERVER_INFO_KEY } from "@/hooks/use-server-info";
 import { Text } from "@/components/i18n-text";
 
 const formSchema = z.object({
@@ -37,18 +38,25 @@ export function MotdEditor({
   motd: string
   asChild?: boolean
 }>) {
+  const { mutate } = useSWRConfig();
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const formId = useId();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    values: { motd: purify(motd) }
+    values: { motd: purify(motd) },
+    resetOptions: { keepDirtyValues: true }
   });
+
+  const handleOpenChange = (open: boolean) => {
+    if(open) form.reset({ motd: purify(motd) });
+    setDialogOpen(open);
+  };
 
   const handleSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       await sendPostRequest("/api/info/motd", stringToBase64(values.motd));
-      emitter.emit("refresh-data");
+      mutate(SERVER_INFO_KEY);
       setDialogOpen(false);
     } catch (e: any) {
       toastError(e, $("dashboard.motd.error"), [
@@ -60,7 +68,7 @@ export function MotdEditor({
   };
 
   return (
-    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+    <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild={asChild}>
         {children}
       </DialogTrigger>
@@ -101,7 +109,7 @@ export function MotdEditor({
                 variant="outline"
                 size="icon"
                 className="cursor-pointer"
-                onClick={() => form.setValue("motd", form.getValues().motd + "§")}>
+                onClick={() => form.setValue("motd", form.getValues().motd + "§", { shouldDirty: true })}>
                 §
               </Button>
               <Text
@@ -113,9 +121,7 @@ export function MotdEditor({
             </div>
             <div className="space-x-2">
               <DialogClose asChild>
-                <Button
-                  variant="outline"
-                  onClick={() => form.reset()}>
+                <Button type="button" variant="outline">
                   {$("dialog.cancel")}
                 </Button>
               </DialogClose>

@@ -1,4 +1,5 @@
 import type { DownloadSaveResponse, Save } from "@/lib/types";
+import { useSWRConfig } from "swr";
 import { format } from "date-format-parse";
 import { Download, FolderPen, Package, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,19 +18,22 @@ import {
 } from "@/lib/api";
 import { Alert } from "@/components/alert";
 import { SaveSheet } from "./save-sheet";
-import { emitter } from "@/lib/emitter";
 import { googleSansCode } from "@/lib/fonts";
 import { $ } from "@/lib/i18n";
+import { SAVES_KEY } from "@/hooks/use-saves";
 import { DatapacksDialog } from "./datapacks-dialog";
 import { toastRestartAlert } from "@/components/restart-alert";
 
 export function SaveCard({
   save,
+  readOnly,
   className
 }: {
   save: Save
+  readOnly: boolean
   className?: string
 }) {
+  const { mutate } = useSWRConfig();
   const {
     name,
     displayName,
@@ -49,7 +53,7 @@ export function SaveCard({
   const handleDelete = async () => {
     try {
       await sendDeleteRequest(`/api/saves/${name}`);
-      emitter.emit("refresh-data");
+      mutate(SAVES_KEY);
     } catch (e: any) {
       toast.error($("saves.list.item.delete.error", name), { description: e.message });
     }
@@ -59,7 +63,7 @@ export function SaveCard({
     if(isSelected) return;
     try {
       await sendPostRequest(`/api/control/world?save=${name}`);
-      emitter.emit("refresh-data");
+      mutate(SAVES_KEY);
       toastRestartAlert();
     } catch (e: any) {
       toastError(e, $("saves.list.item.switch.error"), [
@@ -132,10 +136,11 @@ export function SaveCard({
               </Button>
             )
           }
-          <SaveSheet save={save} asChild>
+          <SaveSheet save={save} readOnly={readOnly} asChild>
             <Button
               variant="ghost"
               size="icon"
+              disabled={readOnly}
               title={$("saves.list.item.edit")}>
               <FolderPen />
             </Button>

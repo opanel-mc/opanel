@@ -1,5 +1,7 @@
-import type { LuckPermsGroupsResponse, LuckPermsUserResponse, Player } from "@/lib/types";
-import { useId, useState, type PropsWithChildren } from "react";
+import type { AxiosError } from "axios";
+import type { APIResponse, LuckPermsUserResponse, Player } from "@/lib/types";
+import useSWR, { useSWRConfig } from "swr";
+import { useEffect, useId, useState, type PropsWithChildren } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-format-parse";
@@ -20,8 +22,9 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { sendGetRequest, toastError } from "@/lib/api";
-import { emitter } from "@/lib/emitter";
+import { toastError } from "@/lib/api";
+import { USER_GROUPS_KEY, usePermissionGroups } from "@/hooks/use-permission-groups";
+import { revalidateBeforePaint } from "@/lib/swr";
 import { $ } from "@/lib/i18n";
 import { addPlayerGroup, removePlayerGroup, type PlayerGroupMembership } from "./player-utils";
 
@@ -45,11 +48,11 @@ export function EditPermissionGroupsDialog({
       <DialogContent className="max-h-[calc(100dvh-2rem)] flex flex-col">
         <DialogHeader>
           <DialogTitle>{$("players.action.edit-permission-groups")}</DialogTitle>
-          <DialogDescription className="break-words">
+          <DialogDescription className="wrap-break-word">
             {$("players.action.edit-permission-groups.description", player.name ?? player.uuid)}
           </DialogDescription>
         </DialogHeader>
-        <PermissionGroupsForm player={player} onSaved={() => setOpen(false)}/>
+        <PermissionGroupsForm key={player.uuid} player={player} onSaved={() => setOpen(false)}/>
       </DialogContent>
     </Dialog>
   );
@@ -65,62 +68,71 @@ function PermissionGroupsForm({
   const [options, setOptions] = useState<PlayerGroupMembership[] | null>(null);
   const formId = useId();
 
-  const fetchGroupList = async () => {
-    try {
-      const res = await sendGetRequest<LuckPermsGroupsResponse>("/api/luckperms/groups");
-      return res.groups.map(({ name }) => name);
-    } catch (e: any) {
-      toastError(e, $("permissions.fetch.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")],
-        [500, $("common.error.500")],
-        [503, $("permissions.error.503")]
-      ]);
-      return null;
-    }
-  };
-
-  const fetchPlayerGroups = async () => {
-    try {
-      const res = await sendGetRequest<LuckPermsUserResponse>(`/api/luckperms/users/${player.uuid}`);
-      const memberships: PlayerGroupMembership[] = [];
-      for(const node of res.user.nodes) {
-        if(node.type !== "inheritance" || !node.value || !node.group) continue;
-        if(node.expiry && node.expiry * 1000 <= Date.now()) continue;
-        memberships.push({ group: node.group, contexts: node.contexts, expiry: node.expiry });
+  const { mutate } = useSWRConfig();
+  const { data: groups, error: groupsError, isValidating: loadingGroups } = usePermissionGroups();
+  const { data, error, isValidating: loadingUser, mutate: refreshUser } = useSWR<APIResponse<LuckPermsUserResponse>, AxiosError>(
+    `/api/luckperms/users/${player.uuid}`,
+    {
+      use: [revalidateBeforePaint],
+      onError(e) {
+        toastError(e, $("permissions.fetch.error"), [
+          [400, $("common.error.400")],
+          [401, $("common.error.401")],
+          [404, $("players.action.edit-permission-groups.error.404")],
+          [500, $("common.error.500")],
+          [503, $("permissions.error.503")]
+        ]);
       }
-      return memberships;
-    } catch (e: any) {
-      toastError(e, $("permissions.fetch.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")],
-        [404, $("players.action.edit-permission-groups.error.404")],
-        [500, $("common.error.500")],
-        [503, $("permissions.error.503")]
-      ]);
-      return null;
     }
-  };
+  );
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: async () => {
-      const [groups, memberships] = await Promise.all([fetchGroupList(), fetchPlayerGroups()]);
-      if(!groups || !memberships) return { groups: [] };
-
-      const assigned = new Set(memberships.map(({ group }) => group));
-      const available = groups.filter((group) => !assigned.has(group));
-      const options = [...memberships, ...available.map((group) => ({ group, contexts: {} }))];
-      setOptions(options);
-      return { groups: options.map(({ group }) => assigned.has(group)) };
-    }
+    defaultValues: { groups: [] }
   });
-  const { dirtyFields, isDirty, isLoading, isSubmitting } = form.formState;
+  const { dirtyFields, isDirty, isSubmitting } = form.formState;
+  const isLoading = !options && !groupsError && !error;
+  const readOnly = (
+    loadingGroups
+    || loadingUser
+    || !!groupsError
+    || (!!error && !isDirty)
+  );
+
+  useEffect(() => {
+    // Keep the order of the switches stable while editing or retrying a partial save.
+    if(
+      !groups
+      || !data
+      || readOnly
+      || isDirty
+      || isSubmitting
+    ) return;
+    const memberships: PlayerGroupMembership[] = [];
+    for(const node of data.user.nodes) {
+      if(node.type !== "inheritance" || !node.value || !node.group) continue;
+      if(node.expiry && node.expiry * 1000 <= Date.now()) continue;
+      memberships.push({ group: node.group, contexts: node.contexts, expiry: node.expiry });
+    }
+
+    const assigned = new Set(memberships.map(({ group }) => group));
+    const available = groups.groups.filter(({ name }) => !assigned.has(name));
+    const choices = [
+      ...memberships,
+      ...available.map(({ name }) => ({ group: name, contexts: {} }))
+    ];
+    setOptions(choices);
+    form.reset({ groups: choices.map(({ group }) => assigned.has(group)) });
+  }, [groups, data, readOnly, isDirty, isSubmitting, form]);
 
   const handleSubmit = async (values: z.infer<typeof formSchema>) => {
-    if(!options) return;
+    if(!options || readOnly) return;
 
-    const changes = options.map((membership, index) => ({ membership, index, checked: values.groups[index] }))
+    const changes = options.map((membership, index) => ({
+      membership,
+      index,
+      checked: values.groups[index]
+    }))
       .filter(({ index }) => dirtyFields.groups?.[index])
       .sort((a, b) => Number(b.checked) - Number(a.checked));
     let saved = 0;
@@ -142,7 +154,10 @@ function PermissionGroupsForm({
       saved++;
     }
 
-    if(saved > 0) emitter.emit("refresh-data");
+    if(saved > 0) {
+      mutate(USER_GROUPS_KEY);
+      refreshUser();
+    }
     if(saved !== changes.length) return;
     toast.success($("players.action.edit-permission-groups.success"));
     onSaved();
@@ -184,7 +199,7 @@ function PermissionGroupsForm({
                   id={`${formId}-${field.name}`}
                   ref={field.ref}
                   checked={field.value}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || readOnly}
                   onCheckedChange={field.onChange}/>
               </Field>
             )}/>
@@ -194,7 +209,7 @@ function PermissionGroupsForm({
         <DialogClose asChild>
           <Button type="button" variant="outline" disabled={isSubmitting}>{$("dialog.cancel")}</Button>
         </DialogClose>
-        <Button type="submit" disabled={!isDirty || isSubmitting}>{$("dialog.save")}</Button>
+        <Button type="submit" disabled={!isDirty || isSubmitting || readOnly}>{$("dialog.save")}</Button>
       </DialogFooter>
     </form>
   );

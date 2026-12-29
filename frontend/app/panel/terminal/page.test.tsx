@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import {
+  act,
   cleanup, 
   fireEvent, 
-  render, 
   screen, 
   waitFor 
 } from "@testing-library/react";
@@ -15,11 +15,12 @@ import {
   vi 
 } from "vitest";
 import { toast } from "sonner";
+import { renderWithSWR } from "@/test/swr-helper";
 import { createMockTerminalWsClient, createTerminalSettingsState } from "@/test/terminal-helper";
 import { createMockVersionContext } from "@/test/contexts-helper";
 import { mockUseIsMobile, setMockUseIsMobile } from "@/test/test-helper";
 import { VersionContext } from "@/contexts/api-context";
-import { sendGetRequest, sendPostRequest } from "@/lib/api";
+import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
 import Terminal from "./page";
 
 mockUseIsMobile();
@@ -113,7 +114,7 @@ describe("test terminal page", () => {
   });
 
   it("should subscribe terminal websocket and send autocomplete request", async () => {
-    render(<Terminal />);
+    renderWithSWR(<Terminal />);
 
     await waitFor(() => {
       expect(wsRef.current?.client.subscribe).toHaveBeenCalledWith("autocomplete", expect.any(Function));
@@ -134,7 +135,7 @@ describe("test terminal page", () => {
     settingsRef.current = createTerminalSettingsState({
       history: ["help"]
     });
-    render(<Terminal />);
+    renderWithSWR(<Terminal />);
 
     await waitFor(() => {
       expect(wsRef.current?.client.subscribe).toHaveBeenCalledWith("autocomplete", expect.any(Function));
@@ -147,7 +148,7 @@ describe("test terminal page", () => {
   });
 
   it("should send command and persist history when pressing Enter", async () => {
-    render(<Terminal />);
+    renderWithSWR(<Terminal />);
 
     const input = screen.getByTestId("terminal-input");
     fireEvent.input(input, { target: { value: "say test" } });
@@ -171,7 +172,7 @@ describe("test terminal page", () => {
       history: ["help"],
       shortcuts: [{ name: "Set Day", command: "time set day" }]
     });
-    render(<Terminal />);
+    renderWithSWR(<Terminal />);
 
     const input = screen.getByTestId("terminal-input");
     fireEvent.input(input, { target: { value: "say one" } });
@@ -203,7 +204,7 @@ describe("test terminal page", () => {
       history: ["say from history"],
       shortcuts: [{ name: "Set Day", command: "time set day" }]
     });
-    render(<Terminal />);
+    renderWithSWR(<Terminal />);
 
     fireEvent.click(screen.getByRole("button", { name: "[terminal.history]" }));
     const historyButton = screen.getByRole("button", { name: "say from history" });
@@ -224,7 +225,7 @@ describe("test terminal page", () => {
   });
 
   it("should warn when trying to send empty command", () => {
-    render(<Terminal />);
+    renderWithSWR(<Terminal />);
 
     const input = screen.getByTestId("terminal-input");
     fireEvent.keyDown(input, { key: "Enter" });
@@ -237,7 +238,7 @@ describe("test terminal page", () => {
     const mcdrVersionCtx = createMockVersionContext({ mcdr: true });
 
     it("should set autocomplete item list to MCDR commands when typing MCDR prefix", async () => {
-      render(
+      renderWithSWR(
         <VersionContext.Provider value={mcdrVersionCtx}>
           <Terminal />
         </VersionContext.Provider>
@@ -254,7 +255,7 @@ describe("test terminal page", () => {
     });
 
     it("should switch AutocompleteInput prefix to !! when typing MCDR command, and revert to / after clearing it", async () => {
-      render(
+      renderWithSWR(
         <VersionContext.Provider value={mcdrVersionCtx}>
           <Terminal />
         </VersionContext.Provider>
@@ -276,7 +277,7 @@ describe("test terminal page", () => {
     });
 
     it("should not send WebSocket autocomplete request when typing MCDR command prefix", () => {
-      render(
+      renderWithSWR(
         <VersionContext.Provider value={mcdrVersionCtx}>
           <Terminal />
         </VersionContext.Provider>
@@ -289,7 +290,7 @@ describe("test terminal page", () => {
     });
 
     it("should resume WebSocket autocomplete after switching from MCDR prefix to normal command", async () => {
-      render(
+      renderWithSWR(
         <VersionContext.Provider value={mcdrVersionCtx}>
           <Terminal />
         </VersionContext.Provider>
@@ -308,7 +309,7 @@ describe("test terminal page", () => {
     });
 
     it("should not trigger MCDR mode when mcdr is disabled even if input starts with !!", async () => {
-      render(
+      renderWithSWR(
         <VersionContext.Provider value={createMockVersionContext({ mcdr: false })}>
           <Terminal />
         </VersionContext.Provider>
@@ -327,7 +328,7 @@ describe("test terminal page", () => {
     });
 
     it("should not trigger MCDR mode when input starts with single ! (not !!)", async () => {
-      render(
+      renderWithSWR(
         <VersionContext.Provider value={mcdrVersionCtx}>
           <Terminal />
         </VersionContext.Provider>
@@ -346,7 +347,7 @@ describe("test terminal page", () => {
     });
 
     it("should reset autocomplete item list when clearing MCDR prefix back to empty", async () => {
-      render(
+      renderWithSWR(
         <VersionContext.Provider value={mcdrVersionCtx}>
           <Terminal />
         </VersionContext.Provider>
@@ -380,15 +381,26 @@ describe("test terminal page", () => {
     });
 
     it("should hide fullscreen button on mobile", () => {
-      render(<Terminal />);
+      renderWithSWR(<Terminal />);
 
       const fullscreenButton = screen.getByTitle("[terminal.fullscreen]");
       expect(fullscreenButton).toHaveClass("hidden");
     });
   });
 
+  it("keeps shortcuts created before the initial load when the follow-up read fails", async () => {
+    const load = Promise.withResolvers<{ code: number, error: string, shortcuts: Record<string, string> }>();
+    vi.mocked(sendGetRequest).mockReturnValueOnce(load.promise).mockRejectedValueOnce({ status: 500 });
+    renderWithSWR(<Terminal />);
+    fireEvent.click(screen.getByRole("button", { name: "create-shortcut" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
+    expect(screen.getByRole("button", { name: "Hello Shortcut" })).toBeVisible();
+    await act(async () => load.resolve({ code: 0, error: "", shortcuts: {} }));
+    expect(screen.getByRole("button", { name: "Hello Shortcut" })).toBeVisible();
+  });
+
   it("should create shortcut and execute it only on double click", async () => {
-    render(<Terminal />);
+    renderWithSWR(<Terminal />);
 
     const input = screen.getByTestId("terminal-input") as HTMLInputElement;
     const listButton = await screen.findByRole("button", { name: "List" });

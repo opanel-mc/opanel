@@ -1,6 +1,8 @@
 "use client";
 
+import type { AxiosError } from "axios";
 import type { CommandShortcut, TerminalShortcutsResponse } from "@/lib/types";
+import useSWR from "swr";
 import {
   type KeyboardEvent,
   useCallback,
@@ -28,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { AutocompleteInput } from "@/components/autocomplete-input";
 import { cn, getCurrentArgumentIndex } from "@/lib/utils";
 import { SubPage } from "../sub-page";
-import { sendDeleteRequest, sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
+import { sendDeleteRequest, sendPostRequest, toastError } from "@/lib/api";
 import { changeSettings, getSettings } from "@/lib/settings";
 import { googleSansCode } from "@/lib/fonts";
 import { $ } from "@/lib/i18n";
@@ -84,7 +86,6 @@ export default function Terminal() {
   const [showErrorLevel, setShowErrorLevel] = useState(getSettings("terminal.log-levels").includes("ERROR"));
   const [fullscreen, setFullscreen] = useState(false);
   const [legacyShortcuts, setLegacyShortcuts] = useState(getSettings("terminal.shortcuts") ?? []);
-  const [serverShortcuts, setServerShortcuts] = useState<Record<string, string>>({});
   const [editingShortcuts, setEditingShortcuts] = useState(false);
   const [isTypingMCDRCommand, setTypingMCDRCommand] = useState(false);
 
@@ -94,11 +95,20 @@ export default function Terminal() {
   const [searchRegexMode, setSearchRegexMode] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
+  const { data, mutate } = useSWR<TerminalShortcutsResponse, AxiosError>("/api/terminal/shortcuts", {
+    onError(e) {
+      toastError(e, $("terminal.shortcut.fetch.error"), [
+        [401, $("common.error.401")],
+        [500, $("common.error.500")]
+      ]);
+    }
+  });
+
   const shortcuts = new Map<string, CommandShortcut>();
   for(const shortcut of legacyShortcuts) {
     if(!shortcuts.has(shortcut.name)) shortcuts.set(shortcut.name, shortcut);
   }
-  for(const [name, command] of Object.entries(serverShortcuts)) {
+  for(const [name, command] of Object.entries(data?.shortcuts ?? {})) {
     if(!shortcuts.has(name)) shortcuts.set(name, { name, command });
   }
 
@@ -202,16 +212,16 @@ export default function Terminal() {
     setFullscreen(!!document.fullscreenElement);
   };
 
-  const fetchShortcuts = async () => {
-    try {
-      const res = await sendGetRequest<TerminalShortcutsResponse>("/api/terminal/shortcuts");
-      setServerShortcuts((current) => ({ ...res.shortcuts, ...current }));
-    } catch (e: any) {
-      toastError(e, $("terminal.shortcut.fetch.error"), [
-        [401, $("common.error.401")],
-        [500, $("common.error.500")]
-      ]);
-    }
+  const updateShortcut = (name: string, command?: string) => {
+    mutate((current) => {
+      const shortcuts = { ...current?.shortcuts };
+      if(command === undefined) {
+        delete shortcuts[name];
+      } else {
+        shortcuts[name] = command;
+      }
+      return { ...current, shortcuts };
+    }, { revalidate: !data });
   };
 
   const handleCreateShortcut = async (shortcut: CommandShortcut) => {
@@ -222,7 +232,7 @@ export default function Terminal() {
 
     try {
       await sendPostRequest("/api/terminal/shortcuts", shortcut);
-      setServerShortcuts((current) => ({ ...current, [shortcut.name]: shortcut.command }));
+      updateShortcut(shortcut.name, shortcut.command);
       return true;
     } catch (e: any) {
       toastError(e, $("terminal.shortcut.create.error"), [
@@ -245,11 +255,7 @@ export default function Terminal() {
     try {
       const { name } = shortcut;
       await sendDeleteRequest("/api/terminal/shortcuts", { name });
-      setServerShortcuts((current) => {
-        const remaining = { ...current };
-        delete remaining[name];
-        return remaining;
-      });
+      updateShortcut(name);
       return true;
     } catch (e: any) {
       toastError(e, $("terminal.shortcut.remove.error"), [
@@ -270,7 +276,7 @@ export default function Terminal() {
         setLegacyShortcuts(updated);
       } else {
         await sendPostRequest("/api/terminal/shortcuts", { name, command });
-        setServerShortcuts((current) => ({ ...current, [name]: command }));
+        updateShortcut(name, command);
       }
       return true;
     } catch (e: any) {
@@ -287,7 +293,7 @@ export default function Terminal() {
     try {
       const { name } = shortcut;
       await sendPostRequest("/api/terminal/shortcuts", { name, command });
-      setServerShortcuts((current) => ({ ...current, [name]: command }));
+      updateShortcut(name, command);
 
       const remaining = legacyShortcuts.filter((item) => item !== shortcut);
       changeSettings("terminal.shortcuts", remaining);
@@ -321,10 +327,6 @@ export default function Terminal() {
     persistedHistoryRef.current = historyList;
     changeSettings("state.terminal.history", historyList);
   }, [historyList]);
-
-  useEffect(() => {
-    fetchShortcuts();
-  }, []);
 
   useEffect(() => {
     changeSettings("terminal.log-levels", getLogLevels(showInfoLevel, showWarnLevel, showErrorLevel));

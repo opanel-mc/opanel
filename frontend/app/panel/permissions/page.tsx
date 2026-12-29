@@ -1,11 +1,9 @@
 "use client";
 
-import type {
-  LuckPermsGroup,
-  LuckPermsGroupResponse,
-  LuckPermsGroupsResponse
-} from "@/lib/types";
-import { useContext, useEffect, useMemo, useState } from "react";
+import type { AxiosError } from "axios";
+import type { APIResponse, LuckPermsGroupResponse } from "@/lib/types";
+import useSWR, { useSWRConfig } from "swr";
+import { useContext, useMemo, useState } from "react";
 import {
   Plus, 
   RotateCw, 
@@ -15,6 +13,7 @@ import {
   Trash2 
 } from "lucide-react";
 import { SubPage } from "../sub-page";
+import { VersionError } from "../version-error";
 import { Alert } from "@/components/alert";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
@@ -38,8 +37,14 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { VersionContext } from "@/contexts/api-context";
-import { sendGetRequest, toastError } from "@/lib/api";
-import { emitter } from "@/lib/emitter";
+import {
+  GROUPS_KEY,
+  USER_GROUPS_KEY,
+  isGroupKey,
+  onGroupError,
+  usePermissionGroups
+} from "@/hooks/use-permission-groups";
+import { useLoadingDone } from "@/hooks/use-loading-done";
 import { $ } from "@/lib/i18n";
 import { columns } from "./columns";
 import { CreateGroupDialog } from "./create-group-dialog";
@@ -50,16 +55,24 @@ import { cn } from "@/lib/utils";
 
 export default function PermissionGroups() {
   const versionCtx = useContext(VersionContext);
-  const [groups, setGroups] = useState<LuckPermsGroup[] | null>();
+  const { mutate } = useSWRConfig();
   const [selection, setSelection] = useState<string>();
   const [search, setSearch] = useState("");
-  const [groupDetails, setGroupDetails] = useState(new Map<string, LuckPermsGroupResponse["group"] | null>());
+
+  const { data, error, mutate: refreshGroups } = usePermissionGroups(!!versionCtx?.luckPerms);
+  const groups = error ? null : data?.groups;
+  useLoadingDone(!!versionCtx && (!versionCtx.luckPerms || !!data || !!error));
+
   const keyword = search.trim().toLowerCase();
   const filteredGroups = (groups ?? []).filter(({ name, displayName }) => (
     name.toLowerCase().includes(keyword) || displayName?.toLowerCase().includes(keyword)
   ));
   const currentGroup = filteredGroups.find(({ name }) => name === selection) ?? filteredGroups[0];
-  const details = currentGroup && groupDetails.get(currentGroup.name);
+  const { data: groupData, error: groupError } = useSWR<APIResponse<LuckPermsGroupResponse>, AxiosError>(
+    currentGroup ? `${GROUPS_KEY}/${encodeURIComponent(currentGroup.name)}` : null,
+    { onError: onGroupError }
+  );
+  const details = groupError ? null : groupData?.group;
   const nodes = useMemo(() => {
     if(!details) return [];
     return [
@@ -68,70 +81,23 @@ export default function PermissionGroups() {
     ];
   }, [details]);
 
-  const fetchGroupList = async () => {
-    try {
-      const res = await sendGetRequest<LuckPermsGroupsResponse>("/api/luckperms/groups");
-      setGroups(res.groups);
-      setGroupDetails(new Map());
-    } catch (e: any) {
-      setGroups(null);
-      toastError(e, $("permissions.fetch.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")],
-        [500, $("common.error.500")],
-        [503, $("permissions.error.503")]
-      ]);
-    } finally {
-      emitter.emit("loading-done");
-    }
-  };
-
-  const fetchGroup = async (name: string) => {
-    try {
-      const res = await sendGetRequest<LuckPermsGroupResponse>(`/api/luckperms/groups/${encodeURIComponent(name)}`);
-      setGroupDetails((current) => new Map(current).set(name, res.group));
-    } catch (e: any) {
-      setGroupDetails((current) => new Map(current).set(name, null));
-      toastError(e, $("permissions.fetch.error"), [
-        [400, $("common.error.400")],
-        [401, $("common.error.401")],
-        [500, $("common.error.500")],
-        [503, $("permissions.error.503")]
-      ]);
-    }
-  };
-
   const handleCreateGroup = async (name: string) => {
     if(!(await createGroup(name))) return false;
     setSearch("");
     setSelection(name.toLowerCase());
+    refreshGroups();
     return true;
   };
 
   const handleDeleteGroup = async (name: string) => {
-    if(await deleteGroup(name)) {
-      setSelection((current) => current === name ? undefined : current);
-    }
+    if(!(await deleteGroup(name))) return;
+    setSelection((current) => current === name ? undefined : current);
+    refreshGroups();
+    mutate(`${GROUPS_KEY}/${encodeURIComponent(name)}`, undefined, { revalidate: false });
+    mutate(USER_GROUPS_KEY, undefined);
   };
 
-  useEffect(() => {
-    if(!versionCtx) return;
-    if(!versionCtx.luckPerms) {
-      emitter.emit("loading-done");
-      return;
-    }
-
-    fetchGroupList();
-    emitter.on("refresh-data", fetchGroupList);
-    return () => {
-      emitter.off("refresh-data", fetchGroupList);
-    };
-  }, [versionCtx]);
-
-  useEffect(() => {
-    if(currentGroup) fetchGroup(currentGroup.name);
-  }, [currentGroup]);
-
+  if(versionCtx === null) return <VersionError />;
   if(!versionCtx || (versionCtx.luckPerms && groups === undefined)) return <></>;
 
   return (
@@ -164,7 +130,7 @@ export default function PermissionGroups() {
                   className="cursor-pointer"
                   title={$("permissions.action.refresh")}
                   aria-label={$("permissions.action.refresh")}
-                  onClick={() => emitter.emit("refresh-data")}>
+                  onClick={() => mutate(isGroupKey)}>
                   <RotateCw />
                 </Button>
               </div>
@@ -252,7 +218,7 @@ export default function PermissionGroups() {
               <EmptyTitle>{versionCtx.luckPerms ? $("permissions.fetch.error") : $("permissions.error.503")}</EmptyTitle>
             </EmptyHeader>
             {versionCtx.luckPerms && (
-              <Button variant="outline" className="cursor-pointer" onClick={fetchGroupList}>
+              <Button variant="outline" className="cursor-pointer" onClick={() => refreshGroups()}>
                 <RotateCw />
                 {$("permissions.action.refresh")}
               </Button>

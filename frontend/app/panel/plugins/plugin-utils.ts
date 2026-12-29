@@ -1,7 +1,8 @@
 import { toastRestartAlert } from "@/components/restart-alert";
 import { apiUrl, sendDeleteRequest, sendPostRequest, toastError } from "@/lib/api";
-import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
+
+export const PLUGINS_KEY = "/api/plugins";
 
 export async function downloadPlugin(fileName: string) {
   window.open(`${apiUrl}/api/plugins/${fileName}`, "_blank");
@@ -10,8 +11,8 @@ export async function downloadPlugin(fileName: string) {
 export async function togglePlugin(fileName: string, enabled: boolean) {
   try {
     await sendPostRequest(`/api/plugins/${fileName}?enabled=${enabled ? "1" : "0"}`);
-    emitter.emit("refresh-data");
     toastRestartAlert();
+    return true;
   } catch (e: any) {
     toastError(e, enabled ? $("plugins.action.toggle.enable.error", fileName) : $("plugins.action.toggle.disable.error", fileName), [
       [400, $("common.error.400")],
@@ -20,16 +21,17 @@ export async function togglePlugin(fileName: string, enabled: boolean) {
       [404, $("plugins.action.toggle.error.404", fileName)],
       [500, $("common.error.500")]
     ]);
+    return false;
   }
 }
 
 export async function deletePlugin(fileName: string) {
   try {
     const { code } = await sendDeleteRequest(`/api/plugins/${fileName}`);
-    emitter.emit("refresh-data");
     if(code === 202) { // 202 Accepted
       toastRestartAlert();
     }
+    return true;
   } catch (e: any) {
     toastError(e, $("plugins.action.delete.error"), [
       [400, $("common.error.400")],
@@ -38,5 +40,6 @@ export async function deletePlugin(fileName: string) {
       [404, $("plugins.action.delete.error.404", fileName)],
       [500, $("common.error.500")]
     ]);
+    return false;
   }
 }

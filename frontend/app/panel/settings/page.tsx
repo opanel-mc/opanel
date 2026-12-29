@@ -1,9 +1,11 @@
 "use client";
 
+import type { AxiosError } from "axios";
 import type { PropsWithChildren } from "react";
+import useSWR from "swr";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   ChevronDown, 
@@ -39,12 +41,11 @@ import { UpdateDialog } from "./update-dialog";
 import { cn } from "@/lib/utils";
 import { isPumpkin } from "@/lib/server-type";
 import { googleSansCode } from "@/lib/fonts";
-import { AvatarProvider, SkinProvider } from "@/lib/types";
+import { type APIResponse, AvatarProvider, SkinProvider } from "@/lib/types";
 import { type LanguageCode, languages } from "@/lang";
 import { $ } from "@/lib/i18n";
-import { sendDeleteRequest, sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
+import { sendDeleteRequest, sendPostRequest, toastError } from "@/lib/api";
 import { Switch } from "@/components/ui/switch";
-import { emitter } from "@/lib/emitter";
 import { toastRestartAlert } from "@/components/restart-alert";
 import { useLoadingDone } from "@/hooks/use-loading-done";
 import {
@@ -129,7 +130,6 @@ export default function Settings() {
     : "general"
   );
   const [openLaunchCommand, setOpenLaunchCommand] = useState(false);
-  const [mapFeatureEnabled, setMapFeatureEnabled] = useState(false);
   const [showInfoLevel, setShowInfoLevel] = useState(getSettings("terminal.log-levels").includes("INFO"));
   const [showWarnLevel, setShowWarnLevel] = useState(getSettings("terminal.log-levels").includes("WARN"));
   const [showErrorLevel, setShowErrorLevel] = useState(getSettings("terminal.log-levels").includes("ERROR"));
@@ -142,24 +142,22 @@ export default function Settings() {
     replace(`${pathname}?${next.toString()}`);
   };
   
-  const fetchMapFeatureEnabled = useCallback(async () => {
-    if(isPumpkin(serverType)) return;
-
-    try {
-      const { enabled: mapEnabled } = await sendGetRequest<{ enabled: boolean }>("/api/map");
-      setMapFeatureEnabled(mapEnabled);
-    } catch (e: any) {
-      toastError(e, $("map.fetch-enabled.error"), [
-        [401, $("common.error.401")],
-        [500, $("common.error.500")]
-      ]);
+  const { data: map, mutate } = useSWR<APIResponse<{ enabled: boolean }>, AxiosError>(
+    isPumpkin(serverType) ? null : "/api/map",
+    {
+      onError(e) {
+        toastError(e, $("map.fetch-enabled.error"), [
+          [401, $("common.error.401")],
+          [500, $("common.error.500")]
+        ]);
+      }
     }
-  }, []);
-  
+  );
+
   const handleToggleMap = async (enabled: boolean) => {
     try {
       await sendPostRequest(`/api/map?enabled=${enabled ? "1" : "0"}`);
-      setMapFeatureEnabled(enabled);
+      mutate((current) => current && { ...current, enabled }, { revalidate: false });
       toastRestartAlert();
     } catch (e: any) {
       toastError(e, enabled ? $("map.toggle.enable.error") : $("map.toggle.disable.error"), [
@@ -191,15 +189,6 @@ export default function Settings() {
   useEffect(() => {
     changeSettings("terminal.log-levels", getLogLevels(showInfoLevel, showWarnLevel, showErrorLevel));
   }, [showInfoLevel, showWarnLevel, showErrorLevel]);
-
-  useEffect(() => {
-    fetchMapFeatureEnabled();
-
-    emitter.on("refresh-data", fetchMapFeatureEnabled);
-    return () => {
-      emitter.off("refresh-data", fetchMapFeatureEnabled);
-    };
-  }, [fetchMapFeatureEnabled]);
 
   useLoadingDone();
 
@@ -434,8 +423,8 @@ export default function Settings() {
               description={$("settings.server.map-feature.description")}
               control={(
                 <Switch
-                  checked={mapFeatureEnabled}
-                  disabled={isPumpkin(serverType)}
+                  checked={map?.enabled ?? false}
+                  disabled={!map}
                   onCheckedChange={handleToggleMap}/>
               )}/>
           </Section>

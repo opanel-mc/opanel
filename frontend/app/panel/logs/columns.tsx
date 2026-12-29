@@ -1,9 +1,9 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 import { Download, Trash2 } from "lucide-react";
+import { useSWRConfig } from "swr";
 import { Button } from "@/components/ui/button";
-import { deleteLog, downloadLog } from "./log-utils";
-import { emitter } from "@/lib/emitter";
+import { deleteLog, downloadLog, LOGS_KEY } from "./log-utils";
 import { $ } from "@/lib/i18n";
 
 export interface Log {
@@ -46,6 +46,8 @@ export const columns: ColumnDef<Log>[] = [
     header: "",
     enableResizing: false,
     cell: ({ row }) => {
+      // oxlint-disable-next-line react-hooks/rules-of-hooks
+      const { mutate } = useSWRConfig();
       const name = row.getValue<string>("name") ?? "";
       return (
         <div className="flex justify-end [&>*]:h-4 [&>*]:cursor-pointer [&>*]:hover:!bg-transparent">
@@ -62,8 +64,7 @@ export const columns: ColumnDef<Log>[] = [
             title={$("logs.action.delete")}
             disabled={name.endsWith(".log")}
             onClick={async () => {
-              await deleteLog(name);
-              emitter.emit("refresh-data");
+              if(await deleteLog(name) !== "failed") mutate(LOGS_KEY);
             }}>
             <Trash2 />
           </Button>

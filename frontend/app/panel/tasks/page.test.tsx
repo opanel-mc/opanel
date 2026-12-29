@@ -4,7 +4,6 @@ import {
   act, 
   cleanup, 
   fireEvent, 
-  render, 
   screen, 
   waitFor 
 } from "@testing-library/react";
@@ -16,6 +15,7 @@ import {
   it, 
   vi 
 } from "vitest";
+import { renderWithSWR } from "@/test/swr-helper";
 import { stringToBase64 } from "@/lib/utils";
 import Tasks from "./page";
 
@@ -46,7 +46,7 @@ const change = (field: HTMLElement, value: string) => fireEvent.change(field, { 
 
 async function openTasks() {
   const user = userEvent.setup();
-  render(<Tasks />);
+  renderWithSWR(<Tasks />);
   await screen.findByText("Morning");
   const editor = await screen.findByTestId("monaco-editor");
   return { user, editor };
@@ -58,11 +58,102 @@ describe("scheduled task operations", () => {
     api.sendGetRequest.mockResolvedValue({ tasks: [morning, evening] });
   });
 
+  it("waits for the current task definition before allowing edits to a cached task", async () => {
+    const user = userEvent.setup();
+    const load = Promise.withResolvers<{ tasks: ScheduledTask[] }>();
+    const { rerender } = renderWithSWR(<Tasks />);
+    await screen.findByText("Morning");
+    rerender(<></>);
+    api.sendGetRequest.mockReturnValueOnce(load.promise);
+    rerender(<Tasks />);
+
+    await user.click(screen.getByText("Morning"));
+    expect(saveButton()).toBeDisabled();
+    expect(nameInput()).toBeDisabled();
+    await user.keyboard("{Control>}s{/Control}");
+    expect(api.sendPostRequest).not.toHaveBeenCalled();
+
+    const updated = { ...morning, commands: ["say new"], cron: "0 9 * * *" };
+    await act(async () => load.resolve({ tasks: [updated] }));
+    expect(await screen.findByTestId("monaco-editor")).toHaveValue("say new");
+    change(nameInput(), "Renamed");
+    await user.click(saveButton());
+    expect(api.sendPostRequest).toHaveBeenCalledExactlyOnceWith("/api/tasks/a", {
+      name: "Renamed",
+      cron: updated.cron,
+      commands: updated.commands
+    });
+  });
+
+  it("keeps a cached definition read-only if validation fails and retries on return", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithSWR(<Tasks />);
+    await screen.findByText("Morning");
+    rerender(<></>);
+    api.sendGetRequest.mockRejectedValueOnce({ status: 500 });
+    rerender(<Tasks />);
+    await waitFor(() => expect(api.toastError).toHaveBeenCalledOnce());
+    await user.click(screen.getByText("Morning"));
+    expect(nameInput()).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
+    rerender(<></>);
+    rerender(<Tasks />);
+    await user.click(screen.getByText("Morning"));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    expect(api.sendGetRequest).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not duplicate a newly created task already returned by a later list request", async () => {
+    const user = userEvent.setup();
+    const save = Promise.withResolvers<{ taskId: string }>();
+    api.sendGetRequest.mockResolvedValueOnce({ tasks: [] });
+    api.sendPostRequest.mockReturnValueOnce(save.promise);
+    const { rerender } = renderWithSWR(<Tasks />);
+    await screen.findByText("[tasks.create]");
+    change(nameInput(), "Morning");
+    change(await screen.findByTestId("monaco-editor"), "say hello");
+    await user.click(screen.getByRole("button", { name: "[dialog.create]" }));
+    expect(api.sendPostRequest).toHaveBeenCalledOnce();
+    rerender(<></>);
+    rerender(<Tasks />);
+    await screen.findByText("Morning");
+    await act(async () => save.resolve({ taskId: morning.id }));
+    expect(screen.getAllByText("Morning")).toHaveLength(1);
+    expect(screen.getAllByRole("switch")[0]).not.toBeChecked();
+  });
+
+  it("starts a new draft when the selected cached task disappears during refresh", async () => {
+    const user = userEvent.setup();
+    const reload = Promise.withResolvers<{ tasks: ScheduledTask[] }>();
+    const save = Promise.withResolvers<{ taskId: string }>();
+    api.sendPostRequest.mockReturnValueOnce(save.promise);
+    const { rerender } = renderWithSWR(<Tasks />);
+    await screen.findByText("Morning");
+    rerender(<></>);
+    api.sendGetRequest.mockReturnValueOnce(reload.promise);
+    rerender(<Tasks />);
+    await user.click(screen.getByText("Morning"));
+    expect(nameInput()).toHaveValue("Morning");
+    await act(async () => reload.resolve({ tasks: [evening] }));
+    expect(nameInput()).toHaveValue("");
+    const editor = await screen.findByTestId("monaco-editor");
+    change(nameInput(), "New task");
+    change(editor, "say new");
+    const create = screen.getByRole("button", { name: "[dialog.create]" });
+    await user.click(create);
+    expect(create).toBeDisabled();
+    await act(async () => save.resolve({ taskId: "new" }));
+    expect(nameInput()).toHaveValue("");
+    expect(editor).toHaveValue("");
+    await user.click(create);
+    expect(api.sendPostRequest).toHaveBeenCalledOnce();
+  });
+
   it("blocks creation during initial loading and re-enables it after a failed request", async () => {
     const load = Promise.withResolvers<never>();
     api.sendGetRequest.mockReturnValueOnce(load.promise);
     const user = userEvent.setup();
-    render(<Tasks />);
+    renderWithSWR(<Tasks />);
     const create = screen.getByRole("button", { name: "[dialog.create]" });
     expect(create).toBeDisabled();
     expect(nameInput()).toBeDisabled();
@@ -190,6 +281,18 @@ describe("scheduled task operations", () => {
     expect(nameInput()).toHaveValue(selection === "current" ? "" : "Unsaved");
     expect(editor).toHaveValue(selection === "current" ? "" : "say draft");
     expect(api.sendGetRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a draft that restores the original commands when toggling a saved task", async () => {
+    const { user, editor } = await openTasks();
+    await user.click(screen.getByText("Morning"));
+    change(editor, "say new");
+    await user.click(saveButton());
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    change(editor, "say hello");
+    await user.click(screen.getAllByRole("switch")[0]);
+    expect(screen.getAllByRole("switch")[0]).toBeChecked();
+    expect(editor).toHaveValue("say hello");
   });
 
   it("applies only confirmed toggles and preserves the current draft", async () => {

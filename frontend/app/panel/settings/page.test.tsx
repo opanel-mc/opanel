@@ -1,5 +1,12 @@
+import type { editor } from "monaco-editor";
 import type { ReactNode } from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  screen,
+  waitFor,
+  within
+} from "@testing-library/react";
 import {
   afterEach, 
   beforeEach, 
@@ -10,8 +17,13 @@ import {
 } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
+import * as monacoEditor from "@/components/monaco-editor";
+import { renderWithSWR } from "@/test/swr-helper";
 import * as globalInfo from "@/lib/global";
-import { sendGetRequest } from "@/lib/api";
+import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
+import { stringToBase64 } from "@/lib/utils";
+import { Extensions } from "./extensions";
+import { LaunchCommandDialog } from "./launch-command-dialog";
 import Settings from "./page";
 
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? class {
@@ -69,6 +81,10 @@ vi.mock("@/lib/api", () => ({
   toastError: vi.fn()
 }));
 
+function launchCommandDialog(open: boolean) {
+  return <LaunchCommandDialog open={open} onOpenChange={vi.fn()}>Open</LaunchCommandDialog>;
+}
+
 describe("test settings page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -85,7 +101,7 @@ describe("test settings page", () => {
   });
 
   it("should show Paper features without waiting for the version response", () => {
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     expect(screen.getByRole("tab", { name: "[settings.extensions.title]" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "[settings.system.oidc.configure]" })).toBeInTheDocument();
@@ -95,7 +111,7 @@ describe("test settings page", () => {
   it("should hide unsupported Pumpkin features using the frontend platform", () => {
     vi.spyOn(globalInfo, "serverType", "get").mockReturnValue("Pumpkin");
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     expect(screen.queryByRole("tab", { name: "[settings.extensions.title]" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "[settings.system.oidc.configure]" })).not.toBeInTheDocument();
@@ -107,18 +123,104 @@ describe("test settings page", () => {
     mockTab = "server";
     mockQueryString = "tab=server";
 
-    const { container } = render(<Settings />);
+    const { container } = renderWithSWR(<Settings />);
 
     const mapSetting = container.querySelector<HTMLElement>("[id='server.map-feature']")!;
     expect(within(mapSetting).getByRole("switch")).toBeDisabled();
     expect(sendGetRequest).not.toHaveBeenCalledWith("/api/map");
   });
 
+  it("reflects the confirmed map switch without a second read", async () => {
+    mockTab = "server";
+    const { container } = renderWithSWR(<Settings />);
+    const setting = container.querySelector<HTMLElement>("[id='server.map-feature']")!;
+    const toggle = within(setting).getByRole("switch");
+    await waitFor(() => expect(toggle).toBeEnabled());
+    await userEvent.click(toggle);
+    expect(sendPostRequest).toHaveBeenCalledWith("/api/map?enabled=1");
+    expect(toggle).toBeChecked();
+    expect(sendGetRequest).toHaveBeenCalledExactlyOnceWith("/api/map");
+  });
+
+  it("requires a fresh launch command and an edit before saving on reopen", async () => {
+    const user = userEvent.setup();
+    const command = { code: 0, error: "", launchCommand: "java -Xmx2G -jar server.jar" };
+    const reload = Promise.withResolvers<typeof command>();
+    vi.mocked(sendGetRequest).mockResolvedValueOnce(command).mockReturnValueOnce(reload.promise);
+    const { rerender } = renderWithSWR(launchCommandDialog(true));
+    await screen.findByDisplayValue(command.launchCommand);
+    rerender(launchCommandDialog(false));
+    rerender(launchCommandDialog(true));
+    expect(sendGetRequest).toHaveBeenNthCalledWith(2, "/api/control/launch-command");
+    const editor = await screen.findByTestId("monaco-editor");
+    const save = screen.getByText("[dialog.save]");
+    expect(editor).toHaveAttribute("readonly");
+    expect(save).toBeDisabled();
+    const launchCommand = "java -Xmx8G -jar server.jar";
+    await act(async () => reload.resolve({ ...command, launchCommand }));
+    expect(editor).toHaveValue(launchCommand);
+    expect(editor).not.toHaveAttribute("readonly");
+    expect(save).toBeDisabled();
+    await user.type(editor, " nogui");
+    await user.click(save);
+    expect(sendPostRequest).toHaveBeenCalledExactlyOnceWith("/api/control/launch-command", launchCommand + " nogui");
+  });
+
+  it("ignores Monaco's reset after cancelling a launch command but allows clearing it manually", async () => {
+    const user = userEvent.setup();
+    const renderEditor = vi.spyOn(monacoEditor, "default");
+    const command = { code: 0, error: "", launchCommand: "java -jar server.jar" };
+    vi.mocked(sendGetRequest).mockResolvedValueOnce(command).mockResolvedValueOnce(command);
+    const { rerender } = renderWithSWR(launchCommandDialog(true));
+    await user.type(await screen.findByDisplayValue(command.launchCommand), " nogui");
+    const onChange = renderEditor.mock.lastCall![0].onChange!;
+
+    rerender(launchCommandDialog(false));
+    // Monaco resets its read-only model during the dialog's exit animation.
+    act(() => onChange("", { isFlush: true } as editor.IModelContentChangedEvent));
+    rerender(launchCommandDialog(true));
+
+    const input = await screen.findByDisplayValue(command.launchCommand);
+    await waitFor(() => expect(input).not.toHaveAttribute("readonly"));
+    const save = screen.getByText("[dialog.save]");
+    expect(save).toBeDisabled();
+    await user.clear(input);
+    await user.click(save);
+    expect(sendPostRequest).toHaveBeenCalledExactlyOnceWith("/api/control/launch-command", "");
+  });
+
+  it("invalidates extension actions after a write finishes on another tab", async () => {
+    const user = userEvent.setup();
+    const pending = Promise.withResolvers<{ code: number, error: string }>();
+    const extension = {
+      name: "Example",
+      extId: "example",
+      enabled: true,
+      fileName: stringToBase64("example.jar"),
+      description: stringToBase64("Example extension"),
+      author: "OPanel",
+      size: 1024,
+      version: "1.0",
+      hasWebIndex: false
+    };
+    const list = { code: 0, error: "", extensions: [extension] };
+    vi.mocked(sendGetRequest).mockResolvedValueOnce(list).mockRejectedValueOnce({ status: 500 });
+    vi.mocked(sendPostRequest).mockReturnValueOnce(pending.promise);
+    const { rerender } = renderWithSWR(<Extensions />);
+    await user.click(await screen.findByTitle("[extensions.action.toggle.disable]"));
+    expect(sendPostRequest).toHaveBeenCalledWith("/api/extensions/example.jar?enabled=0");
+    rerender(<></>);
+    await act(async () => pending.resolve({ code: 0, error: "" }));
+    rerender(<Extensions />);
+    await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
+    expect(screen.queryByTitle("[extensions.action.toggle.disable]")).not.toBeInTheDocument();
+  });
+
   it("should select general tab when URL has no tab query", () => {
     mockTab = null;
     mockQueryString = "";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     const selectedTab = screen.getByRole("tab", { selected: true });
     expect(selectedTab).toHaveTextContent("[settings.general.title]");
@@ -128,7 +230,7 @@ describe("test settings page", () => {
     mockTab = "invalid-tab";
     mockQueryString = "tab=invalid-tab";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     const selectedTab = screen.getByRole("tab", { selected: true });
     expect(selectedTab).toHaveTextContent("[settings.general.title]");
@@ -138,7 +240,7 @@ describe("test settings page", () => {
     mockTab = "terminal";
     mockQueryString = "tab=terminal";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     const selectedTab = screen.getByRole("tab", { selected: true });
     expect(selectedTab).toHaveTextContent("[settings.terminal.title]");
@@ -148,7 +250,7 @@ describe("test settings page", () => {
     mockTab = null;
     mockQueryString = "";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     const terminalTab = screen.getByRole("tab", { name: "[settings.terminal.title]" });
     await userEvent.click(terminalTab);
@@ -160,7 +262,7 @@ describe("test settings page", () => {
     mockTab = "general";
     mockQueryString = "tab=general&foo=bar";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     const terminalTab = screen.getByRole("tab", { name: "[settings.terminal.title]" });
     await userEvent.click(terminalTab);
@@ -175,7 +277,7 @@ describe("test settings page", () => {
     mockTab = null;
     mockQueryString = "openLaunchCommand";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     expect(mockReplace).toHaveBeenCalledWith("/panel/settings?");
   });
@@ -185,7 +287,7 @@ describe("test settings page", () => {
     mockTab = null;
     mockQueryString = "openLaunchCommand";
 
-    render(<Settings />);
+    renderWithSWR(<Settings />);
 
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith("[settings.server.launch-command.required]");
   });

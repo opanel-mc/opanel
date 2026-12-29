@@ -1,11 +1,11 @@
 "use client";
 
-import type { Extension, ExtensionsResponse } from "@/lib/types";
+import type { AxiosError } from "axios";
+import type { APIResponse, Extension, ExtensionsResponse } from "@/lib/types";
+import useSWR, { useSWRConfig } from "swr";
 import Link from "next/link";
 import {
   type DragEvent, 
-  useCallback, 
-  useEffect, 
   useRef, 
   useState 
 } from "react";
@@ -23,9 +23,8 @@ import {
   X 
 } from "lucide-react";
 import { toast } from "sonner";
-import { sendGetRequest, toastError, uploadFile } from "@/lib/api";
+import { toastError, uploadFile } from "@/lib/api";
 import { $ } from "@/lib/i18n";
-import { emitter } from "@/lib/emitter";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -61,7 +60,7 @@ import {
 import { Text } from "@/components/i18n-text";
 import { base64ToString, cn, formatDataSize } from "@/lib/utils";
 import { googleSansCode } from "@/lib/fonts";
-import { deleteExtension, downloadExtension, toggleExtension } from "./extensions-utils";
+import { EXTENSION_PAGES_KEY, deleteExtension, downloadExtension, toggleExtension } from "./extensions-utils";
 
 function ExtensionUploadDialog({
   open,
@@ -101,7 +100,10 @@ function ExtensionUploadDialog({
   );
 }
 
-function ExtensionItem({ extension }: { extension: Extension }) {
+function ExtensionItem({ extension, onChange }: {
+  extension: Extension
+  onChange: () => void
+}) {
   const fileName = base64ToString(extension.fileName);
   const description = base64ToString(extension.description);
 
@@ -175,7 +177,9 @@ function ExtensionItem({ extension }: { extension: Extension }) {
             ? $("extensions.action.toggle.disable")
             : $("extensions.action.toggle.enable")
           }
-          onClick={() => toggleExtension(fileName, !extension.enabled)}>
+          onClick={async () => {
+            if(await toggleExtension(fileName, !extension.enabled)) onChange();
+          }}>
           {
             extension.enabled
             ? <Ban className="stroke-red-400"/>
@@ -186,7 +190,9 @@ function ExtensionItem({ extension }: { extension: Extension }) {
           variant="ghost"
           size="icon-sm"
           title={$("extensions.action.delete")}
-          onClick={() => deleteExtension(fileName)}>
+          onClick={async () => {
+            if(await deleteExtension(fileName)) onChange();
+          }}>
           <Trash2 className="stroke-red-400"/>
         </Button>
       </div>
@@ -195,8 +201,7 @@ function ExtensionItem({ extension }: { extension: Extension }) {
 }
 
 export function Extensions() {
-  const [extensions, setExtensions] = useState<Extension[]>([]);
-  const [folderPath, setFolderPath] = useState("");
+  const { mutate } = useSWRConfig();
   const [searchString, setSearchString] = useState("");
   const [uploadVisible, setUploadVisible] = useState(false);
   const [uploadName, setUploadName] = useState<string | null>(null);
@@ -204,21 +209,20 @@ export function Extensions() {
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const dragDepthRef = useRef(0);
 
-  const fetchExtensions = useCallback(async () => {
-    try {
-      const res = await sendGetRequest<ExtensionsResponse>("/api/extensions");
-      setExtensions(res.extensions.sort((a, b) => a.name.localeCompare(b.name)));
-      setFolderPath(res.folderPath);
-    } catch (e: any) {
+  const { data, mutate: refreshList } = useSWR<APIResponse<ExtensionsResponse>, AxiosError>("/api/extensions", {
+    onError(e) {
       toastError(e, $("extensions.fetch.error"), [
         [400, $("common.error.400")],
         [401, $("common.error.401")],
         [500, $("common.error.500")]
       ]);
-    } finally {
-      emitter.emit("loading-done");
     }
-  }, []);
+  });
+
+  const handleExtensionsChange = () => {
+    refreshList(undefined);
+    mutate(EXTENSION_PAGES_KEY);
+  };
 
   const handleUpload = async (file: File) => {
     setUploadVisible(false);
@@ -234,7 +238,7 @@ export function Extensions() {
     setUploadProgress(0);
     try {
       await uploadFile("/api/extensions", file, setUploadProgress);
-      await fetchExtensions();
+      handleExtensionsChange();
     } catch (e: any) {
       toastError(e, $("extensions.action.upload.error"), [
         [400, $("extensions.action.upload.error.400")],
@@ -264,17 +268,8 @@ export function Extensions() {
     setUploadVisible(false);
   };
 
-  useEffect(() => {
-    fetchExtensions();
-
-    emitter.on("refresh-data", fetchExtensions);
-    return () => {
-      emitter.off("refresh-data", fetchExtensions);
-    };
-  }, [fetchExtensions]);
-
   const normalizedSearch = searchString.trim().toLowerCase();
-  const visibleExtensions = extensions.filter((extension) => {
+  const visibleExtensions = (data?.extensions ?? []).filter((extension) => {
     if(!normalizedSearch) return true;
 
     const values = [
@@ -285,7 +280,7 @@ export function Extensions() {
       base64ToString(extension.fileName)
     ];
     return values.some((value) => value.toLowerCase().includes(normalizedSearch));
-  });
+  }).sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div
@@ -337,7 +332,10 @@ export function Extensions() {
           variant="ghost"
           size="icon"
           title={$("extensions.action.refresh")}
-          onClick={() => emitter.emit("refresh-data")}>
+          onClick={() => {
+            refreshList();
+            mutate(EXTENSION_PAGES_KEY);
+          }}>
           <RotateCw />
         </Button>
         <ExtensionUploadDialog
@@ -347,8 +345,8 @@ export function Extensions() {
       </div>
 
       <div className="min-h-5 flex max-sm:flex-col justify-between items-center max-sm:items-stretch gap-3 text-sm text-muted-foreground">
-        <span className="max-md:text-xs truncate" title={folderPath}>
-          {$("extensions.hint", folderPath)}
+        <span className="max-md:text-xs truncate" title={data?.folderPath}>
+          {$("extensions.hint", data?.folderPath ?? "")}
         </span>
         {uploadProgress !== null && (
           <div className="w-72 max-sm:w-full shrink-0 flex flex-col items-end gap-1">
@@ -361,8 +359,8 @@ export function Extensions() {
       <div className="max-h-[calc(100dvh-26rem)] max-sm:max-h-[calc(100dvh-18rem)] rounded-md flex flex-col border overflow-y-auto bg-background dark:bg-transparent o-scrollbar">
         {
           visibleExtensions.length > 0
-          ? visibleExtensions.map((extension, i) => (
-            <ExtensionItem extension={extension} key={i}/>
+          ? visibleExtensions.map((extension) => (
+            <ExtensionItem extension={extension} key={extension.fileName} onChange={handleExtensionsChange}/>
           ))
           : (
             <Empty>

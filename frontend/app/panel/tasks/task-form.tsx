@@ -127,8 +127,12 @@ export function TaskForm({
     resolver: zodResolver(formSchema),
     defaultValues: values
   });
+  const { isDirty } = form.formState;
+  const previousKey = useRef<string | number>(undefined);
 
   const resetForTask = useEffectEvent(() => {
+    if(previousKey.current === formKey && (isDirty || pendingSave)) return;
+    previousKey.current = formKey;
     form.reset(values);
     setCronInputType("simple");
     // Replacing the model contents clears undo history across tasks, even for identical scripts.
@@ -137,7 +141,7 @@ export function TaskForm({
 
   useLayoutEffect(() => {
     resetForTask();
-  }, [formKey]);
+  }, [formKey, task?.name, task?.cron, task?.commands]);
 
   const handleSubmit = form.handleSubmit((data) => {
     if(!locked) onSave(data);

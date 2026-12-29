@@ -1,17 +1,19 @@
 "use client";
 
-import type { LogsResponse } from "@/lib/types";
+import type { AxiosError } from "axios";
+import type { APIResponse, LogsResponse } from "@/lib/types";
 import { useEffect, useMemo, useState } from "react";
+import useSWR from "swr";
 import { toast } from "sonner";
 import { ScrollText, Search, Trash2 } from "lucide-react";
 import { DataTable } from "@/components/data-table";
-import { sendDeleteRequest, sendGetRequest, toastError } from "@/lib/api";
+import { sendDeleteRequest, toastError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/alert";
 import { columns } from "./columns";
-import { LOG_ARCHIVE_PATTERN, sortLogs } from "./log-utils";
+import { LOG_ARCHIVE_PATTERN, LOGS_KEY, sortLogs } from "./log-utils";
 import { SubPage } from "../sub-page";
-import { emitter } from "@/lib/emitter";
+import { useLoadingDone } from "@/hooks/use-loading-done";
 import { $ } from "@/lib/i18n";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import {
@@ -29,32 +31,29 @@ function stripLeadingZeros(value: string): string {
 }
 
 export default function Logs() {
-  const [logs, setLogs] = useState<string[]>([]);
   const [searchString, setSearchString] = useState<string>("");
   const [year, setYear] = useState<string>(ALL);
   const [month, setMonth] = useState<string>(ALL);
   const [day, setDay] = useState<string>(ALL);
 
-  const fetchServerLogs = async () => {
-    try {
-      const res = await sendGetRequest<LogsResponse>("/api/logs");
-      setLogs(res.logs);
-    } catch (e: any) {
+  const { data, error, mutate } = useSWR<APIResponse<LogsResponse>, AxiosError>(LOGS_KEY, {
+    onError(e) {
       toastError(e, $("logs.fetch.error"), [
         [400, $("common.error.400")],
         [401, $("common.error.401")],
         [500, $("common.error.500")]
       ]);
-    } finally {
-      emitter.emit("loading-done");
     }
-  };
+  });
+  const logs = data?.logs;
+
+  useLoadingDone(!!data || !!error);
 
   const handleClearLogs = async () => {
     try {
-      await sendDeleteRequest("/api/logs");
+      await sendDeleteRequest(LOGS_KEY);
       toast.success($("logs.clear.success"));
-      fetchServerLogs();
+      mutate();
     } catch (e: any) {
       toastError(e, $("logs.clear.error"), [
         [401, $("common.error.401")],
@@ -63,18 +62,9 @@ export default function Logs() {
     }
   };
 
-  useEffect(() => {
-    fetchServerLogs();
-
-    emitter.on("refresh-data", () => fetchServerLogs());
-    return () => {
-      emitter.removeAllListeners("refresh-data");
-    };
-  }, []);
-
   const archiveDates = useMemo(() => {
     const dates: { year: string, month: string, day: string }[] = [];
-    for(const name of logs) {
+    for(const name of logs ?? []) {
       const match = LOG_ARCHIVE_PATTERN.exec(name);
       if(match) dates.push({ year: match[1], month: match[2], day: match[3] });
     }
@@ -113,7 +103,7 @@ export default function Logs() {
   const filteredLogs = useMemo(() => {
     const dateFilterActive = year !== ALL || month !== ALL || day !== ALL;
     const keyword = searchString.toLowerCase();
-    return logs.filter((log) => {
+    return (logs ?? []).filter((log) => {
       if(!log.toLowerCase().includes(keyword)) return false;
       if(!dateFilterActive) return true;
 
@@ -224,7 +214,7 @@ export default function Logs() {
         data={sortLogs(filteredLogs)}
         pagination
         paginationQueryKey="page"
-        fallbackMessage={$("logs.empty")}
+        fallbackMessage={error && !data ? $("logs.fetch.error") : $("logs.empty")}
         className="overflow-y-auto"/>
     </SubPage>
   );

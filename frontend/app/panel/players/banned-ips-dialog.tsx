@@ -1,5 +1,7 @@
-import type { BannedIpsResponse } from "@/lib/types";
-import { type PropsWithChildren, useEffect, useState } from "react";
+import type { AxiosError } from "axios";
+import type { APIResponse, BannedIpsResponse } from "@/lib/types";
+import useSWR, { useSWRConfig } from "swr";
+import { type PropsWithChildren, useState } from "react";
 import { Plus, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -20,11 +22,10 @@ import {
   TableRow
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { sendGetRequest, toastError } from "@/lib/api";
+import { toastError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { emitter } from "@/lib/emitter";
 import { $ } from "@/lib/i18n";
-import { banIp, pardonIp } from "./player-utils";
+import { BANNED_IPS_KEY, banIp, pardonIp } from "./player-utils";
 
 export function BannedIpsDialog({
   children,
@@ -33,20 +34,18 @@ export function BannedIpsDialog({
   asChild?: boolean
 }) {
   const [dialogOpen, setDialogOpen] = useState<boolean>(false);
-  const [bannedIps, setBannedIps] = useState<string[]>([]);
   const [inputtedIp, setInputtedIp] = useState<string>("");
 
-  const fetchBannedIps = async () => {
-    try {
-      const res = await sendGetRequest<BannedIpsResponse>("/api/banned-ips");
-      setBannedIps(res.bannedIps);
-    } catch (e: any) {
+  const { mutate } = useSWRConfig();
+  const { data } = useSWR<APIResponse<BannedIpsResponse>, AxiosError>(dialogOpen ? BANNED_IPS_KEY : null, {
+    onError(e) {
       toastError(e, $("players.banned-ips.fetch.error"), [
         [400, $("common.error.400")],
         [401, $("common.error.401")]
       ]);
     }
-  };
+  });
+  const bannedIps = data?.bannedIps ?? [];
 
   const handleBanIp = async (ip: string) => {
     if(bannedIps.includes(ip)) {
@@ -54,33 +53,22 @@ export function BannedIpsDialog({
       return;
     }
     
-    await banIp(ip);
+    if(!(await banIp(ip))) return;
     setInputtedIp("");
-    emitter.emit("refresh-data");
+    mutate(BANNED_IPS_KEY);
   };
 
   const handlePardonIp = async (ip: string) => {
-    await pardonIp(ip);
-    emitter.emit("refresh-data");
+    if(await pardonIp(ip)) mutate(BANNED_IPS_KEY);
   };
 
-  useEffect(() => {
-    emitter.on("refresh-data", () => fetchBannedIps());
-    return () => {
-      emitter.removeAllListeners("refresh-data");
-    };
-  }, []);
-
-  useEffect(() => {
-    if(dialogOpen) {
-      fetchBannedIps();
-    } else {
-      setInputtedIp("");
-    }
-  }, [dialogOpen]);
+  const handleOpenChange = (open: boolean) => {
+    setDialogOpen(open);
+    if(!open) setInputtedIp("");
+  };
 
   return (
-    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+    <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild={asChild}>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>

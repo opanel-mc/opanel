@@ -13,6 +13,7 @@ interface MclogsUploadResponse {
   id: string
 }
 
+export const LOGS_KEY = "/api/logs";
 export const LOG_ARCHIVE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})-(\d+)\.log\.gz$/;
 
 export function sortLogs(logs: string[]): LogData[] {
@@ -91,8 +92,9 @@ export async function downloadLog(name: string) {
 
 export async function deleteLog(name: string) {
   try {
-    await sendDeleteRequest(`/api/logs/${name}`);
+    await sendDeleteRequest(`${LOGS_KEY}/${name}`);
     toast.success($("logs.action.delete.success"));
+    return "deleted";
   } catch (e: any) {
     toastError(e, $("logs.action.delete.error"), [
       [400, $("common.error.400")],
@@ -100,5 +102,6 @@ export async function deleteLog(name: string) {
       [403, $("logs.action.delete.error.403")],
       [404, $("logs.action.delete.error.404")]
     ]);
+    return e.status === 404 ? "missing" : "failed";
   }
 }
