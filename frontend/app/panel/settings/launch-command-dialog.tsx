@@ -95,7 +95,9 @@ export function LaunchCommandDialog({
               tabSize: 2,
               ...monacoSettingsOptions
             }}
-            onChange={(value) => setDraft(value ?? "")}/>
+            onChange={(value, e) => {
+              if(!e?.isFlush) setDraft(value ?? "");
+            }}/>
         </div>
         <DialogFooter>
           <DialogClose asChild>

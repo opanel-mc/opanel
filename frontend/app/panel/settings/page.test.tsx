@@ -1,3 +1,4 @@
+import type { editor } from "monaco-editor";
 import type { ReactNode } from "react";
 import {
   act,
@@ -16,6 +17,7 @@ import {
 } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
+import * as monacoEditor from "@/components/monaco-editor";
 import { renderWithSWR } from "@/test/swr-helper";
 import * as globalInfo from "@/lib/global";
 import { sendGetRequest, sendPostRequest, toastError } from "@/lib/api";
@@ -162,6 +164,29 @@ describe("test settings page", () => {
     await user.type(editor, " nogui");
     await user.click(save);
     expect(sendPostRequest).toHaveBeenCalledExactlyOnceWith("/api/control/launch-command", launchCommand + " nogui");
+  });
+
+  it("ignores Monaco's reset after cancelling a launch command but allows clearing it manually", async () => {
+    const user = userEvent.setup();
+    const renderEditor = vi.spyOn(monacoEditor, "default");
+    const command = { code: 0, error: "", launchCommand: "java -jar server.jar" };
+    vi.mocked(sendGetRequest).mockResolvedValueOnce(command).mockResolvedValueOnce(command);
+    const { rerender } = renderWithSWR(launchCommandDialog(true));
+    await user.type(await screen.findByDisplayValue(command.launchCommand), " nogui");
+    const onChange = renderEditor.mock.lastCall![0].onChange!;
+
+    rerender(launchCommandDialog(false));
+    // Monaco resets its read-only model during the dialog's exit animation.
+    act(() => onChange("", { isFlush: true } as editor.IModelContentChangedEvent));
+    rerender(launchCommandDialog(true));
+
+    const input = await screen.findByDisplayValue(command.launchCommand);
+    await waitFor(() => expect(input).not.toHaveAttribute("readonly"));
+    const save = screen.getByText("[dialog.save]");
+    expect(save).toBeDisabled();
+    await user.clear(input);
+    await user.click(save);
+    expect(sendPostRequest).toHaveBeenCalledExactlyOnceWith("/api/control/launch-command", "");
   });
 
   it("invalidates extension actions after a write finishes on another tab", async () => {
