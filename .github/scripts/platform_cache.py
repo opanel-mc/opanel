@@ -1,4 +1,4 @@
-"""Restore or save one Minecraft version's Gradle intermediates on a CI runner."""
+"""Restore or save one Minecraft version's intermediates and dependencies on a CI runner."""
 
 import hashlib
 import json
@@ -12,10 +12,11 @@ import tempfile
 
 
 PLATFORM_PATHS = {
-    "forge": "minecraftforge/forgegradle/mavenizer/caches/forge",
+    "forge": "minecraftforge/forgegradle/mavenizer/caches",
     "fabric": "fabric-loom/minecraftMaven",
     "neoforge": "neoformruntime/intermediate_results",
 }
+FORGE_PATHS = ("forge", "maven/forge", "maven/mcp-tools")
 
 
 def fingerprint(root, target):
@@ -32,6 +33,10 @@ def fingerprint(root, target):
             files.append(properties)
 
     digest = hashlib.sha256()
+    if platform == "forge":
+        # Invalidate archives that only contained the contents of forge/.
+        digest.update("\0".join(FORGE_PATHS).encode())
+        digest.update(b"\0")
     for path in files:
         digest.update(path.relative_to(root).as_posix().encode())
         digest.update(b"\0")
@@ -54,7 +59,7 @@ def r2(operation, target, *args):
     })
 
 
-def restore(target, inputs, directory, temp):
+def restore(target, inputs, directory, paths, temp):
     archive = temp / "cache.tar.zst"
     try:
         result = r2("get-object", target, "--query", "Metadata.inputs", "--output", "text", archive)
@@ -76,20 +81,31 @@ def restore(target, inputs, directory, temp):
     except (subprocess.CalledProcessError, tarfile.TarError):
         print(f"Invalid platform cache for {target}, rebuilding.")
         return False
-    if not unpacked.is_dir():
+    if not (unpacked / paths[0]).is_dir():
         return False
-    unpacked.rename(directory)
+    for path in paths:
+        source = unpacked / path
+        if not source.is_dir():
+            continue
+        destination = directory / path
+        if destination.exists():
+            shutil.copytree(source, destination, dirs_exist_ok=True)
+        else:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            source.rename(destination)
     return True
 
 
-def save(target, inputs, directory, temp):
-    if not directory.is_dir() or not any(directory.iterdir()):
+def save(target, inputs, directory, paths, temp):
+    primary = directory / paths[0]
+    if not primary.is_dir() or not any(primary.iterdir()):
         print(f"No platform cache generated for {target}.")
         return
+    included = [path for path in paths if (directory / path).is_dir()]
     archive = temp / "cache.tar.zst"
     subprocess.run([
         "tar", "--zstd", "-cf", archive, "--exclude=*.log", "--exclude=log.txt",
-        "--exclude=*.lock", "-C", directory, ".",
+        "--exclude=*.lock", "-C", directory, *included,
     ], check=True)
     r2("put-object", target, "--metadata", f"inputs={inputs}", "--body", archive)
     print(f"Saved {target} platform cache ({archive.stat().st_size // 1024} KiB).")
@@ -103,22 +119,25 @@ def main(operation):
     target = os.environ["BUILD_TARGET"]
     inputs = fingerprint(Path.cwd(), target)
     gradle_home = Path(os.getenv("GRADLE_USER_HOME", Path.home() / ".gradle"))
-    directory = gradle_home / "caches" / PLATFORM_PATHS[target.split("-", 1)[0]]
+    platform = target.split("-", 1)[0]
+    directory = gradle_home / "caches" / PLATFORM_PATHS[platform]
+    paths = FORGE_PATHS if platform == "forge" else (".",)
     directory.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=directory.parent) as work:
         temp = Path(work)
         if operation == "restore":
-            # Older setup-gradle archives may contain a different target's files.
-            if directory.exists():
-                shutil.move(directory, Path(os.environ["RUNNER_TEMP"]) / "previous-platform-cache")
-            if restore(target, inputs, directory, temp):
+            # Isolate old intermediates but keep versioned Maven downloads usable on a miss.
+            primary = directory / paths[0]
+            if primary.exists():
+                shutil.move(primary, Path(os.environ["RUNNER_TEMP"]) / "previous-platform-cache")
+            if restore(target, inputs, directory, paths, temp):
                 print(f"Restored {target} platform cache.")
             else:
                 print(f"Cache miss for {target}.")
                 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
                     print("miss=true", file=output)
         elif operation == "save":
-            save(target, inputs, directory, temp)
+            save(target, inputs, directory, paths, temp)
 
 
 if __name__ == "__main__":
