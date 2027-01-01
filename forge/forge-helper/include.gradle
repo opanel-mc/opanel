@@ -1,0 +1,18 @@
+def helper = project(':forge-helper')
+
+// Keep the module dependency for IDE imports of the full project.
+if (!providers.gradleProperty('buildTarget').isPresent()) {
+    dependencies {
+        compileOnly(helper) {
+            transitive = false
+        }
+    }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    source(helper.sourceSets.main.allSource)
+}
+
+tasks.named('processResources', ProcessResources) {
+    from helper.sourceSets.main.resources
+}

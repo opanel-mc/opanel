@@ -1,11 +1,21 @@
 plugins {
     id 'java-library'
-    id 'net.minecraftforge.gradle' version '7.0.41'
+    id 'net.minecraftforge.gradle' version '7.0.41' apply false
 }
 
 base {
     archivesName = "forge-helper"
 }
+
+// A single target compiles these sources against its own Forge version.
+if (providers.gradleProperty('buildTarget').isPresent()) {
+    tasks.named('compileJava') {
+        enabled = false
+    }
+    return
+}
+
+apply plugin: 'net.minecraftforge.gradle'
 
 minecraft {
     mappings channel: 'official', version: common_minecraft_version

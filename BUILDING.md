@@ -34,6 +34,11 @@ their directories are grouped by platform. Omit `buildTarget` when requesting
 several modules, or use `./gradlew build` for all modules. API-only publishing
 continues to use `-PapiOnly=true`.
 
+When `buildTarget` selects a Forge or NeoForge version, the target compiles
+its helper's sources and includes its resources without resolving the helper's
+own Minecraft dependency. Omit `buildTarget` when importing the full project
+into an IDE so `forge-helper` and `neoforge-helper` retain their own dependencies.
+
 Gradle checks that the required frontend tools are installed, prepares shared
 Minecraft assets and Wasm once, and invokes `npm run build` for each requested
 target. Missing tools fail the build with an installation hint. You can also
