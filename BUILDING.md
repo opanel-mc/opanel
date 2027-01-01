@@ -219,8 +219,12 @@ rename are included. Unavailable comparison history falls back to all products
 and frontend checks; invalid module configuration fails detection instead.
 
 The shared `prepare` job runs only when a Java target or Pumpkin needs a frontend.
-It generates and uploads Minecraft assets and Wasm outputs. The separate
-`frontend-check` job downloads those inputs and runs frontend lint, type checking,
+It caches Minecraft assets and Wasm outputs across runs by Minecraft release,
+Rust version, frontend dependency manifests, preparation scripts and Wasm sources.
+On a cache miss or failed validation, it regenerates both directories. It uploads
+the validated inputs as the `frontend-prepared` artifact for the current run.
+
+The `frontend-check` job downloads those inputs and runs frontend lint, type checking,
 unit tests and Wasm tests. It runs for frontend changes, frontend Gradle task
 changes, changes to the build workflow/detection, full-build fallbacks and manual
 product builds.
