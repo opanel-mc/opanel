@@ -56,13 +56,6 @@ dependencies {
         // Minecraft supplies oshi-common and JNA, but only ships the FFM implementation.
         transitive = false
     }
-    compileOnly(project(":forge-helper")) {
-        transitive = false
-    }
-}
-
-tasks.named('compileJava', JavaCompile) {
-    source(project(":forge-helper").sourceSets.main.allSource)
 }
 
 tasks.named('processResources', ProcessResources) {
@@ -77,9 +70,9 @@ tasks.named('processResources', ProcessResources) {
     filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
         expand replaceProperties + [project: project]
     }
-
-    from project(":forge-helper").sourceSets.main.resources
 }
+
+apply from: project(':forge-helper').file('include.gradle')
 
 shadowJar {
     configurations = [project.configurations.shadowImplementation]

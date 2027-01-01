@@ -2,7 +2,7 @@ plugins {
     id 'java-library'
     id 'eclipse'
     id 'idea'
-    id 'net.neoforged.moddev' version '2.0.141'
+    id 'net.neoforged.moddev' version '2.0.141' apply false
 }
 
 version = "${rootProject.version}"
@@ -11,6 +11,16 @@ group = "${rootProject.group}"
 base {
     archivesName = "neoforge-helper"
 }
+
+// A single target compiles these sources against its own NeoForge version.
+if (providers.gradleProperty('buildTarget').isPresent()) {
+    tasks.named('compileJava') {
+        enabled = false
+    }
+    return
+}
+
+apply plugin: 'net.neoforged.moddev'
 
 repositories {
     mavenCentral()

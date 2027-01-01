@@ -1,9 +1,10 @@
 # Building OPanel
 
-Use Node.js 22 (22.22.2 or later, or 24.15.0+) with npm and the Java toolchains required by the selected module
-(CI installs JDK 25, 21, 17 and 14, and starts Gradle with JDK 25). A local build
-also needs Rust/Cargo for the frontend Wasm preparation; `wasm-pack` is installed
-with the frontend npm dependencies.
+Use Node.js 22 (22.22.2 or later, or 24.15.0+) with npm and the Java toolchains
+required by the selected module. CI uses the runner's preinstalled JDK 25 to
+start Gradle and makes JDK 17 and 21 available as additional toolchains.
+A local build also needs Rust/Cargo for the frontend Wasm preparation.
+The frontend npm dependencies include `wasm-pack`.
 
 ## Java platforms
 
@@ -32,6 +33,11 @@ The task path selects what to build. Targets and their helpers are registered in
 their directories are grouped by platform. Omit `buildTarget` when requesting
 several modules, or use `./gradlew build` for all modules. API-only publishing
 continues to use `-PapiOnly=true`.
+
+When `buildTarget` selects a Forge or NeoForge version, the target compiles
+its helper's sources and includes its resources without resolving the helper's
+own Minecraft dependency. Omit `buildTarget` when importing the full project
+into an IDE so `forge-helper` and `neoforge-helper` retain their own dependencies.
 
 Gradle checks that the required frontend tools are installed, prepares shared
 Minecraft assets and Wasm once, and invokes `npm run build` for each requested
@@ -239,9 +245,13 @@ enabled branches. Selecting neither skips preparation, checks and builds after
 detection. Matrix failures do not cancel other targets; GitHub's available
 concurrency determines scheduling.
 
-The Pumpkin check job and all five native target jobs install npm dependencies
-and download the shared prepared inputs before invoking Cargo. Each sets
-`OPANEL_FRONTEND_PREPARED=1`; Cargo builds and embeds its own frontend using
+The Pumpkin check job and all five native target jobs can run in parallel once
+the frontend prerequisites are met. Draft releases require a successful `ci`
+check and successful builds of both the Java and Pumpkin artifacts.
+
+Each Pumpkin job installs npm dependencies, downloads the shared prepared inputs
+and sets `OPANEL_FRONTEND_PREPARED=1` before invoking Cargo.
+Cargo builds and embeds its own frontend using
 `pumpkin/frontend.properties`. There is no separate Pumpkin frontend build job
 or compiled frontend artifact. Shared preparation artifacts are retained for
 seven days; final artifacts use the repository default.
