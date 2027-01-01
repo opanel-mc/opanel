@@ -212,15 +212,6 @@ jobs:
     - name: Install frontend dependencies
       working-directory: ./frontend
       run: npm ci
-    - name: Use JDK 25, 21, 17, 14
-      uses: actions/setup-java@v5
-      with:
-        java-version: |
-          25
-          21
-          17
-          14
-        distribution: "zulu"
     - name: Use Gradle
       uses: gradle/actions/setup-gradle@v6
       with:
@@ -244,6 +235,7 @@ jobs:
           --init-script gradle/ci-mirrors.init.gradle \
           -Dorg.gradle.internal.http.connectionTimeout=60000 \
           -Dorg.gradle.internal.http.socketTimeout=60000 \
+          -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64 \
           -PbuildTarget="$BUILD_TARGET" \
           ":$BUILD_TARGET:build" \
           --console=plain \
