@@ -89,9 +89,13 @@ jobs:
         BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       run: node .github/scripts/detect-builds.mjs
+
     - name: Check build matrix
       if: steps.changes.outputs.prepare_required == 'true'
       run: node --test .github/scripts/build-matrix.test.mjs
+    - name: Check platform cache
+      if: steps.changes.outputs.java_required == 'true'
+      run: python3 -m unittest discover -s .github/scripts -p test_platform_cache.py
 
     - name: Select self-hosted macOS ARM64 runner
       id: macos_arm64
@@ -229,6 +233,11 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    env:
+      BUILD_TARGET: ${{ matrix.target }}
+      R2_CACHE_ACCOUNT_ID: ${{ vars.R2_CACHE_ACCOUNT_ID }}
+      R2_CACHE_BUCKET: ${{ vars.R2_CACHE_BUCKET }}
+
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.java_matrix) }}
@@ -247,7 +256,27 @@ jobs:
     - name: Use Gradle
       uses: gradle/actions/setup-gradle@v6
       with:
-        cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+        # Only the first selected target on main saves shared Gradle dependencies.
+        cache-read-only: >-
+          ${{ github.ref != 'refs/heads/main' ||
+              matrix.target != fromJSON(needs.changes.outputs.java_matrix).include[0].target }}
+        gradle-home-cache-excludes: |
+          caches/minecraftforge
+          caches/fabric-loom
+          caches/neoformruntime
+          caches/ng_execute
+    - name: Use platform cache from R2
+      id: platform-cache
+      if: >-
+        env.R2_CACHE_ACCOUNT_ID != '' && env.R2_CACHE_BUCKET != '' &&
+        (startsWith(matrix.target, 'forge-') || startsWith(matrix.target, 'fabric-') ||
+         startsWith(matrix.target, 'neoforge-'))
+      continue-on-error: true
+      timeout-minutes: 3
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_CACHE_READ_ACCESS_KEY_ID }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_CACHE_READ_SECRET_ACCESS_KEY }}
+      run: python3 .github/scripts/platform_cache.py restore
     - name: Change wrapper permissions
       run: chmod +x ./gradlew
 
@@ -260,7 +289,6 @@ jobs:
     - name: Build target
       env:
         OPANEL_FRONTEND_PREPARED: "1"
-        BUILD_TARGET: ${{ matrix.target }}
         GRADLE_RETRY_DELAY_SECONDS: ${{ vars.GRADLE_RETRY_DELAY_SECONDS }}
       run: |
         JAVA_HOME="$JAVA_HOME_25_X64" exec python3 .github/scripts/ci_build.py ./gradlew \
@@ -279,6 +307,15 @@ jobs:
         name: ${{ matrix.artifact }}
         path: build/libs/${{ matrix.artifact }}.jar
         if-no-files-found: error
+
+    - name: Post build target
+      if: github.ref == 'refs/heads/main' && steps.platform-cache.outputs.miss == 'true'
+      continue-on-error: true
+      timeout-minutes: 3
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_CACHE_WRITE_ACCESS_KEY_ID }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_CACHE_WRITE_SECRET_ACCESS_KEY }}
+      run: python3 .github/scripts/platform_cache.py save
 
   pumpkin-check:
 
