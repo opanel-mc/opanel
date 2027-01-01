@@ -239,9 +239,13 @@ enabled branches. Selecting neither skips preparation, checks and builds after
 detection. Matrix failures do not cancel other targets; GitHub's available
 concurrency determines scheduling.
 
-The Pumpkin check job and all five native target jobs install npm dependencies
-and download the shared prepared inputs before invoking Cargo. Each sets
-`OPANEL_FRONTEND_PREPARED=1`; Cargo builds and embeds its own frontend using
+The Pumpkin check job and all five native target jobs can run in parallel once
+the frontend prerequisites are met. Draft releases require a successful `ci`
+check and successful builds of both the Java and Pumpkin artifacts.
+
+Each Pumpkin job installs npm dependencies, downloads the shared prepared inputs
+and sets `OPANEL_FRONTEND_PREPARED=1` before invoking Cargo.
+Cargo builds and embeds its own frontend using
 `pumpkin/frontend.properties`. There is no separate Pumpkin frontend build job
 or compiled frontend artifact. Shared preparation artifacts are retained for
 seven days; final artifacts use the repository default.
