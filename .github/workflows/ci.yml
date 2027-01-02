@@ -134,8 +134,40 @@ jobs:
         cache-dependency-path: ./frontend/package-lock.json
     - name: Install dependencies
       run: npm ci
-    - name: Run prelaunch scripts
-      run: npm run prelaunch
+    
+    - name: Resolve frontend input versions
+      id: versions
+      run: |
+        node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
+        import { getLatestMinecraftRelease } from "./scripts/generate-minecraft-assets.js";
+        const { id, url } = await getLatestMinecraftRelease();
+        console.log(`minecraft=${id}`);
+        console.log(`minecraft_url=${url}`);
+        NODE
+        echo "rust=$(rustc --version)" >> "$GITHUB_OUTPUT"
+    - name: Cache shared frontend inputs
+      id: prepared
+      uses: actions/cache@v6
+      with:
+        path: |
+          frontend/assets/minecraft
+          frontend/wasm-lib/pkg
+        key: >-
+          frontend-prepared-v1-${{ steps.versions.outputs.minecraft }}-${{ steps.versions.outputs.rust }}-${{
+            hashFiles('frontend/package.json', 'frontend/package-lock.json',
+              'frontend/scripts/prelaunch.js', 'frontend/scripts/build-config.js',
+              'frontend/scripts/generate-minecraft-assets.js', 'frontend/scripts/build-wasm.js',
+              'frontend/wasm-lib/**', '!frontend/wasm-lib/target/**', '!frontend/wasm-lib/pkg/**') }}
+    - name: Validate cached frontend inputs
+      id: validate
+      if: steps.prepared.outputs.cache-hit == 'true'
+      continue-on-error: true
+      run: OPANEL_FRONTEND_PREPARED=1 npm run prelaunch
+    - name: Generate shared frontend inputs
+      if: steps.validate.outcome != 'success'
+      env:
+        OPANEL_MINECRAFT_VERSION_URL: ${{ steps.versions.outputs.minecraft_url }}
+      run: npm run prelaunch:force
 
     - name: Upload shared frontend inputs
       uses: actions/upload-artifact@v7

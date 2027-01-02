@@ -39,11 +39,10 @@ function filterLangKeys(langObj) {
   return filtered;
 }
 
-async function getMinecraftVersionInfo() {
+export async function getLatestMinecraftRelease() {
   const versionManifest = (await axios.get(versionManifestUrl)).data;
   const latestRelease = versionManifest.latest.release;
-  const versionInfoUrl = versionManifest.versions.find((v) => v.id === latestRelease).url;
-  return (await axios.get(versionInfoUrl)).data;
+  return versionManifest.versions.find((v) => v.id === latestRelease);
 }
 
 async function fetchMinecraftLanguages(versionInfo) {
@@ -181,7 +180,9 @@ async function execute() {
   }
 
   if(FORCE || !fs.existsSync(minecraftAssetsPath)) {
-    const versionInfo = await getMinecraftVersionInfo();
+    // CI resolves the release before looking up the prepared frontend cache.
+    const versionInfoUrl = process.env.OPANEL_MINECRAFT_VERSION_URL || (await getLatestMinecraftRelease()).url;
+    const versionInfo = (await axios.get(versionInfoUrl)).data;
     await extractNecessaryAssetsFromMinecraft(versionInfo);
     await fetchMinecraftLanguages(versionInfo);
   }
