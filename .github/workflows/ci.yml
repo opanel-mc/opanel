@@ -247,7 +247,7 @@ jobs:
     - name: Use Gradle
       uses: gradle/actions/setup-gradle@v6
       with:
-        cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+        cache-read-only: ${{ github.ref != 'refs/heads/main' || job.status != 'success' }}
     - name: Change wrapper permissions
       run: chmod +x ./gradlew
 
