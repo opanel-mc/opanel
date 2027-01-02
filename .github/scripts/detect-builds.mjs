@@ -25,8 +25,6 @@ const javaBuildScripts = new Set([
   ".github/scripts/build-matrix.mjs",
   ".github/scripts/build-matrix.test.mjs",
   ".github/scripts/ci_build.py",
-  ".github/scripts/platform_cache.py",
-  ".github/scripts/test_platform_cache.py",
 ]);
 
 function isIgnored(file) {
