@@ -7,7 +7,7 @@ export const version = import.meta.env.VITE_OPANEL_VERSION;
 /**
  * Copyright Info of OPanel Project
  */
-export const copyrightInfo = "Copyright © OPanel Project 2026";
+export const copyrightInfo = "Copyright © OPanel Project 2027";
 /**
  * Server platform type resolved from env variable
  */
