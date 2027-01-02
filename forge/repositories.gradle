@@ -1,0 +1,23 @@
+repositories {
+    minecraft.mavenizer(it)
+
+    // Mavenizer receives the repository URLs, not their artifactUrls.
+    def forgeRepos = gradle.addForgeMirrors(it)
+    forgeRepos << maven(fg.forgeMaven)
+    forgeRepos.each { repo ->
+        repo.content {
+            includeGroupAndSubgroups 'net.minecraftforge'
+            includeGroup 'cpw.mods'
+            includeModule 'net.jodah', 'typetools'
+        }
+    }
+    exclusiveContent {
+        forRepositories(repositories.getByName('Sponge'))
+        filter {
+            includeGroupAndSubgroups 'org.spongepowered'
+        }
+    }
+
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}

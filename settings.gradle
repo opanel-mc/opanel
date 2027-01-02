@@ -1,4 +1,19 @@
 pluginManagement {
+    def forgeMirrors = [
+        Sponge: 'https://repo.spongepowered.org/repository/maven-public/',
+        CreeperHost: 'https://maven.creeperhost.net/'
+    ]
+    gradle.ext.addForgeMirrors = { repos ->
+        forgeMirrors.collect { repoName, repoUrl ->
+            repos.maven {
+                name = repoName
+                url = repoUrl
+                // The mirror serving the POM may be missing the JAR.
+                artifactUrls = forgeMirrors.values() - repoUrl
+            }
+        }
+    }
+
     repositories {
         exclusiveContent {
             forRepository {
@@ -23,13 +38,13 @@ pluginManagement {
                 includeGroupAndSubgroups 'net.neoforged'
             }
         }
+        def forgeRepos = gradle.addForgeMirrors(it)
+        forgeRepos << maven {
+            name = 'MinecraftForge'
+            url = 'https://maven.minecraftforge.net/'
+        }
         exclusiveContent {
-            forRepository {
-                maven {
-                    name = 'MinecraftForge'
-                    url = 'https://maven.minecraftforge.net/'
-                }
-            }
+            forRepositories(*forgeRepos)
             filter {
                 includeGroupAndSubgroups 'net.minecraftforge'
             }

@@ -21,12 +21,7 @@ minecraft {
     mappings channel: 'official', version: common_minecraft_version
 }
 
-repositories {
-    minecraft.mavenizer(it)
-    maven fg.forgeMaven
-    maven fg.minecraftLibsMaven
-    mavenCentral()
-}
+apply from: rootProject.file('forge/repositories.gradle')
 
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:${common_minecraft_version}-${common_forge_version}")
